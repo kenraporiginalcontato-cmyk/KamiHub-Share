@@ -1,0 +1,24 @@
+﻿============================================================
+  KAMIHUB v0.1.0 — GUIA RAPIDO PARA AMIGOS
+============================================================
+
+1. Baixe e abra o arquivo: KamiHub-Instalador.exe
+2. Se aparecer a tela azul "O Windows protegeu o computador":
+   -> Clique em "Mais informacoes"
+   -> Depois clique em "Executar assim mesmo"
+3. Clique em "Instalar KamiHub".
+   O instalador faz tudo sozinho:
+   - Instala o aplicativo KamiHub
+   - Instala o driver ViGEmBus (para seu controle funcionar nos jogos!)
+   - Garante o WebView2 do Windows
+   - Cria atalho na Area de Trabalho e Menu Iniciar
+4. Quando terminar, clique em "Abrir KamiHub Agora"!
+
+DICA RAPIDA DENTRO DO APP:
+- Recebeu um codigo de 6 letras do seu amigo? Digite em "Entrar em outra sala" e clique em Entrar.
+- Plugou seu controle? Aperte qualquer botao (A/X) que o KamiHub reconhece automaticamente!
+- Para cortar o controle de todos na hora de emergencia: aperte F12.
+
+VERSAO PORTATIL (sem instalar):
+- Se preferir apenas testar ou estiver num PC sem permissao de Administrador,
+  abra direto o arquivo "KamiHub-Desktop.exe".

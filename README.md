@@ -1,0 +1,54 @@
+﻿# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
+
+**Versão atual:** `v0.1.0` *(atualizado em 2026-12-06 16:15 UTC)*
+
+---
+
+## ⬇️ Download em 1 Clique (Recomendado)
+
+👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 13 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
+
+*(Não precisa saber usar Git nem baixar o repositório inteiro — basta clicar no link acima!)*
+
+---
+
+## 🚀 Como Instalar (30 segundos)
+
+1. Clique no link acima para baixar **KamiHub-Instalador.exe** e abra o arquivo.
+2. **Se o Windows mostrar a tela azul *"O Windows protegeu o computador"* (SmartScreen):**
+   - Clique em **"Mais informações"**
+   - Depois clique em **"Executar assim mesmo"**
+   *(Isso aparece apenas porque o KamiHub é um projeto independente sem certificado pago da Microsoft.)*
+3. Clique em **"Instalar KamiHub"** e aguarde concluir.
+4. O instalador configura **tudo automaticamente**:
+   - ✅ **KamiHub Desktop** (áudio sem eco + transmissão de baixa latência)
+   - ✅ **Driver ViGEmBus** (para controles de Xbox/PlayStation funcionarem nos jogos do amigo!)
+   - ✅ **Microsoft Edge WebView2** (instalado automaticamente só se faltar no seu Windows)
+   - ✅ **Atalho na Área de Trabalho e Menu Iniciar** + desinstalador oficial no Windows
+5. Clique em **"Abrir KamiHub Agora"** e digite o **código de 6 letras** da sala do seu amigo!
+
+---
+
+## 🎒 Prefere Não Instalar? (Versão Portátil)
+
+Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
+
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 4.8 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+
+*(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
+
+---
+
+## 🕹️ Dicas Rápidas
+
+- **Auto-detector de controle:** plugue seu controle e aperte qualquer botão (A / X) — o KamiHub avisa na tela na hora.
+- **Testar seu controle:** clique em **🟢 Testar** (na aba Pessoas) e depois em **⚡ Testar Controle Virtual** para ver o controle 16-bit acendendo ao vivo.
+- **Segurança total:** quem entra começa **só assistindo**. Você escolhe quem pode usar Mouse, Teclado ou Controle (1 a 4), e pode cortar tudo instantaneamente apertando **F12**.
+
+---
+
+## 🔒 Integridade dos Arquivos (SHA-256)
+
+Confira os hashes verificáveis em [SHA256SUMS.txt](./SHA256SUMS.txt) e [VERSION.json](./VERSION.json).
+
+Código-fonte completo: [github.com/kenraporiginalcontato-cmyk/KamiHub](https://github.com/kenraporiginalcontato-cmyk/KamiHub)
