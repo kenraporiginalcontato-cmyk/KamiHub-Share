@@ -1,21 +1,20 @@
 ﻿============================================================
-  KAMIHUB v0.1.0 — GUIA RAPIDO PARA AMIGOS
+  KAMIHUB v0.2.0 — GUIA RAPIDO PARA AMIGOS
 ============================================================
 
 1. Baixe e abra o arquivo: KamiHub-Instalador.exe
 2. Se aparecer a tela azul "O Windows protegeu o computador":
    -> Clique em "Mais informacoes"
    -> Depois clique em "Executar assim mesmo"
-3. Clique em "Instalar KamiHub".
+3. Clique em "Instalar KamiHub" (ou "Atualizar KamiHub" se voce ja tiver ele instalado!):
    O instalador faz tudo sozinho:
-   - Instala o aplicativo KamiHub
-   - Instala o driver ViGEmBus (para seu controle funcionar nos jogos!)
-   - Garante o WebView2 do Windows
-   - Cria atalho na Area de Trabalho e Menu Iniciar
+   - Se for a 1a vez: instala o KamiHub, o driver ViGEmBus (controles 1-4), WebView2 e atalhos
+   - Se ja estiver instalado: atualiza SO o aplicativo rapidamente, sem baixar nem instalar drivers de novo!
 4. Quando terminar, clique em "Abrir KamiHub Agora"!
 
 DICA RAPIDA DENTRO DO APP:
-- Recebeu um codigo de 6 letras do seu amigo? Digite em "Entrar em outra sala" e clique em Entrar.
+- Cada PC tem seu proprio codigo unico de 6 letras! Envie o seu ou digite o codigo do amigo em "Entrar em outra sala" e clique em Entrar.
+- Conexao P2P Direta sempre tem prioridade (menor latencia); Relay so entra se a rede bloquear P2P.
 - Plugou seu controle? Aperte qualquer botao (A/X) que o KamiHub reconhece automaticamente!
 - Para cortar o controle de todos na hora de emergencia: aperte F12.
 
