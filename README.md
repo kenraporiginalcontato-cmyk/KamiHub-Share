@@ -1,12 +1,12 @@
 ﻿# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
 
-**Versão atual:** `v0.4.0` *(atualizado em 2026-12-07 17:25 UTC)*
+**Versão atual:** `v0.4.5` *(atualizado em 2026-12-07 21:12 UTC)*
 
 ---
 
 ## ⬇️ Download em 1 Clique (Recomendado)
 
-👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 14.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
+👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 14.8 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
 
 *(Não precisa saber usar Git nem baixar o repositório inteiro — basta clicar no link acima!)*
 
@@ -34,7 +34,7 @@
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 6.3 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 6.5 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 
