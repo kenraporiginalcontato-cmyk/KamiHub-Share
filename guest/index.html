@@ -50,7 +50,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=15" />
+    <link rel="stylesheet" href="./styles/guest.css?v=17" />
   </head>
   <body>
     <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
@@ -312,10 +312,12 @@
             <ul id="guest-peers-list" class="guest-peers-list"></ul>
           </section>
 
-          <section class="guest-chat-section" aria-labelledby="guest-chat-heading">
-            <div class="guest-section-head">
-              <h2 id="guest-chat-heading" class="guest-section-title">Chat</h2>
+          <section class="guest-chat-section" aria-label="Conversas da sala">
+            <div class="guest-channel-switch" role="group" aria-label="Escolher conversa">
+              <button id="guest-general-tab" type="button" class="guest-btn guest-btn-xs" aria-controls="guest-general-panel" aria-pressed="true">Chat geral</button>
+              <button id="guest-kami-tab" type="button" class="guest-btn guest-btn-xs" aria-controls="guest-kami-panel" aria-pressed="false">Kami AI</button>
             </div>
+            <div id="guest-general-panel" class="guest-channel-panel">
             <div id="guest-chat-log" class="guest-chat-log" role="log" aria-live="polite"></div>
             <form id="guest-chat-form" class="guest-chat-form">
               <input
@@ -331,6 +333,21 @@
                 Enviar
               </button>
             </form>
+            </div>
+            <div id="guest-kami-panel" class="guest-channel-panel hidden">
+              <div class="guest-kami-tools">
+                <label for="guest-kami-font">Fonte</label>
+                <input id="guest-kami-font" type="range" min="14" max="26" value="18" step="1" />
+                <output for="guest-kami-font" id="guest-kami-font-value">18 px</output>
+                <span id="guest-kami-context" role="img" aria-label="Histórico da Kami indisponível" title="Histórico da Kami indisponível"><span>—</span></span>
+              </div>
+              <div id="guest-kami-log" class="guest-chat-log" role="log" aria-label="Conversa da sala com a Kami" aria-live="polite"></div>
+              <div id="guest-kami-typing" role="status" aria-live="polite"></div>
+              <form id="guest-kami-form" class="guest-chat-form">
+                <input id="guest-kami-input" class="guest-input guest-chat-input" type="text" maxlength="400" autocomplete="off" placeholder="Converse com a Kami..." aria-label="Mensagem para a Kami" />
+                <button type="submit" class="guest-btn guest-btn-sm guest-btn-primary">Enviar</button>
+              </form>
+            </div>
           </section>
 
           <div id="guest-installer-banner" class="guest-installer-banner">
@@ -361,6 +378,6 @@
 
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=15"></script>
+    <script type="module" src="./src/guest-app.js?v=17"></script>
   </body>
 </html>

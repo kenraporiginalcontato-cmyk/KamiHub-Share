@@ -21,7 +21,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js';
+} from './guest-webrtc.js?v=17';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -75,6 +75,17 @@ const dom = {
   peersCount: document.getElementById('guest-peers-count'),
   peersList: document.getElementById('guest-peers-list'),
   chatLog: document.getElementById('guest-chat-log'),
+  generalTab: document.getElementById('guest-general-tab'),
+  generalPanel: document.getElementById('guest-general-panel'),
+  kamiTab: document.getElementById('guest-kami-tab'),
+  kamiPanel: document.getElementById('guest-kami-panel'),
+  kamiLog: document.getElementById('guest-kami-log'),
+  kamiTyping: document.getElementById('guest-kami-typing'),
+  kamiInput: document.getElementById('guest-kami-input'),
+  kamiForm: document.getElementById('guest-kami-form'),
+  kamiFont: document.getElementById('guest-kami-font'),
+  kamiFontValue: document.getElementById('guest-kami-font-value'),
+  kamiContext: document.getElementById('guest-kami-context'),
   chatForm: document.getElementById('guest-chat-form'),
   chatInput: document.getElementById('guest-chat-input'),
   chatSendBtn: document.getElementById('guest-chat-send-btn'),
@@ -430,8 +441,43 @@ function setDrawerOpen(open) {
   updateUnreadBadge();
 }
 
-function appendChatMessage(author, text, isSystem = false) {
-  if (!dom.chatLog) return;
+function setKamiFont(value) {
+  const px = Number.isInteger(value) && value >= 14 && value <= 26 ? value : 18;
+  dom.kamiFont.value = String(px);
+  dom.kamiFontValue.value = px + ' px';
+  dom.kamiPanel.style.setProperty('--guest-kami-font-size', px + 'px');
+}
+
+function showKamiContext(used, limit) {
+  const label = limit ? `Histórico da Kami: ${used} de ${limit} rodadas` : 'Histórico da Kami indisponível';
+  dom.kamiContext.title = label;
+  dom.kamiContext.setAttribute('aria-label', label);
+  dom.kamiContext.firstElementChild.textContent = limit ? `${used}/${limit}` : '—';
+  dom.kamiContext.style.setProperty('--history-fill', limit ? (100 * used / limit) + '%' : '0%');
+}
+
+function selectKamiChannel(selected) {
+  dom.generalPanel.classList.toggle('hidden', selected);
+  dom.kamiPanel.classList.toggle('hidden', !selected);
+  dom.generalTab.setAttribute('aria-pressed', String(!selected));
+  dom.kamiTab.setAttribute('aria-pressed', String(selected));
+  const log = selected ? dom.kamiLog : dom.chatLog;
+  log.scrollTop = log.scrollHeight;
+  if (selected) client?.requestKamiContext();
+}
+
+function resetGuestChats() {
+  dom.chatLog.replaceChildren();
+  dom.kamiLog.replaceChildren();
+  dom.chatInput.value = '';
+  dom.kamiInput.value = '';
+  dom.kamiTyping.textContent = '';
+  showKamiContext();
+  selectKamiChannel(false);
+}
+
+function appendChatMessage(author, text, isSystem = false, log = dom.chatLog) {
+  if (!log) return;
   const row = document.createElement('div');
   row.className = isSystem ? 'guest-chat-msg is-system' : 'guest-chat-msg';
 
@@ -445,14 +491,14 @@ function appendChatMessage(author, text, isSystem = false) {
     bodyEl.className = 'guest-chat-text';
     bodyEl.textContent = String(text || '');
     row.append(authorEl, bodyEl);
-    state.chatCount += 1;
+    if (log === dom.chatLog) state.chatCount += 1;
   }
 
-  dom.chatLog.appendChild(row);
-  while (dom.chatLog.childElementCount > 150) {
-    dom.chatLog.removeChild(dom.chatLog.firstElementChild);
+  log.appendChild(row);
+  while (log.childElementCount > 150) {
+    log.removeChild(log.firstElementChild);
   }
-  dom.chatLog.scrollTop = dom.chatLog.scrollHeight;
+  log.scrollTop = log.scrollHeight;
 }
 
 function renderPeersList() {
@@ -782,7 +828,7 @@ function enterRoom(rawCode, rawName) {
   if (dom.joinView) dom.joinView.classList.add('hidden');
   if (dom.roomView) dom.roomView.classList.remove('hidden');
   if (dom.roomCodeBadge) dom.roomCodeBadge.textContent = code;
-  if (dom.chatLog) dom.chatLog.replaceChildren();
+  resetGuestChats();
 
   appendChatMessage('Sistema', `Entrando na sala ${code} com sinalização cifrada KH02...`, true);
 
@@ -883,6 +929,9 @@ function enterRoom(rawCode, rawName) {
         updateUnreadBadge();
       }
     },
+    onKamiMessage: (author, text) => appendChatMessage(author, text, false, dom.kamiLog),
+    onKamiTyping: active => { dom.kamiTyping.textContent = active ? 'Kami está escrevendo…' : ''; },
+    onKamiContext: showKamiContext,
     onPrivacyCurtain: (peerId, active, targetTitle) => {
       state.curtainActive = Boolean(active);
       state.curtainTitle = String(targetTitle || '').slice(0, 80);
@@ -926,6 +975,7 @@ function leaveRoom() {
     client = null;
   }
   stopWatchPartyUi();
+  resetGuestChats();
   clearLaserOverlay();
   setLaserActive(false);
   setDrawerOpen(false);
@@ -1110,11 +1160,35 @@ function bindEvents() {
     });
   }
 
+  dom.generalTab.addEventListener('click', () => selectKamiChannel(false));
+  const kamiFontKey = 'kamihub-guest-kami-font-size';
+  try { setKamiFont(Number(localStorage.getItem(kamiFontKey))); } catch { setKamiFont(18); }
+  dom.kamiFont.addEventListener('input', () => {
+    setKamiFont(dom.kamiFont.valueAsNumber);
+    try { localStorage.setItem(kamiFontKey, dom.kamiFont.value); } catch {}
+  });
+  dom.kamiTab.addEventListener('click', () => selectKamiChannel(true));
+  dom.kamiForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = dom.kamiInput.value.trim();
+    if (!text) return;
+    if (client?.sendKami(text)) dom.kamiInput.value = '';
+    else showToast('Aguarde a conexão com o host para consultar a Kami.', true);
+  });
   if (dom.chatForm) {
     dom.chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = String(dom.chatInput?.value || '').trim().slice(0, 400);
       if (!text || !client) return;
+      if (/^@kami\b/i.test(text)) {
+        selectKamiChannel(true);
+        const question = text.replace(/^@kami\b[,:]?\s*/i, '');
+        dom.kamiInput.value = question;
+        dom.chatInput.value = '';
+        if (question) dom.kamiForm.requestSubmit();
+        dom.kamiInput.focus();
+        return;
+      }
       const sent = client.sendChat(text);
       if (sent) {
         appendChatMessage(state.displayName, text, false);

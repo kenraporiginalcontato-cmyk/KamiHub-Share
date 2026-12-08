@@ -726,6 +726,7 @@ export class GuestWebRtcClient {
     if (msg.to && msg.to !== this.localPeerId) return;
     if ((msg.type === 'hello' || msg.type === 'welcome') && msg.roomOwner === true && !this.roomOwnerPeerId) {
       this.roomOwnerPeerId = from;
+      if (this.peers.get(from)?.controlDc?.readyState === 'open') this.requestKamiContext();
     }
 
     if (msg.type === 'chat') {
@@ -1006,12 +1007,20 @@ export class GuestWebRtcClient {
           });
         }
         this.callbacks.onPeerControlReady?.(peer.id);
+        if (peer.id === this.roomOwnerPeerId) this.requestKamiContext();
       });
       dc.addEventListener('message', (ev) => {
+        if (dc !== peer.controlDc) return;
         try {
           const msg = JSON.parse(ev.data);
           this._handleControlMessage(peer, msg);
         } catch {}
+      });
+      dc.addEventListener('close', () => {
+        if (dc === peer.controlDc && peer.id === this.roomOwnerPeerId) {
+          this.callbacks.onKamiTyping?.(false);
+          this.callbacks.onKamiContext?.();
+        }
       });
     } else if (dc.label === 'hid') {
       // Convidado web entra estritamente em view-only, mas mantém o canal `'hid'` para paridade com o Desktop.
@@ -1022,11 +1031,24 @@ export class GuestWebRtcClient {
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
 
-    if (msg.type === 'kami-answer') {
+    if (msg.type === 'kami-answer' || msg.type === 'kami-posted' || msg.type === 'kami-typing' || msg.type === 'kami-context') {
       if (!this._joined || this.peers.get(peer.id) !== peer || peer.closed ||
           peer.id !== this.roomOwnerPeerId || msg.room !== this.roomCode) return;
-      const answer = typeof msg.text === 'string' ? msg.text.trim().slice(0, 3200) : '';
-      if (answer) this.callbacks.onChatMessage?.('Kami AI', answer, peer.id, '');
+      if (msg.type === 'kami-context') {
+        if (Number.isInteger(msg.used) && Number.isInteger(msg.limit) &&
+            msg.limit >= 1 && msg.limit <= 12 && msg.used >= 0 && msg.used <= msg.limit) {
+          this.callbacks.onKamiContext?.(msg.used, msg.limit);
+        }
+      } else if (msg.type === 'kami-typing') {
+        if (typeof msg.active === 'boolean') this.callbacks.onKamiTyping?.(msg.active);
+      } else if (msg.type === 'kami-posted') {
+        const author = typeof msg.author === 'string' ? msg.author.trim().slice(0, 64) : '';
+        const question = typeof msg.question === 'string' ? msg.question.trim().slice(0, 400) : '';
+        if (question) this.callbacks.onKamiMessage?.(author || 'Participante', question);
+      } else {
+        const answer = typeof msg.text === 'string' ? msg.text.trim().slice(0, 3200) : '';
+        if (answer) (this.callbacks.onKamiMessage || this.callbacks.onChatMessage)?.('Kami AI', answer, peer.id, '');
+      }
       return;
     }
 
@@ -1829,14 +1851,7 @@ export class GuestWebRtcClient {
     const clean = String(text ?? '').trim().slice(0, 400);
     if (!clean || !this._joined) return false;
     if (/^@kami\b/i.test(clean)) {
-      const question = clean.replace(/^@kami\b[,:]?\s*/i, '');
-      if (question && this.roomOwnerPeerId && this.sendControlToPeer(this.roomOwnerPeerId, {
-        type: 'kami-question', room: this.roomCode, kind: 'all', question,
-      })) return true;
-      this.callbacks.onChatMessage?.('Kami AI', question
-        ? 'Aguarde a conexão com o host para consultar a Kami.'
-        : 'Escreva uma pergunta depois de @kami.', '', '');
-      return false;
+      return this.sendKami(clean.replace(/^@kami\b[,:]?\s*/i, ''));
     }
     const payload = {
       type: 'chat',
@@ -1850,6 +1865,19 @@ export class GuestWebRtcClient {
       this._publishSignal(payload);
     }
     return true;
+  }
+
+  requestKamiContext() {
+    return Boolean(this._joined && this.roomOwnerPeerId && this.sendControlToPeer(this.roomOwnerPeerId, {
+      type: 'kami-context-request', room: this.roomCode,
+    }));
+  }
+
+  sendKami(text) {
+    const question = typeof text === 'string' ? text.trim().slice(0, 400) : '';
+    return Boolean(this._joined && question && this.roomOwnerPeerId && this.sendControlToPeer(this.roomOwnerPeerId, {
+      type: 'kami-question', room: this.roomCode, kind: 'all', question,
+    }));
   }
 
   /**
@@ -2025,7 +2053,11 @@ export class GuestWebRtcClient {
   // -------------------- Encerramento Limpo --------------------
 
   _removePeer(remotePeerId, reason = '') {
-    if (this.roomOwnerPeerId === remotePeerId) this.roomOwnerPeerId = null;
+    if (this.roomOwnerPeerId === remotePeerId) {
+      this.roomOwnerPeerId = null;
+      this.callbacks.onKamiTyping?.(false);
+      this.callbacks.onKamiContext?.();
+    }
     const peer = this.peers.get(remotePeerId);
     if (!peer) return;
     peer.closed = true;
