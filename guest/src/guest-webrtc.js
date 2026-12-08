@@ -574,6 +574,7 @@ export class GuestWebRtcClient {
       : () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
     this.roomCode = '';
+    this.roomOwnerPeerId = null;
     this.displayName = 'Convidado';
     this.avatarId = 'pinguim-gorro';
     this.localPeerId = '';
@@ -642,18 +643,21 @@ export class GuestWebRtcClient {
       resolvedBrokers = loopbackOverride ? [loopbackOverride] : [...DEFAULT_WSS_BROKERS];
     }
 
-    this.rendezvous = new Kh02MqttRendezvous({
+    const rendezvous = new Kh02MqttRendezvous({
       roomCode: this.roomCode,
       localPeerId: this.localPeerId,
       brokers: resolvedBrokers,
       WebSocketImpl: this.WebSocketImpl,
-      onMessage: (msg) => this._handleSignalMessage(msg),
+      onMessage: (msg) => {
+        if (this.rendezvous === rendezvous) this._handleSignalMessage(msg);
+      },
       onStatus: (status) => {
         this.callbacks.onStatus?.(status);
         this.callbacks.onBridgeStatus?.(status);
       },
     });
-    this.rendezvous.start();
+    this.rendezvous = rendezvous;
+    rendezvous.start();
 
     this._sendHello();
     this._helloTimer = globalThis.setInterval(() => {
@@ -719,6 +723,10 @@ export class GuestWebRtcClient {
     if (!this._joined || !msg || typeof msg !== 'object') return;
     const from = msg.from;
     if (!from || from === this.localPeerId) return;
+    if (msg.to && msg.to !== this.localPeerId) return;
+    if ((msg.type === 'hello' || msg.type === 'welcome') && msg.roomOwner === true && !this.roomOwnerPeerId) {
+      this.roomOwnerPeerId = from;
+    }
 
     if (msg.type === 'chat') {
       const peer = this.peers.get(from);
@@ -1013,6 +1021,14 @@ export class GuestWebRtcClient {
 
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'kami-answer') {
+      if (!this._joined || this.peers.get(peer.id) !== peer || peer.closed ||
+          peer.id !== this.roomOwnerPeerId || msg.room !== this.roomCode) return;
+      const answer = typeof msg.text === 'string' ? msg.text.trim().slice(0, 3200) : '';
+      if (answer) this.callbacks.onChatMessage?.('Kami AI', answer, peer.id, '');
+      return;
+    }
 
     if (msg.type === 'chat') {
       const avatarId = sanitizeAvatarId(msg.avatarId, peer.avatarId || '');
@@ -1812,6 +1828,16 @@ export class GuestWebRtcClient {
   sendChat(text) {
     const clean = String(text ?? '').trim().slice(0, 400);
     if (!clean || !this._joined) return false;
+    if (/^@kami\b/i.test(clean)) {
+      const question = clean.replace(/^@kami\b[,:]?\s*/i, '');
+      if (question && this.roomOwnerPeerId && this.sendControlToPeer(this.roomOwnerPeerId, {
+        type: 'kami-question', room: this.roomCode, kind: 'all', question,
+      })) return true;
+      this.callbacks.onChatMessage?.('Kami AI', question
+        ? 'Aguarde a conexão com o host para consultar a Kami.'
+        : 'Escreva uma pergunta depois de @kami.', '', '');
+      return false;
+    }
     const payload = {
       type: 'chat',
       author: this.displayName,
@@ -1999,6 +2025,7 @@ export class GuestWebRtcClient {
   // -------------------- Encerramento Limpo --------------------
 
   _removePeer(remotePeerId, reason = '') {
+    if (this.roomOwnerPeerId === remotePeerId) this.roomOwnerPeerId = null;
     const peer = this.peers.get(remotePeerId);
     if (!peer) return;
     peer.closed = true;
@@ -2043,6 +2070,7 @@ export class GuestWebRtcClient {
       } catch {}
     }
     this._joined = false;
+    this.roomOwnerPeerId = null;
 
     if (this._helloTimer !== null) {
       globalThis.clearInterval(this._helloTimer);
