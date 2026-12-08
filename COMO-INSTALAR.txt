@@ -1,5 +1,5 @@
 ﻿============================================================
-  KAMIHUB v0.8.1 — GUIA RAPIDO PARA AMIGOS
+  KAMIHUB v0.8.2 — GUIA RAPIDO PARA AMIGOS
 ============================================================
 
 1. Baixe e abra o arquivo: KamiHub-Instalador.exe
