@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="natal" data-dia="1" data-clima="lareira">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0C1329" />
+    <link rel="icon" href="data:," />
+    <title>KamiHub · Entrar pelo Navegador</title>
+    <!-- Define dia, tema e clima antes da primeira pintura (nunca lê código de sala de location.search) -->
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var qd = q.get('dia');
+        var qt = q.get('tema');
+        var savedTema = null;
+        try {
+          savedTema = sessionStorage.getItem('kamihub-guest-theme');
+        } catch (e) {}
+
+        var dia = new Date().getDay();
+        var tema = dia === 5 ? 'terror' : 'natal';
+
+        if (qd !== null && /^[0-6]$/.test(qd)) {
+          dia = Number(qd);
+          tema = qt === 'natal' || qt === 'terror' ? qt : (dia === 5 ? 'terror' : 'natal');
+        } else if (qt === 'terror') {
+          dia = 5;
+          tema = 'terror';
+        } else if (qt === 'natal') {
+          tema = 'natal';
+        } else if (savedTema === 'terror') {
+          dia = 5;
+          tema = 'terror';
+        } else if (savedTema === 'natal') {
+          tema = 'natal';
+        }
+
+        var climas = ['aurora', 'lareira', 'doces', 'nevasca', 'cyber', 'natal-classico', 'gala'];
+        var clima = tema === 'terror' ? 'terror' : (climas[dia] || 'natal-classico');
+        var root = document.documentElement;
+        root.dataset.dia = String(dia);
+        root.dataset.tema = tema;
+        root.dataset.clima = clima;
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles/guest.css?v=15" />
+  </head>
+  <body>
+    <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
+    <div class="guest-bg-fx" aria-hidden="true">
+      <div class="guest-sky">
+        <span class="guest-aurora"></span>
+        <span class="guest-moon"></span>
+      </div>
+      <canvas id="guest-fx-canvas" class="guest-fx-canvas"></canvas>
+    </div>
+
+    <!-- ==================== VIEW 1: ENTRADA NA SALA ==================== -->
+    <main id="guest-join-view" class="guest-join-view">
+      <section class="guest-join-card" aria-labelledby="guest-join-title">
+        <div class="guest-join-head">
+          <div class="guest-brand">
+            <svg class="guest-logo-hat" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="19" y="1" width="4" height="4" fill="#FFF8E8" />
+              <rect x="13" y="2" width="6" height="3" fill="#D22B2B" />
+              <rect x="8" y="5" width="9" height="4" fill="#D22B2B" />
+              <rect x="4" y="8" width="12" height="3" fill="#B62020" />
+              <rect x="1" y="11" width="16" height="4" fill="#FFF8E8" />
+              <rect x="1" y="14" width="16" height="1" fill="#C9D8EC" />
+            </svg>
+            <h1 id="guest-join-title" class="guest-brand-title">KamiHub</h1>
+          </div>
+          <span class="guest-e2e-pill">🔒 KH02 E2E · Navegador</span>
+        </div>
+
+        <p class="guest-join-subtitle">
+          Assista à tela, converse por voz, use chat, Watch-Party e Apontador Laser direto no navegador — sem instalar nada.
+        </p>
+
+        <div id="guest-join-notice" class="guest-join-notice hidden" role="status" aria-live="polite"></div>
+
+        <form id="guest-join-form" class="guest-join-form" novalidate>
+          <label class="guest-field" for="guest-code-input">
+            <span class="guest-label">Código da Sala</span>
+            <input
+              id="guest-code-input"
+              class="guest-input guest-code-input"
+              type="text"
+              maxlength="6"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="EX.: AB12CD"
+              aria-label="Código da sala de 6 caracteres"
+              required
+            />
+          </label>
+
+          <label class="guest-field" for="guest-name-input">
+            <span class="guest-label">Seu Apelido</span>
+            <input
+              id="guest-name-input"
+              class="guest-input"
+              type="text"
+              maxlength="24"
+              autocomplete="nickname"
+              placeholder="Convidado"
+              value="Convidado"
+              aria-label="Seu apelido na sala"
+            />
+          </label>
+
+          <div class="guest-join-actions">
+            <button id="guest-join-btn" type="submit" class="guest-btn guest-btn-primary">
+              Entrar na Sala
+            </button>
+            <button
+              id="guest-join-theme-btn"
+              type="button"
+              class="guest-btn guest-theme-toggle-btn"
+              title="Alternar entre tema Natal e Sexta de Terror"
+            >
+              Tema: Natal
+            </button>
+          </div>
+        </form>
+
+        <p class="guest-join-privacy">
+          🔒 O código fica apenas no <code>#fragmento</code> da URL — nunca enviado ao servidor ou logs HTTP.
+        </p>
+
+        <div class="guest-join-footer">
+          <p class="guest-native-note">
+            Precisa de controles Xbox/PS4 (ViGEmBus), áudio isolado WASAPI ou Mini-Overlay In-Game?
+          </p>
+          <a
+            id="guest-join-installer-link"
+            class="guest-installer-link"
+            href="https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Baixar KamiHub-Instalador.exe
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 2: SALA ATIVA ==================== -->
+    <div id="guest-room-view" class="guest-room-view hidden">
+      <header class="guest-topbar" role="banner">
+        <div class="guest-topbar-left">
+          <div class="guest-brand is-compact" aria-label="KamiHub">
+            <svg class="guest-logo-hat" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="19" y="1" width="4" height="4" fill="#FFF8E8" />
+              <rect x="13" y="2" width="6" height="3" fill="#D22B2B" />
+              <rect x="8" y="5" width="9" height="4" fill="#D22B2B" />
+              <rect x="4" y="8" width="12" height="3" fill="#B62020" />
+              <rect x="1" y="11" width="16" height="4" fill="#FFF8E8" />
+              <rect x="1" y="14" width="16" height="1" fill="#C9D8EC" />
+            </svg>
+            <span class="guest-brand-word">KamiHub</span>
+          </div>
+          <span id="guest-room-code-badge" class="guest-pill guest-code-badge" title="Código da sala">------</span>
+          <span id="guest-kh02-badge" class="guest-pill guest-kh02-badge" title="Sinalização cifrada ponta a ponta KH02">🔒 KH02</span>
+          <span id="guest-route-badge" class="guest-pill guest-route-badge" title="Status de conexão, rota e codec">Conectando...</span>
+        </div>
+
+        <div class="guest-topbar-right">
+          <button
+            id="guest-room-theme-btn"
+            type="button"
+            class="guest-btn guest-btn-xs guest-theme-toggle-btn"
+            title="Alternar entre tema Natal e Sexta de Terror"
+          >
+            Tema
+          </button>
+          <button
+            id="guest-drawer-toggle-btn"
+            type="button"
+            class="guest-btn guest-btn-xs guest-drawer-toggle-btn"
+            aria-expanded="false"
+            aria-controls="guest-side-panel"
+            title="Abrir participantes e chat"
+          >
+            <span>Chat</span>
+            <span id="guest-unread-badge" class="guest-unread-badge hidden">0</span>
+          </button>
+          <button id="guest-leave-btn" type="button" class="guest-btn guest-btn-xs guest-btn-danger">
+            Sair
+          </button>
+        </div>
+      </header>
+
+      <div class="guest-main">
+        <section class="guest-stage-wrap" aria-label="Palco de transmissão">
+          <div id="guest-stage" class="guest-stage">
+            <video id="guest-video" class="guest-video" autoplay playsinline></video>
+            <video id="guest-wp-video" class="guest-wp-video hidden" playsinline></video>
+            <div id="guest-wp-caption" class="guest-wp-caption hidden" aria-live="polite"></div>
+            <canvas id="guest-laser-canvas" class="guest-laser-canvas" aria-hidden="true"></canvas>
+
+            <div id="guest-waiting-overlay" class="guest-waiting-overlay">
+              <div class="guest-waiting-card">
+                <div id="guest-waiting-title" class="guest-waiting-title">Conectando à sala...</div>
+                <p id="guest-waiting-desc" class="guest-waiting-desc">
+                  Conectado à sala · Aguardando o Host iniciar a transmissão...
+                </p>
+                <div id="guest-waiting-meta" class="guest-waiting-meta">🔒 Canal cifrado KH02 ativo</div>
+              </div>
+            </div>
+
+            <div id="guest-curtain-overlay" class="guest-curtain-overlay hidden" role="status" aria-live="polite">
+              <div class="guest-curtain-card">
+                <div class="guest-curtain-title">
+                  🔒 Host trocou de janela — tela pausada por privacidade
+                </div>
+                <div id="guest-curtain-target" class="guest-curtain-target"></div>
+              </div>
+            </div>
+
+            <div id="guest-autoplay-banner" class="guest-autoplay-banner hidden">
+              <button id="guest-unlock-audio-btn" type="button" class="guest-btn guest-btn-primary">
+                🔊 Ativar som da sala
+              </button>
+            </div>
+          </div>
+
+          <div class="guest-dock" role="toolbar" aria-label="Controles de áudio, voz e palco">
+            <div class="guest-vol-group">
+              <span class="guest-vol-icon" aria-hidden="true">🔊</span>
+              <input
+                id="guest-volume-range"
+                class="guest-volume-range"
+                type="range"
+                min="0"
+                max="300"
+                step="5"
+                value="100"
+                aria-label="Volume do áudio da sala (0 a 300%)"
+              />
+              <span id="guest-volume-label" class="guest-volume-label">100%</span>
+            </div>
+
+            <div class="guest-dock-actions">
+              <button
+                id="guest-mic-btn"
+                type="button"
+                class="guest-btn guest-btn-sm"
+                aria-pressed="false"
+                title="Ativar ou silenciar microfone"
+              >
+                🎤 Voz
+              </button>
+
+              <div class="guest-laser-group">
+                <button
+                  id="guest-laser-btn"
+                  type="button"
+                  class="guest-btn guest-btn-sm"
+                  aria-pressed="false"
+                  title="Ativar apontador laser sobre o vídeo"
+                >
+                  ✦ Laser
+                </button>
+                <select
+                  id="guest-laser-color"
+                  class="guest-select guest-laser-color"
+                  aria-label="Cor do apontador laser"
+                >
+                  <option value="amarelo">Amarelo</option>
+                  <option value="azul">Azul</option>
+                  <option value="ciano">Ciano</option>
+                  <option value="rosa">Rosa</option>
+                  <option value="verde">Verde</option>
+                  <option value="vermelho">Vermelho</option>
+                </select>
+              </div>
+
+              <button
+                id="guest-fullscreen-btn"
+                type="button"
+                class="guest-btn guest-btn-sm"
+                title="Alternar tela cheia"
+              >
+                ⛶ Tela Cheia
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div id="guest-drawer-backdrop" class="guest-drawer-backdrop hidden" aria-hidden="true"></div>
+
+        <aside id="guest-side-panel" class="guest-side-panel" aria-label="Participantes e Chat">
+          <div class="guest-drawer-head">
+            <span class="guest-drawer-title">Sala &amp; Chat</span>
+            <button id="guest-drawer-close-btn" type="button" class="guest-btn guest-btn-xs">Fechar ×</button>
+          </div>
+
+          <section class="guest-peers-section" aria-labelledby="guest-peers-heading">
+            <div class="guest-section-head">
+              <h2 id="guest-peers-heading" class="guest-section-title">Na Sala</h2>
+              <span id="guest-peers-count" class="guest-count-pill">1</span>
+            </div>
+            <ul id="guest-peers-list" class="guest-peers-list"></ul>
+          </section>
+
+          <section class="guest-chat-section" aria-labelledby="guest-chat-heading">
+            <div class="guest-section-head">
+              <h2 id="guest-chat-heading" class="guest-section-title">Chat</h2>
+            </div>
+            <div id="guest-chat-log" class="guest-chat-log" role="log" aria-live="polite"></div>
+            <form id="guest-chat-form" class="guest-chat-form">
+              <input
+                id="guest-chat-input"
+                class="guest-input guest-chat-input"
+                type="text"
+                maxlength="400"
+                autocomplete="off"
+                placeholder="Escrever no chat..."
+                aria-label="Mensagem de chat"
+              />
+              <button id="guest-chat-send-btn" type="submit" class="guest-btn guest-btn-sm guest-btn-primary">
+                Enviar
+              </button>
+            </form>
+          </section>
+
+          <div id="guest-installer-banner" class="guest-installer-banner">
+            <div class="guest-installer-copy">
+              <span class="guest-installer-title">Controles Xbox/PS4 &amp; WASAPI no app Desktop</span>
+              <a
+                class="guest-installer-link"
+                href="https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Baixar KamiHub-Instalador.exe
+              </a>
+            </div>
+            <button
+              id="guest-installer-dismiss-btn"
+              type="button"
+              class="guest-btn guest-btn-xs guest-installer-dismiss-btn"
+              aria-label="Dispensar banner do instalador"
+              title="Fechar aviso"
+            >
+              ×
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./src/guest-app.js?v=15"></script>
+  </body>
+</html>

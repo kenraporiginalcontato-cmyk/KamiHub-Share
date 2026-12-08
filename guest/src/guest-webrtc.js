@@ -1,0 +1,2095 @@
+// KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
+// 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
+// Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
+// Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
+
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
+import {
+  DEFAULT_WSS_BROKERS,
+  Kh02MqttRendezvous,
+  resolveLoopbackBrokerOverride,
+} from './mqtt-wss.js';
+
+export const DEFAULT_STUN_SERVERS = Object.freeze([
+  'stun:stun.l.google.com:19302',
+  'stun:stun1.l.google.com:19302',
+  'stun:stun.cloudflare.com:3478',
+]);
+
+export const P2P_ONLY_GRACE_MS = 5500;
+const HELLO_REPEAT_MS = 3500;
+const STATS_POLL_MS = 1000;
+const VOLUME_RAMP_SECONDS = 0.025;
+const MIC_VAD_POLL_MS = 60;
+const MIC_SPEAKING_THRESHOLD_DB = -45;
+const MIC_SPEAKING_HOLD_MS = 250;
+const MIC_FLOOR_DB = -90;
+const MAX_MULTIVIEW_STREAMS = 2;
+const LASER_RATE_LIMIT_PER_SEC = 5;
+
+export const LASER_COLORS = Object.freeze([
+  'amarelo',
+  'azul',
+  'ciano',
+  'rosa',
+  'verde',
+  'vermelho',
+]);
+
+export const LASER_HEX = Object.freeze({
+  amarelo: '#FFD23C',
+  azul: '#3C8CFF',
+  ciano: '#5CE1E6',
+  rosa: '#FF70B8',
+  verde: '#48D964',
+  vermelho: '#FF4F64',
+});
+
+const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
+const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
+
+function randomHex(byteCount) {
+  const bytes = new Uint8Array(byteCount);
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : null;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    cryptoObj.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < byteCount; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return bytesToHex(bytes);
+}
+
+function clampInt(val, min, max, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function clampFloat(val, min, max, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
+function cleanDisplayName(raw) {
+  const cleaned = String(raw ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 24);
+  return cleaned || 'Convidado';
+}
+
+function sanitizeAvatarId(raw, fallback = 'pinguim-gorro') {
+  const clean = String(raw ?? '').trim();
+  if (clean && VALID_AVATAR_RE.test(clean)) return clean;
+  return fallback;
+}
+
+function sanitizeCropNormRect(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { x: 0, y: 0, w: 1, h: 1 };
+  }
+  const x = clampFloat(raw.x, 0, 0.99, 0);
+  const y = clampFloat(raw.y, 0, 0.99, 0);
+  const w = clampFloat(raw.w, 0.01, 1 - x, 1 - x);
+  const h = clampFloat(raw.h, 0.01, 1 - y, 1 - y);
+  return { x, y, w, h };
+}
+
+function sanitizeTurnServers(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const urls = item.urls ?? item.url;
+    const validUrls = Array.isArray(urls)
+      ? urls.filter((u) => typeof u === 'string' && u.trim())
+      : typeof urls === 'string' && urls.trim()
+        ? urls.trim()
+        : null;
+    if (!validUrls || (Array.isArray(validUrls) && !validUrls.length)) continue;
+    const entry = { urls: validUrls };
+    if (typeof item.username === 'string' && item.username) entry.username = item.username;
+    if (typeof item.credential === 'string' && item.credential) entry.credential = item.credential;
+    out.push(entry);
+  }
+  return out;
+}
+
+/**
+ * Sanitiza cor do apontador laser contra a whitelist oficial de 6 cores.
+ */
+export function sanitizeLaserColor(raw, seed = '') {
+  if (typeof raw === 'string') {
+    const clean = raw.trim().toLowerCase();
+    if (LASER_COLORS.includes(clean)) {
+      return clean;
+    }
+  }
+  if (typeof seed === 'string' && seed.trim().length > 0) {
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return LASER_COLORS[Math.abs(hash) % LASER_COLORS.length];
+  }
+  return 'amarelo';
+}
+
+/**
+ * Clampa coordenada normalizada para o intervalo fechado `[0, 1]`.
+ */
+export function clampNorm(v) {
+  const num = Number(v);
+  if (!Number.isFinite(num)) return 0.5;
+  if (num < 0) return 0;
+  if (num > 1) return 1;
+  return num;
+}
+
+/**
+ * Detecta capacidades do convidado Web/Mobile para negociação inteligente de codec por peer
+ * no Desktop (`ui/src/media-engine.js:preferredVideoCodecsForPeer`).
+ */
+export function detectGuestCapabilities(env = null) {
+  const ctx = env && typeof env === 'object' ? env : {};
+  const win = ctx.window || (typeof window !== 'undefined' ? window : null);
+  const nav = ctx.navigator || win?.navigator || (typeof navigator !== 'undefined' ? navigator : null);
+  const scr = ctx.screen || win?.screen || (typeof screen !== 'undefined' ? screen : null);
+  const ua = String(ctx.userAgent ?? nav?.userAgent ?? '');
+
+  let clientPlatform;
+  if (ctx.clientPlatform === 'mobile' || ctx.clientPlatform === 'web') {
+    clientPlatform = ctx.clientPlatform;
+  } else if (/android|iphone|ipad|ipod|mobile/i.test(ua)) {
+    clientPlatform = 'mobile';
+  } else {
+    clientPlatform = 'web';
+  }
+
+  let rawCodecs = null;
+  if (Array.isArray(ctx.receiverCapabilities)) {
+    rawCodecs = ctx.receiverCapabilities;
+  } else if (Array.isArray(ctx.receiverCapabilities?.codecs)) {
+    rawCodecs = ctx.receiverCapabilities.codecs;
+  } else {
+    const ReceiverCtor =
+      ctx.RTCRtpReceiver || (typeof RTCRtpReceiver !== 'undefined' ? RTCRtpReceiver : null);
+    if (ReceiverCtor && typeof ReceiverCtor.getCapabilities === 'function') {
+      try {
+        rawCodecs = ReceiverCtor.getCapabilities('video')?.codecs || null;
+      } catch {}
+    }
+  }
+
+  let hwDecoders = [];
+  if (Array.isArray(rawCodecs) && rawCodecs.length) {
+    const found = new Set();
+    for (const c of rawCodecs) {
+      const mime = String(c?.mimeType || '').trim().toLowerCase();
+      if (mime === 'video/av1') found.add('av1');
+      else if (mime === 'video/vp9') found.add('vp9');
+      else if (mime === 'video/h264') found.add('h264');
+      else if (mime === 'video/vp8') found.add('vp8');
+    }
+    for (const ordered of ['av1', 'vp9', 'h264', 'vp8']) {
+      if (found.has(ordered)) hwDecoders.push(ordered);
+    }
+  } else {
+    hwDecoders = clientPlatform === 'mobile' ? ['h264'] : ['av1', 'vp9', 'h264'];
+  }
+
+  const defaultMaxW = clientPlatform === 'mobile' ? 1280 : 1920;
+  const defaultMaxH = clientPlatform === 'mobile' ? 720 : 1080;
+
+  const vpW = clampInt(
+    ctx.innerWidth ?? win?.innerWidth ?? scr?.width,
+    320,
+    7680,
+    defaultMaxW,
+  );
+  const vpH = clampInt(
+    ctx.innerHeight ?? win?.innerHeight ?? scr?.height,
+    320,
+    7680,
+    defaultMaxH,
+  );
+  const dpr = clampFloat(ctx.devicePixelRatio ?? win?.devicePixelRatio, 1, 4, 1);
+
+  const rawMax = ctx.maxDecodeRes && typeof ctx.maxDecodeRes === 'object' ? ctx.maxDecodeRes : null;
+  const maxDecodeRes = {
+    width: clampInt(rawMax?.width ?? rawMax?.w, 320, 7680, defaultMaxW),
+    height: clampInt(rawMax?.height ?? rawMax?.h, 320, 7680, defaultMaxH),
+  };
+
+  return {
+    clientPlatform,
+    hwDecoders,
+    maxDecodeRes,
+    viewport: {
+      width: vpW,
+      height: vpH,
+      dpr,
+      aspect: Number((vpW / Math.max(1, vpH)).toFixed(4)),
+    },
+  };
+}
+
+/**
+ * Valida estritamente URLs de mídia direta para Watch-Party (`http:` ou `https:` apenas).
+ * Idêntica a `ui/src/watch-party.js:validateWatchPartyUrl`.
+ */
+export function validateWatchPartyUrl(raw) {
+  if (typeof raw !== 'string') {
+    return { ok: false, url: '', reason: 'URL ausente ou inválida.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, url: '', reason: 'Informe um link direto http:// ou https://.' };
+  }
+  if (/[\u0000-\u001f\u007f\s]/.test(trimmed)) {
+    return { ok: false, url: '', reason: 'URL contém caracteres inválidos.' };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, url: '', reason: 'Formato de URL inválido.' };
+  }
+  const proto = String(parsed.protocol || '').toLowerCase();
+  if (!SAFE_URL_PROTOCOLS.has(proto)) {
+    return {
+      ok: false,
+      url: '',
+      reason: `Protocolo não permitido (${proto || 'desconhecido'}). Use apenas http:// ou https://.`,
+    };
+  }
+  if (!parsed.hostname) {
+    return { ok: false, url: '', reason: 'Host ausente na URL.' };
+  }
+  return { ok: true, url: parsed.href, reason: '' };
+}
+
+/**
+ * Remove integralmente blocos `<script>`/`<style>` e tags HTML para legendas Watch-Party seguras.
+ */
+export function stripSubtitleHtml(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\{\\[^}]*\}/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+    .trim();
+}
+
+/**
+ * Calcula o retângulo útil de conteúdo do vídeo dentro de `(canvasW, canvasH)`
+ * respeitando `contain`, `cover` e `fill` (idêntica a `ui/src/tactical-overlay.js`).
+ */
+export function computeVideoContentRect(videoEl, canvasW, canvasH, fitMode = 'contain') {
+  const cw = Number.isFinite(canvasW) ? Math.max(0, canvasW) : 0;
+  const ch = Number.isFinite(canvasH) ? Math.max(0, canvasH) : 0;
+  if (cw <= 0 || ch <= 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  if (fitMode === 'fill') {
+    return { x: 0, y: 0, width: cw, height: ch };
+  }
+
+  const vw = (videoEl && Number(videoEl.videoWidth)) || cw;
+  const vh = (videoEl && Number(videoEl.videoHeight)) || ch;
+  if (vw <= 0 || vh <= 0) {
+    return { x: 0, y: 0, width: cw, height: ch };
+  }
+
+  if (fitMode === 'cover') {
+    const scale = Math.max(cw / vw, ch / vh);
+    const width = vw * scale;
+    const height = vh * scale;
+    const x = (cw - width) / 2;
+    const y = (ch - height) / 2;
+    return { x, y, width, height };
+  }
+
+  const boxRatio = cw / ch;
+  const vidRatio = vw / vh;
+  let width = cw;
+  let height = ch;
+  let x = 0;
+  let y = 0;
+
+  if (vidRatio > boxRatio) {
+    height = cw / vidRatio;
+    y = (ch - height) / 2;
+  } else if (vidRatio < boxRatio) {
+    width = ch * vidRatio;
+    x = (cw - width) / 2;
+  }
+
+  return { x, y, width, height };
+}
+
+/**
+ * Mapeia coordenadas normalizadas `[0..1]` para pixels do canvas tático.
+ */
+export function mapVideoNormToCanvasPoint(xNorm, yNorm, videoEl, canvasW, canvasH, fitMode = 'contain') {
+  const rect = computeVideoContentRect(videoEl, canvasW, canvasH, fitMode);
+  const nx = clampNorm(xNorm);
+  const ny = clampNorm(yNorm);
+  return {
+    x: rect.x + nx * rect.width,
+    y: rect.y + ny * rect.height,
+  };
+}
+
+/**
+ * Converte `(clientX, clientY)` sobre o `<video>` em coordenadas normalizadas `[0..1]`.
+ * Retorna `null` fora da área útil do vídeo.
+ */
+export function mapClientPointToTacticalNorm(videoEl, clientX, clientY, fitMode = 'contain') {
+  if (!videoEl || typeof videoEl.getBoundingClientRect !== 'function') return null;
+  const box = videoEl.getBoundingClientRect();
+  if (!box || box.width <= 0 || box.height <= 0) return null;
+
+  const localBoxX = clientX - box.left;
+  const localBoxY = clientY - box.top;
+  if (localBoxX < 0 || localBoxY < 0 || localBoxX > box.width || localBoxY > box.height) {
+    return null;
+  }
+
+  const content = computeVideoContentRect(videoEl, box.width, box.height, fitMode);
+  if (content.width <= 0 || content.height <= 0) return null;
+
+  const relX = localBoxX - content.x;
+  const relY = localBoxY - content.y;
+
+  if (fitMode === 'contain' && (relX < 0 || relY < 0 || relX > content.width || relY > content.height)) {
+    return null;
+  }
+
+  return {
+    x: clampNorm(relX / content.width),
+    y: clampNorm(relY / content.height),
+  };
+}
+
+function tuneOpusSdp(sdp) {
+  if (!sdp || typeof sdp !== 'string') return sdp;
+  const lines = sdp.split(/\r?\n/);
+  const opusPts = new Set();
+
+  for (const line of lines) {
+    const m = /^a=rtpmap:(\d+)\s+opus\/48000/i.exec(line);
+    if (m) opusPts.add(m[1]);
+  }
+  if (!opusPts.size) return sdp;
+
+  const desired = {
+    minptime: '10',
+    useinbandfec: '1',
+    usedtx: '0',
+    stereo: '1',
+    'sprop-stereo': '1',
+    maxplaybackrate: '48000',
+    'sprop-maxcapturerate': '48000',
+    maxaveragebitrate: '510000',
+    cbr: '0',
+  };
+
+  const tunedPts = new Set();
+  const out = lines.map((line) => {
+    const m = /^a=fmtp:(\d+)\s+(.+)$/i.exec(line);
+    if (!m || !opusPts.has(m[1])) return line;
+    const pt = m[1];
+    tunedPts.add(pt);
+    const kv = new Map();
+    for (const part of m[2].split(';')) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) kv.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
+      else kv.set(trimmed, '');
+    }
+    for (const [k, v] of Object.entries(desired)) {
+      kv.set(k, v);
+    }
+    const merged = Array.from(kv.entries())
+      .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+      .join(';');
+    return `a=fmtp:${pt} ${merged}`;
+  });
+
+  const finalLines = [];
+  const defaultFmtp = Object.entries(desired)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(';');
+  for (const line of out) {
+    finalLines.push(line);
+    const m = /^a=rtpmap:(\d+)\s+opus\/48000/i.exec(line);
+    if (m && !tunedPts.has(m[1])) {
+      finalLines.push(`a=fmtp:${m[1]} ${defaultFmtp}`);
+    }
+  }
+  return finalLines.join('\r\n');
+}
+
+// ---------------------------------------------------------------------------
+// Mixer Web Audio 0–300% sem clipping (compatível com `media-engine.js`)
+// ---------------------------------------------------------------------------
+
+class GuestAudioChannel {
+  constructor(ctx, track, { attachToSink, detachFromSink, boostEnabled = false } = {}) {
+    this.ctx = ctx;
+    this.track = track || null;
+    this._detachFromSink = detachFromSink || null;
+
+    if (track) attachToSink?.(track);
+
+    this.source = ctx.createMediaStreamSource(new MediaStream([track]));
+    this.input = ctx.createGain();
+
+    this.boost = ctx.createDynamicsCompressor();
+    this.boost.threshold.value = -28;
+    this.boost.knee.value = 12;
+    this.boost.ratio.value = 4;
+    this.boost.attack.value = 0.006;
+    this.boost.release.value = 0.28;
+
+    this.gain = ctx.createGain();
+    this.gain.gain.value = 1.0;
+
+    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -1.5;
+    this.limiter.knee.value = 0;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.001;
+    this.limiter.release.value = 0.12;
+
+    this.boostEnabled = Boolean(boostEnabled);
+    this.volumePct = 100;
+    this.muted = false;
+    this.deafened = false;
+
+    this.source.connect(this.input);
+    this.boost.connect(this.gain);
+    this.gain.connect(this.limiter);
+    this.limiter.connect(this.ctx.destination);
+
+    this._rewire();
+    this._applyGain();
+  }
+
+  _rewire() {
+    try {
+      this.input.disconnect();
+    } catch {}
+    if (this.boostEnabled) {
+      this.input.connect(this.boost);
+    } else {
+      this.input.connect(this.gain);
+    }
+  }
+
+  _applyGain() {
+    const effective = this.muted || this.deafened ? 0 : Math.max(0, Math.min(3, this.volumePct / 100));
+    const param = this.gain.gain;
+    const now = this.ctx.currentTime;
+    try {
+      param.cancelScheduledValues(now);
+      if (this.ctx.state === 'running') {
+        param.setValueAtTime(param.value, now);
+        param.setTargetAtTime(effective, now, VOLUME_RAMP_SECONDS / 3);
+      } else {
+        param.value = effective;
+      }
+    } catch {
+      param.value = effective;
+    }
+  }
+
+  setVolume(pct) {
+    this.volumePct = Math.max(0, Math.min(300, Number(pct) || 0));
+    this._applyGain();
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    this._applyGain();
+  }
+
+  setDeafened(deafened) {
+    this.deafened = Boolean(deafened);
+    this._applyGain();
+  }
+
+  setBoost(enabled) {
+    this.boostEnabled = Boolean(enabled);
+    this._rewire();
+  }
+
+  destroy() {
+    try {
+      this.source.disconnect();
+      this.input.disconnect();
+      this.boost.disconnect();
+      this.gain.disconnect();
+      this.limiter.disconnect();
+    } catch {}
+    if (this.track) {
+      this._detachFromSink?.(this.track);
+      this.track = null;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cliente WebRTC P2P do Convidado Web/Mobile
+// ---------------------------------------------------------------------------
+
+export class GuestWebRtcClient {
+  constructor(callbacks = {}, options = {}) {
+    this.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
+    this.stunServers = Array.isArray(options.stunServers) && options.stunServers.length
+      ? [...options.stunServers]
+      : [...DEFAULT_STUN_SERVERS];
+    this.WebSocketImpl = options.WebSocketImpl || null;
+    this.RTCPeerConnectionImpl =
+      options.RTCPeerConnectionImpl ||
+      (typeof RTCPeerConnection !== 'undefined' ? RTCPeerConnection : null);
+    this._getUserMediaImpl = options.getUserMedia || null;
+    this._now = typeof options.now === 'function'
+      ? options.now
+      : () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+    this.roomCode = '';
+    this.displayName = 'Convidado';
+    this.avatarId = 'pinguim-gorro';
+    this.localPeerId = '';
+    this.rendezvous = null;
+    this.turnServers = [];
+
+    this.peers = new Map();
+    this.remoteStreamsByPeer = new Map();
+    this.focusedRemotePeerId = null;
+
+    this.audioCtx = null;
+    this.audioSink = null;
+    this.audioChannels = new Map();
+    this.peerVoicePrefs = new Map();
+    this.streamVolumePct = 100;
+    this.streamMuted = false;
+    this.streamBoostEnabled = false;
+    this.deafened = false;
+    this.autoplayBlocked = false;
+
+    this.localVoiceStream = null;
+    this.micMuted = false;
+    this.localSpeaking = false;
+    this._micSource = null;
+    this._micAnalyser = null;
+    this._micAnalyserBuf = null;
+    this._micAnalyserByteBuf = null;
+    this._micVadTimer = null;
+    this._micSpeakingHoldUntil = 0;
+
+    this._helloTimer = null;
+    this._statsTimer = null;
+    this._laserTimestamps = [];
+    this._joined = false;
+  }
+
+  getCapabilities() {
+    return detectGuestCapabilities();
+  }
+
+  /**
+   * Entra na sala cifrada KH02 usando apenas o código de 6 caracteres.
+   */
+  join({ roomCode, displayName = 'Convidado', brokers = null, avatarId = 'pinguim-gorro' } = {}) {
+    const norm = normalizeRoomCode(roomCode);
+    if (!isValidRoomCode(norm)) {
+      throw new RangeError('Código de sala inválido: esperados 6 caracteres alfanuméricos.');
+    }
+
+    if (this._joined) {
+      this.leave();
+    }
+
+    this.roomCode = norm;
+    this.displayName = cleanDisplayName(displayName);
+    this.avatarId = sanitizeAvatarId(avatarId, 'pinguim-gorro');
+    this.localPeerId = `web_${randomHex(4)}`;
+    this.turnServers = [];
+    this._joined = true;
+
+    let resolvedBrokers;
+    if (Array.isArray(brokers) && brokers.length) {
+      resolvedBrokers = [...brokers];
+    } else {
+      const loopbackOverride = resolveLoopbackBrokerOverride();
+      resolvedBrokers = loopbackOverride ? [loopbackOverride] : [...DEFAULT_WSS_BROKERS];
+    }
+
+    this.rendezvous = new Kh02MqttRendezvous({
+      roomCode: this.roomCode,
+      localPeerId: this.localPeerId,
+      brokers: resolvedBrokers,
+      WebSocketImpl: this.WebSocketImpl,
+      onMessage: (msg) => this._handleSignalMessage(msg),
+      onStatus: (status) => {
+        this.callbacks.onStatus?.(status);
+        this.callbacks.onBridgeStatus?.(status);
+      },
+    });
+    this.rendezvous.start();
+
+    this._sendHello();
+    this._helloTimer = globalThis.setInterval(() => {
+      if (!this._joined) return;
+      if (!this._hasConnectedPeer()) {
+        this._sendHello();
+      }
+    }, HELLO_REPEAT_MS);
+
+    this._statsTimer = globalThis.setInterval(() => {
+      if (!this._joined) return;
+      this._pollAllPeerStats();
+    }, STATS_POLL_MS);
+
+    return { roomCode: this.roomCode, peerId: this.localPeerId };
+  }
+
+  _hasConnectedPeer() {
+    for (const peer of this.peers.values()) {
+      if (peer.closed) continue;
+      const ice = peer.pc?.iceConnectionState;
+      if (ice === 'connected' || ice === 'completed' || peer.controlDc?.readyState === 'open') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _publishSignal(payload) {
+    if (!this.rendezvous || !this._joined) return;
+    this.rendezvous.publishJson({
+      ...payload,
+      from: this.localPeerId,
+      name: this.displayName,
+      ts: Date.now(),
+    });
+  }
+
+  _sendHello() {
+    this._publishSignal({
+      type: 'hello',
+      roomOwner: false,
+      avatarId: this.avatarId,
+      streaming: false,
+      displayStreamId: null,
+      capabilities: this.getCapabilities(),
+    });
+  }
+
+  // -------------------- Sinalização KH02 & Perfect Negotiation --------------------
+
+  _enqueueSignal(peer, task) {
+    const prev = peer.signalingChain || Promise.resolve();
+    const next = prev.then(
+      () => (peer.closed ? undefined : task()),
+      () => (peer.closed ? undefined : task()),
+    );
+    peer.signalingChain = next.catch(() => {});
+    return next;
+  }
+
+  _handleSignalMessage(msg) {
+    if (!this._joined || !msg || typeof msg !== 'object') return;
+    const from = msg.from;
+    if (!from || from === this.localPeerId) return;
+
+    if (msg.type === 'chat') {
+      const peer = this.peers.get(from);
+      const avatarId = sanitizeAvatarId(msg.avatarId, peer?.avatarId || '');
+      this.callbacks.onChatMessage?.(
+        msg.author || msg.name || peer?.name || 'Amigo',
+        String(msg.text || ''),
+        from,
+        avatarId,
+      );
+      return;
+    }
+
+    if (msg.type === 'leave') {
+      this._removePeer(from, 'saiu da sala');
+      return;
+    }
+
+    if (msg.type === 'hello') {
+      const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
+      const peer = this._ensurePeer(from, msg.name, safeAvatar);
+      peer.lastSeen = Date.now();
+      if (msg.profile) {
+        peer.remoteProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
+      }
+      if (msg.displayStreamId) {
+        peer.remoteDisplayStreamId = msg.displayStreamId;
+        this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
+      } else if (msg.streaming === false) {
+        peer.remoteDisplayStreamId = null;
+      }
+
+      this._publishSignal({
+        type: 'welcome',
+        to: from,
+        roomOwner: false,
+        avatarId: this.avatarId,
+        streaming: false,
+        displayStreamId: null,
+        capabilities: this.getCapabilities(),
+      });
+      return;
+    }
+
+    if (msg.type === 'welcome') {
+      const incomingTurn = sanitizeTurnServers(msg.turnServers);
+      if (incomingTurn.length && !this.turnServers.length) {
+        this.turnServers = incomingTurn;
+      }
+      const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
+      const peer = this._ensurePeer(from, msg.name, safeAvatar);
+      peer.lastSeen = Date.now();
+      if (msg.profile) {
+        peer.remoteProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
+      }
+      if (msg.displayStreamId) {
+        peer.remoteDisplayStreamId = msg.displayStreamId;
+        this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
+      } else if (msg.streaming === false) {
+        peer.remoteDisplayStreamId = null;
+      }
+      return;
+    }
+
+    if (msg.type === 'description' && msg.description) {
+      const peer = this._ensurePeer(from, msg.name);
+      this._enqueueSignal(peer, () => this._handleRemoteDescription(peer, msg.description));
+      return;
+    }
+
+    if (msg.type === 'ice-candidate' && msg.candidate) {
+      const peer = this._ensurePeer(from, msg.name);
+      this._enqueueSignal(peer, async () => {
+        if (peer.closed || !peer.pc) return;
+        try {
+          if (peer.pc.remoteDescription) {
+            await peer.pc.addIceCandidate(msg.candidate);
+          } else {
+            peer.pendingCandidates.push(msg.candidate);
+          }
+        } catch {}
+      });
+    }
+  }
+
+  _buildIceServers(allowRelay) {
+    const servers = [{ urls: [...this.stunServers] }];
+    if (allowRelay && this.turnServers.length) {
+      for (const t of this.turnServers) {
+        const entry = { urls: t.urls };
+        if (t.username) entry.username = t.username;
+        if (t.credential) entry.credential = t.credential;
+        servers.push(entry);
+      }
+    }
+    return servers;
+  }
+
+  _ensurePeer(remotePeerId, name = 'Amigo', avatarId = '') {
+    const safeAvatar = sanitizeAvatarId(avatarId, '');
+    const existing = this.peers.get(remotePeerId);
+    if (existing) {
+      const prevName = existing.name;
+      const prevAvatar = existing.avatarId;
+      if (name && existing.name !== name) existing.name = cleanDisplayName(name);
+      if (safeAvatar && existing.avatarId !== safeAvatar) existing.avatarId = safeAvatar;
+      if (existing.name !== prevName) {
+        const streamEntry = this.remoteStreamsByPeer.get(existing.id);
+        if (streamEntry) {
+          streamEntry.peerName = existing.name;
+          this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+        }
+      }
+      if (existing.name !== prevName || existing.avatarId !== prevAvatar) {
+        this.callbacks.onPeerUpdated?.(existing.id, existing.name, existing.avatarId);
+      }
+      return existing;
+    }
+
+    const PcCtor = this.RTCPeerConnectionImpl;
+    if (!PcCtor) {
+      throw new Error('RTCPeerConnection indisponível neste navegador.');
+    }
+
+    const polite = this.localPeerId > remotePeerId;
+    // FASE 1 (0–5,5 s): P2P-First estrito (somente STUN, zero Relay!)
+    const pc = new PcCtor({
+      iceServers: this._buildIceServers(false),
+      bundlePolicy: 'max-bundle',
+      iceCandidatePoolSize: 2,
+    });
+
+    const peer = {
+      id: remotePeerId,
+      name: cleanDisplayName(name || 'Amigo'),
+      avatarId: safeAvatar,
+      polite,
+      pc,
+      closed: false,
+      makingOffer: false,
+      isSettingRemoteAnswerPending: false,
+      ignoreOffer: false,
+      signalingChain: Promise.resolve(),
+      relayEscalated: false,
+      p2pTimer: null,
+      controlDc: null,
+      hidDc: null,
+      voiceSender: null,
+      remoteDisplayStreamId: null,
+      remoteProfile: 'coop',
+      remoteAdaptiveCrop: { x: 0, y: 0, w: 1, h: 1 },
+      speaking: false,
+      remoteVideoTrack: null,
+      remoteVideoStream: null,
+      remoteVideoStreamIds: new Set(),
+      audioByTrackId: new Map(),
+      pendingCandidates: [],
+      route: 'connecting',
+      stats: {
+        route: 'connecting',
+        rttMs: 0,
+        fps: 0,
+        frameWidth: 0,
+        frameHeight: 0,
+        bitrateMbps: 0,
+        bitrateKbps: 0,
+        lossPct: 0,
+        codec: '',
+      },
+      prevBytesRx: 0,
+      prevBytesTx: 0,
+      prevStatsTs: 0,
+      lastSeen: Date.now(),
+    };
+    this.peers.set(remotePeerId, peer);
+
+    this.callbacks.onPeerJoined?.(remotePeerId, peer.name, peer.avatarId);
+
+    peer.p2pTimer = globalThis.setTimeout(() => {
+      this._maybeEscalateToRelay(peer, 'timeout_p2p');
+    }, P2P_ONLY_GRACE_MS);
+
+    pc.onnegotiationneeded = () => {
+      this._enqueueSignal(peer, async () => {
+        if (peer.closed || peer.makingOffer || pc.signalingState !== 'stable') return;
+        peer.makingOffer = true;
+        try {
+          const offer = await pc.createOffer();
+          const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
+          await pc.setLocalDescription(tuned);
+          this._publishSignal({
+            type: 'description',
+            to: peer.id,
+            description: pc.localDescription,
+          });
+        } catch {
+          // Ignora corrida durante fechamento
+        } finally {
+          peer.makingOffer = false;
+        }
+      });
+    };
+
+    pc.onicecandidate = ({ candidate }) => {
+      if (!candidate || peer.closed) return;
+      this._publishSignal({
+        type: 'ice-candidate',
+        to: peer.id,
+        candidate,
+      });
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (peer.closed) return;
+      const st = pc.iceConnectionState;
+      if (st === 'connected' || st === 'completed') {
+        if (peer.p2pTimer !== null) {
+          globalThis.clearTimeout(peer.p2pTimer);
+          peer.p2pTimer = null;
+        }
+        this._pollPeerStats(peer);
+      } else if (st === 'failed') {
+        this._maybeEscalateToRelay(peer, 'ice_failed');
+      } else if (st === 'closed') {
+        this._removePeer(peer.id, 'conexão encerrada');
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (peer.closed) return;
+      if (pc.connectionState === 'closed') {
+        this._removePeer(peer.id, 'desconectado');
+      }
+    };
+
+    pc.ondatachannel = (ev) => {
+      this._bindDataChannel(peer, ev.channel);
+    };
+
+    pc.ontrack = (ev) => {
+      this._handleRemoteTrack(peer, ev);
+    };
+
+    if (this.localVoiceStream) {
+      this._attachVoiceToPeer(peer);
+    }
+
+    if (!peer.polite) {
+      this._createInitialDataChannels(peer);
+    }
+
+    return peer;
+  }
+
+  _createInitialDataChannels(peer) {
+    try {
+      const control = peer.pc.createDataChannel('control', { ordered: true });
+      this._bindDataChannel(peer, control);
+      const hid = peer.pc.createDataChannel('hid', { ordered: false, maxRetransmits: 0 });
+      this._bindDataChannel(peer, hid);
+    } catch {}
+  }
+
+  _bindDataChannel(peer, dc) {
+    if (!dc) return;
+    if (dc.label === 'control') {
+      peer.controlDc = dc;
+      dc.addEventListener('open', () => {
+        this.sendControlToPeer(peer.id, {
+          type: 'peer-capabilities',
+          capabilities: this.getCapabilities(),
+        });
+        if (this.localSpeaking) {
+          this.sendControlToPeer(peer.id, {
+            type: 'voice-activity',
+            speaking: true,
+          });
+        }
+        this.callbacks.onPeerControlReady?.(peer.id);
+      });
+      dc.addEventListener('message', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          this._handleControlMessage(peer, msg);
+        } catch {}
+      });
+    } else if (dc.label === 'hid') {
+      // Convidado web entra estritamente em view-only, mas mantém o canal `'hid'` para paridade com o Desktop.
+      peer.hidDc = dc;
+    }
+  }
+
+  _handleControlMessage(peer, msg) {
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'chat') {
+      const avatarId = sanitizeAvatarId(msg.avatarId, peer.avatarId || '');
+      this.callbacks.onChatMessage?.(
+        msg.author || peer.name,
+        String(msg.text || ''),
+        peer.id,
+        avatarId,
+      );
+      return;
+    }
+
+    if (msg.type === 'stream-meta') {
+      if (msg.active && msg.displayStreamId) {
+        peer.remoteDisplayStreamId = msg.displayStreamId;
+        this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
+      } else if (!msg.active) {
+        peer.remoteDisplayStreamId = null;
+      }
+      if (msg.profile) {
+        const nextProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
+        peer.remoteProfile = nextProfile;
+        const entry = this.remoteStreamsByPeer.get(peer.id);
+        if (entry && entry.profile !== nextProfile) {
+          entry.profile = nextProfile;
+          this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+        }
+      }
+      if (!msg.active) {
+        peer.remoteVideoTrack = null;
+        peer.remoteVideoStream = null;
+        this._removeRemoteVideoStream(peer.id);
+      }
+      return;
+    }
+
+    if (msg.type === 'privacy-curtain') {
+      const active = Boolean(msg.active);
+      const targetTitle = typeof msg.targetTitle === 'string' ? msg.targetTitle : '';
+      this.callbacks.onPrivacyCurtain?.(peer.id, active, targetTitle);
+      this.callbacks.onRemotePrivacyCurtain?.(peer.id, active, targetTitle);
+      return;
+    }
+
+    if (msg.type === 'adaptive-crop') {
+      peer.remoteAdaptiveCrop = sanitizeCropNormRect(msg.cropNormRect);
+      const meta = {
+        outWidth: Number(msg.outWidth) || 0,
+        outHeight: Number(msg.outHeight) || 0,
+      };
+      this.callbacks.onAdaptiveCrop?.(peer.id, peer.remoteAdaptiveCrop, meta);
+      this.callbacks.onRemoteAdaptiveCrop?.(peer.id, peer.remoteAdaptiveCrop, meta);
+      return;
+    }
+
+    if (msg.type === 'wp-load' || msg.type === 'wp-sync' || msg.type === 'wp-stop') {
+      if (msg.type === 'wp-load' && (msg.mode === 'url' || typeof msg.url === 'string')) {
+        const check = validateWatchPartyUrl(msg.url);
+        if (!check.ok) return;
+        this.callbacks.onWatchPartyMessage?.({ ...msg, url: check.url }, peer.id, peer.name);
+        return;
+      }
+      this.callbacks.onWatchPartyMessage?.(msg, peer.id, peer.name);
+      return;
+    }
+
+    if (msg.type === 'laser-ping') {
+      const x = clampNorm(msg.xNorm ?? msg.x);
+      const y = clampNorm(msg.yNorm ?? msg.y);
+      const normalized = {
+        ...msg,
+        x,
+        y,
+        xNorm: x,
+        yNorm: y,
+        color: sanitizeLaserColor(msg.color, peer.id),
+        author: cleanDisplayName(msg.author || peer.name),
+      };
+      this.callbacks.onLaserPing?.(normalized, peer.id, peer.name);
+      return;
+    }
+
+    if (msg.type === 'draw-stroke') {
+      this.callbacks.onDrawStroke?.(msg, peer.id, peer.name);
+      return;
+    }
+
+    if (msg.type === 'draw-clear') {
+      this.callbacks.onDrawClear?.(msg, peer.id, peer.name);
+      return;
+    }
+
+    if (msg.type === 'tactical-policy') {
+      this.callbacks.onTacticalPolicy?.(msg, peer.id, peer.name);
+      return;
+    }
+
+    if (msg.type === 'voice-activity') {
+      const next = Boolean(msg.speaking);
+      const changed = Boolean(peer.speaking) !== next;
+      peer.speaking = next;
+      if (changed) {
+        this.callbacks.onPeerSpeakingChanged?.(peer.id, next);
+      }
+    }
+  }
+
+  async _handleRemoteDescription(peer, description) {
+    const pc = peer.pc;
+    if (!pc || peer.closed || !description) return;
+
+    const readyForOffer =
+      !peer.makingOffer &&
+      (pc.signalingState === 'stable' || peer.isSettingRemoteAnswerPending);
+    const offerCollision = description.type === 'offer' && !readyForOffer;
+    peer.ignoreOffer = !peer.polite && offerCollision;
+    if (peer.ignoreOffer) return;
+
+    if (offerCollision && peer.polite && pc.signalingState === 'have-local-offer') {
+      try {
+        await pc.setLocalDescription({ type: 'rollback' });
+      } catch {}
+    }
+
+    try {
+      peer.isSettingRemoteAnswerPending = description.type === 'answer';
+      try {
+        await pc.setRemoteDescription(description);
+      } finally {
+        peer.isSettingRemoteAnswerPending = false;
+      }
+      peer.ignoreOffer = false;
+
+      while (peer.pendingCandidates.length) {
+        const c = peer.pendingCandidates.shift();
+        await pc.addIceCandidate(c).catch(() => {});
+      }
+
+      if (description.type === 'offer') {
+        const answer = await pc.createAnswer();
+        const tuned = { type: answer.type, sdp: tuneOpusSdp(answer.sdp) };
+        await pc.setLocalDescription(tuned);
+        this._publishSignal({
+          type: 'description',
+          to: peer.id,
+          description: pc.localDescription,
+        });
+      }
+    } catch {}
+  }
+
+  _maybeEscalateToRelay(peer, reason) {
+    if (peer.closed || peer.relayEscalated) return;
+    const st = peer.pc.iceConnectionState;
+    if (st === 'connected' || st === 'completed' || st === 'closed') return;
+
+    if (!this.turnServers.length) {
+      if (reason === 'ice_failed') {
+        this.callbacks.onP2pBlockedNoTurn?.(peer.id, peer.name);
+      }
+      return;
+    }
+
+    peer.relayEscalated = true;
+    try {
+      peer.pc.setConfiguration({
+        iceServers: this._buildIceServers(true),
+        bundlePolicy: 'max-bundle',
+      });
+      if (!peer.polite && typeof peer.pc.restartIce === 'function') {
+        peer.pc.restartIce();
+      }
+      this.callbacks.onRelayEscalated?.(peer.id, peer.name);
+    } catch {}
+  }
+
+  // -------------------- Mídia Remota & Mixer Web Audio 0–300% --------------------
+
+  _setAutoplayBlocked(blocked) {
+    const next = Boolean(blocked);
+    if (this.autoplayBlocked === next) return;
+    this.autoplayBlocked = next;
+    this.callbacks.onAutoplayBlocked?.(next);
+  }
+
+  _ensureAudioCtx() {
+    if (!this.audioCtx) {
+      const AC =
+        (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) ||
+        (typeof globalThis !== 'undefined' && globalThis.AudioContext) ||
+        null;
+      if (!AC) return null;
+      try {
+        this.audioCtx = new AC({ latencyHint: 'playback' });
+      } catch {
+        this.audioCtx = new AC();
+      }
+      this.audioCtx.addEventListener?.('statechange', () => {
+        if (this.audioCtx?.state === 'running') {
+          this._setAutoplayBlocked(false);
+          for (const ch of this.audioChannels.values()) {
+            ch._applyGain();
+          }
+        }
+      });
+    }
+
+    if (this.audioCtx.state === 'suspended') {
+      try {
+        const res = this.audioCtx.resume();
+        if (res && typeof res.then === 'function') {
+          res
+            .then(() => {
+              if (this.audioCtx && this.audioCtx.state !== 'running') {
+                this._setAutoplayBlocked(true);
+              } else {
+                this._setAutoplayBlocked(false);
+              }
+            })
+            .catch(() => {
+              this._setAutoplayBlocked(true);
+            });
+        }
+      } catch {
+        this._setAutoplayBlocked(true);
+      }
+      // Se continua suspended imediatamente, sinaliza para a UI oferecer o botão "Ativar Som".
+      if (this.audioCtx.state === 'suspended') {
+        this._setAutoplayBlocked(true);
+      }
+    }
+
+    return this.audioCtx;
+  }
+
+  _ensureAudioSink() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (!this.audioSink) {
+      const sink = document.createElement('audio');
+      sink.muted = true;
+      sink.autoplay = true;
+      sink.playsInline = true;
+      sink.setAttribute('playsinline', '');
+      sink.hidden = true;
+      if (typeof MediaStream !== 'undefined') {
+        sink.srcObject = new MediaStream();
+      }
+      document.body.appendChild(sink);
+      this.audioSink = sink;
+    }
+    return this.audioSink;
+  }
+
+  _attachToSink(track) {
+    if (!track) return;
+    const sink = this._ensureAudioSink();
+    if (!sink) return;
+    const stream = sink.srcObject;
+    if (stream && typeof stream.getAudioTracks === 'function' && !stream.getAudioTracks().includes(track)) {
+      stream.addTrack(track);
+    }
+    try {
+      const p = sink.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (err?.name === 'NotAllowedError' || err?.name === 'AbortError' || this.audioCtx?.state === 'suspended') {
+            this._setAutoplayBlocked(true);
+          }
+        });
+      }
+    } catch {
+      this._setAutoplayBlocked(true);
+    }
+  }
+
+  _detachFromSink(track) {
+    if (!track) return;
+    const stream = this.audioSink?.srcObject;
+    if (stream && typeof stream.getAudioTracks === 'function' && stream.getAudioTracks().includes(track)) {
+      stream.removeTrack(track);
+    }
+  }
+
+  /**
+   * Desbloqueia áudio após gesto do usuário (botão "Ativar Som" em bloqueio de autoplay).
+   */
+  async unlockAudio() {
+    let blocked = false;
+    const ctx = this.audioCtx || this._ensureAudioCtx();
+    if (ctx && ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        blocked = true;
+      }
+    }
+    if (ctx && ctx.state !== 'running') {
+      blocked = true;
+    }
+
+    if (this.audioSink) {
+      try {
+        await this.audioSink.play();
+      } catch (err) {
+        if (err?.name === 'NotAllowedError') {
+          blocked = true;
+        }
+      }
+    }
+
+    for (const ch of this.audioChannels.values()) {
+      ch._applyGain();
+    }
+
+    this._setAutoplayBlocked(blocked);
+    return { unlocked: !blocked, state: ctx?.state || 'none' };
+  }
+
+  setStreamVolume(pct) {
+    this.streamVolumePct = Math.max(0, Math.min(300, Number(pct) || 0));
+    for (const [key, ch] of this.audioChannels.entries()) {
+      if (key.endsWith(':stream')) {
+        ch.setVolume(this.streamVolumePct);
+      }
+    }
+  }
+
+  setStreamMuted(muted) {
+    this.streamMuted = Boolean(muted);
+    for (const [key, ch] of this.audioChannels.entries()) {
+      if (key.endsWith(':stream')) {
+        ch.setMuted(this.streamMuted);
+      }
+    }
+  }
+
+  setStreamBoost(enabled) {
+    this.streamBoostEnabled = Boolean(enabled);
+    for (const [key, ch] of this.audioChannels.entries()) {
+      if (key.endsWith(':stream')) {
+        ch.setBoost(this.streamBoostEnabled);
+      }
+    }
+  }
+
+  setPeerVoiceVolume(peerId, pct, muted) {
+    const prev = this.peerVoicePrefs.get(peerId) || { volumePct: 100, muted: false };
+    const next = {
+      volumePct: pct === undefined ? prev.volumePct : Math.max(0, Math.min(300, Number(pct) || 0)),
+      muted: muted === undefined ? prev.muted : Boolean(muted),
+    };
+    this.peerVoicePrefs.set(peerId, next);
+
+    const ch = this.audioChannels.get(`${peerId}:voice`);
+    if (ch) {
+      ch.setVolume(next.volumePct);
+      ch.setMuted(next.muted);
+    }
+  }
+
+  setDeafened(deafened) {
+    this.deafened = Boolean(deafened);
+    for (const ch of this.audioChannels.values()) {
+      ch.setDeafened(this.deafened);
+    }
+  }
+
+  _promoteMatchingStreamAudio(peer, streamId) {
+    if (!peer || !streamId || !peer.audioByTrackId) return;
+    for (const entry of peer.audioByTrackId.values()) {
+      if (entry.streamId !== streamId || entry.isStreamAudio) continue;
+      const oldKey = entry.key;
+      const newKey = `${peer.id}:stream`;
+      entry.isStreamAudio = true;
+      entry.key = newKey;
+
+      if (this.audioChannels.get(oldKey) === entry.ch) {
+        this.audioChannels.delete(oldKey);
+      }
+      const prevStream = this.audioChannels.get(newKey);
+      if (prevStream && prevStream !== entry.ch) {
+        prevStream.destroy();
+      }
+      this.audioChannels.set(newKey, entry.ch);
+      entry.ch.setVolume(this.streamVolumePct);
+      entry.ch.setMuted(this.streamMuted);
+      entry.ch.setBoost(this.streamBoostEnabled);
+
+      const voiceKey = `${peer.id}:voice`;
+      if (!this.audioChannels.has(voiceKey)) {
+        for (const other of peer.audioByTrackId.values()) {
+          if (!other.isStreamAudio && other.ch) {
+            this.audioChannels.set(voiceKey, other.ch);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  _handleRemoteTrack(peer, ev) {
+    const track = ev.track;
+    const stream =
+      ev.streams?.[0] ||
+      (typeof MediaStream !== 'undefined'
+        ? new MediaStream([track])
+        : {
+            id: `stream-${peer.id}-${track?.id || '0'}`,
+            getVideoTracks: () => (track?.kind === 'video' ? [track] : []),
+          });
+
+    if (track.kind === 'video') {
+      const videoStream = typeof MediaStream !== 'undefined' ? new MediaStream([track]) : stream;
+      peer.remoteVideoTrack = track;
+      peer.remoteVideoStream = videoStream;
+      peer.remoteVideoStreamIds.add(stream.id);
+      this._promoteMatchingStreamAudio(peer, stream.id);
+
+      if (!this.remoteStreamsByPeer.has(peer.id) && this.remoteStreamsByPeer.size >= MAX_MULTIVIEW_STREAMS) {
+        let victimId = null;
+        let oldestTs = Infinity;
+        for (const [id, entry] of this.remoteStreamsByPeer.entries()) {
+          if (id === this.focusedRemotePeerId) continue;
+          if ((entry.addedAt || 0) < oldestTs) {
+            oldestTs = entry.addedAt || 0;
+            victimId = id;
+          }
+        }
+        if (victimId) this.remoteStreamsByPeer.delete(victimId);
+      }
+
+      const existingEntry = this.remoteStreamsByPeer.get(peer.id);
+      this.remoteStreamsByPeer.set(peer.id, {
+        peerId: peer.id,
+        peerName: peer.name,
+        stream: videoStream,
+        track,
+        profile: peer.remoteProfile || 'coop',
+        addedAt: existingEntry ? existingEntry.addedAt : Date.now(),
+      });
+
+      if (!this.focusedRemotePeerId || !this.remoteStreamsByPeer.has(this.focusedRemotePeerId)) {
+        this.focusedRemotePeerId = peer.id;
+      }
+
+      this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+      if (this.focusedRemotePeerId === peer.id) {
+        this.callbacks.onRemoteVideoTrack?.(peer.id, peer.name, videoStream);
+      }
+
+      if (typeof track.addEventListener === 'function') {
+        track.addEventListener('ended', () => {
+          peer.remoteVideoStreamIds.delete(stream.id);
+          this._removeRemoteVideoStream(peer.id, track);
+        });
+      }
+      return;
+    }
+
+    if (track.kind === 'audio') {
+      const isStreamAudio =
+        (typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().length > 0) ||
+        peer.remoteVideoStreamIds.has(stream.id) ||
+        Boolean(peer.remoteDisplayStreamId && stream.id === peer.remoteDisplayStreamId);
+
+      const key = `${peer.id}:${isStreamAudio ? 'stream' : 'voice'}`;
+      const prev = this.audioChannels.get(key);
+      const prevEntry = prev
+        ? Array.from(peer.audioByTrackId.values()).find((e) => e.ch === prev)
+        : null;
+      if (prev && (!prevEntry || prevEntry.streamId === stream.id || isStreamAudio)) {
+        prev.destroy();
+        if (prevEntry) peer.audioByTrackId.delete(prevEntry.trackId);
+      }
+
+      try {
+        const ctx = this._ensureAudioCtx();
+        if (!ctx) return;
+        const ch = new GuestAudioChannel(ctx, track, {
+          attachToSink: (t) => this._attachToSink(t),
+          detachFromSink: (t) => this._detachFromSink(t),
+          boostEnabled: isStreamAudio ? this.streamBoostEnabled : false,
+        });
+        ch.setDeafened(this.deafened);
+        if (isStreamAudio) {
+          ch.setVolume(this.streamVolumePct);
+          ch.setMuted(this.streamMuted);
+          ch.setBoost(this.streamBoostEnabled);
+        } else {
+          const voicePref = this.peerVoicePrefs.get(peer.id);
+          if (voicePref) {
+            ch.setVolume(voicePref.volumePct);
+            ch.setMuted(voicePref.muted);
+          }
+        }
+        const entry = {
+          trackId: track.id,
+          streamId: stream.id,
+          isStreamAudio,
+          ch,
+          key,
+        };
+        peer.audioByTrackId.set(track.id, entry);
+        this.audioChannels.set(key, ch);
+
+        if (typeof track.addEventListener === 'function') {
+          track.addEventListener('ended', () => {
+            peer.audioByTrackId.delete(track.id);
+            if (this.audioChannels.get(entry.key) === ch) {
+              this.audioChannels.delete(entry.key);
+            }
+            ch.destroy();
+          });
+        }
+      } catch {}
+    }
+  }
+
+  _removeRemoteVideoStream(peerId, expectedTrack = null) {
+    const entry = this.remoteStreamsByPeer.get(peerId);
+    if (!entry) return false;
+    if (expectedTrack && entry.track && entry.track !== expectedTrack) return false;
+    this.remoteStreamsByPeer.delete(peerId);
+    this.callbacks.onRemoteVideoRemoved?.(peerId);
+
+    if (this.focusedRemotePeerId === peerId) {
+      const next = this.remoteStreamsByPeer.values().next().value || null;
+      this.focusedRemotePeerId = next ? next.peerId : null;
+      if (next) {
+        this.callbacks.onRemoteVideoTrack?.(next.peerId, next.peerName, next.stream);
+      }
+    }
+    this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+    return true;
+  }
+
+  getRemoteStreams() {
+    return Array.from(this.remoteStreamsByPeer.values()).map((entry) => ({
+      peerId: entry.peerId,
+      peerName: entry.peerName,
+      stream: entry.stream,
+      profile: entry.profile,
+      focused: entry.peerId === this.focusedRemotePeerId,
+    }));
+  }
+
+  focusStream(peerId) {
+    const entry = this.remoteStreamsByPeer.get(peerId);
+    if (!entry) return false;
+    this.focusedRemotePeerId = peerId;
+    this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+    this.callbacks.onRemoteVideoTrack?.(entry.peerId, entry.peerName, entry.stream);
+    return true;
+  }
+
+  // -------------------- Microfone Opcional + Voice Activity --------------------
+
+  async enableMic() {
+    if (this.localVoiceStream) {
+      this.setMicMuted(false);
+      return { active: true, muted: this.micMuted };
+    }
+
+    const getUserMedia =
+      this._getUserMediaImpl ||
+      (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia
+        ? (c) => navigator.mediaDevices.getUserMedia(c)
+        : null);
+
+    if (!getUserMedia) {
+      throw new Error('Captura de microfone indisponível neste navegador.');
+    }
+
+    const stream = await getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: false,
+    });
+
+    for (const track of stream.getAudioTracks()) {
+      try {
+        track.contentHint = 'speech';
+      } catch {}
+    }
+
+    this.localVoiceStream = stream;
+    this.micMuted = false;
+
+    for (const peer of this.peers.values()) {
+      this._attachVoiceToPeer(peer);
+    }
+
+    this._startMicMonitor(stream);
+    this.callbacks.onMicStateChanged?.({
+      active: true,
+      muted: this.micMuted,
+      speaking: this.localSpeaking,
+    });
+    return { active: true, muted: this.micMuted };
+  }
+
+  async toggleMic() {
+    if (!this.localVoiceStream) {
+      return this.enableMic();
+    }
+    this.setMicMuted(!this.micMuted);
+    return { active: true, muted: this.micMuted };
+  }
+
+  setMicMuted(muted) {
+    this.micMuted = Boolean(muted);
+    if (this.localVoiceStream) {
+      for (const track of this.localVoiceStream.getAudioTracks()) {
+        track.enabled = !this.micMuted;
+      }
+    }
+    if (this.micMuted && this.localSpeaking) {
+      this._setLocalSpeaking(false);
+    }
+    this.callbacks.onMicStateChanged?.({
+      active: Boolean(this.localVoiceStream),
+      muted: this.micMuted,
+      speaking: this.localSpeaking,
+    });
+    return this.micMuted;
+  }
+
+  stopMic() {
+    this._stopMicMonitor();
+    if (this.localVoiceStream) {
+      for (const peer of this.peers.values()) {
+        if (peer.voiceSender && peer.pc && !peer.closed) {
+          try {
+            peer.pc.removeTrack(peer.voiceSender);
+          } catch {}
+          peer.voiceSender = null;
+        }
+      }
+      for (const track of this.localVoiceStream.getTracks()) {
+        try {
+          track.stop();
+        } catch {}
+      }
+      this.localVoiceStream = null;
+    }
+    this.micMuted = false;
+    this._setLocalSpeaking(false);
+    this.callbacks.onMicStateChanged?.({ active: false, muted: false, speaking: false });
+  }
+
+  _attachVoiceToPeer(peer) {
+    if (!this.localVoiceStream || !peer?.pc || peer.closed) return;
+    const track = this.localVoiceStream.getAudioTracks()[0];
+    if (!track) return;
+    try {
+      if (peer.voiceSender) {
+        peer.voiceSender.replaceTrack(track).catch(() => {});
+      } else {
+        peer.voiceSender = peer.pc.addTrack(track, this.localVoiceStream);
+      }
+    } catch {}
+  }
+
+  _startMicMonitor(stream) {
+    this._stopMicMonitor();
+    try {
+      const ctx = this._ensureAudioCtx();
+      if (!ctx || typeof ctx.createMediaStreamSource !== 'function' || typeof ctx.createAnalyser !== 'function') {
+        return;
+      }
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.2;
+      source.connect(analyser);
+
+      this._micSource = source;
+      this._micAnalyser = analyser;
+      this._micAnalyserBuf = new Float32Array(analyser.fftSize);
+      this._micAnalyserByteBuf = new Uint8Array(analyser.fftSize);
+
+      this._micVadTimer = globalThis.setInterval(() => {
+        this._sampleMicActivity();
+      }, MIC_VAD_POLL_MS);
+    } catch {}
+  }
+
+  _stopMicMonitor() {
+    if (this._micVadTimer !== null) {
+      globalThis.clearInterval(this._micVadTimer);
+      this._micVadTimer = null;
+    }
+    if (this._micSource) {
+      try {
+        this._micSource.disconnect();
+      } catch {}
+      this._micSource = null;
+    }
+    if (this._micAnalyser) {
+      try {
+        this._micAnalyser.disconnect();
+      } catch {}
+      this._micAnalyser = null;
+    }
+    this._micAnalyserBuf = null;
+    this._micAnalyserByteBuf = null;
+    this._micSpeakingHoldUntil = 0;
+  }
+
+  _sampleMicActivity() {
+    if (!this._micAnalyser || !this.localVoiceStream || this.micMuted) {
+      this._setLocalSpeaking(false);
+      return;
+    }
+
+    let rms = 0;
+    if (typeof this._micAnalyser.getFloatTimeDomainData === 'function' && this._micAnalyserBuf) {
+      this._micAnalyser.getFloatTimeDomainData(this._micAnalyserBuf);
+      let sumSq = 0;
+      for (let i = 0; i < this._micAnalyserBuf.length; i += 1) {
+        const s = this._micAnalyserBuf[i];
+        sumSq += s * s;
+      }
+      rms = Math.sqrt(sumSq / this._micAnalyserBuf.length);
+    } else if (this._micAnalyserByteBuf) {
+      this._micAnalyser.getByteTimeDomainData(this._micAnalyserByteBuf);
+      let sumSq = 0;
+      for (let i = 0; i < this._micAnalyserByteBuf.length; i += 1) {
+        const s = (this._micAnalyserByteBuf[i] - 128) / 128;
+        sumSq += s * s;
+      }
+      rms = Math.sqrt(sumSq / this._micAnalyserByteBuf.length);
+    }
+
+    const db = rms > 1e-5 ? 20 * Math.log10(rms) : MIC_FLOOR_DB;
+    const now = this._now();
+    if (db >= MIC_SPEAKING_THRESHOLD_DB) {
+      this._micSpeakingHoldUntil = now + MIC_SPEAKING_HOLD_MS;
+      this._setLocalSpeaking(true);
+    } else if (now >= this._micSpeakingHoldUntil) {
+      this._setLocalSpeaking(false);
+    }
+  }
+
+  _setLocalSpeaking(speaking) {
+    const next = Boolean(speaking);
+    if (this.localSpeaking === next) return;
+    this.localSpeaking = next;
+    this.broadcastControl({ type: 'voice-activity', speaking: next });
+    this.callbacks.onLocalSpeakingChanged?.(next);
+    this.callbacks.onMicStateChanged?.({
+      active: Boolean(this.localVoiceStream),
+      muted: this.micMuted,
+      speaking: next,
+    });
+  }
+
+  // -------------------- Controle, Chat, Apontador Laser & Watch-Party --------------------
+
+  sendControlToPeer(peerId, msg) {
+    const peer = this.peers.get(peerId);
+    if (peer?.controlDc?.readyState === 'open') {
+      try {
+        peer.controlDc.send(JSON.stringify(msg));
+        return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  broadcastControl(msg) {
+    let data;
+    try {
+      data = JSON.stringify(msg);
+    } catch {
+      return 0;
+    }
+    let sent = 0;
+    for (const peer of this.peers.values()) {
+      if (peer.controlDc?.readyState === 'open') {
+        try {
+          peer.controlDc.send(data);
+          sent += 1;
+        } catch {}
+      }
+    }
+    return sent;
+  }
+
+  /**
+   * Envia mensagem de chat via DataChannel `control` aberto;
+   * se nenhum canal `control` estiver aberto ainda, faz fallback cifrado via KH02.
+   */
+  sendChat(text) {
+    const clean = String(text ?? '').trim().slice(0, 400);
+    if (!clean || !this._joined) return false;
+    const payload = {
+      type: 'chat',
+      author: this.displayName,
+      text: clean,
+      avatarId: this.avatarId,
+      ts: Date.now(),
+    };
+    const sentViaDc = this.broadcastControl(payload);
+    if (sentViaDc === 0 && this.rendezvous) {
+      this._publishSignal(payload);
+    }
+    return true;
+  }
+
+  /**
+   * Envia pulso de Apontador Laser com rate-limit estrito `<= 5/s`.
+   * Inclui `x`/`y` e `xNorm`/`yNorm` para interoperabilidade total com o Desktop.
+   */
+  sendLaserPing(xNorm, yNorm, color = 'amarelo', targetPeerId = null) {
+    const nx = Number(xNorm);
+    const ny = Number(yNorm);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
+
+    const now = this._now();
+    const cutoff = now - 1000;
+    while (this._laserTimestamps.length && this._laserTimestamps[0] <= cutoff) {
+      this._laserTimestamps.shift();
+    }
+    if (this._laserTimestamps.length >= LASER_RATE_LIMIT_PER_SEC) {
+      return false;
+    }
+    this._laserTimestamps.push(now);
+
+    const cx = clampNorm(nx);
+    const cy = clampNorm(ny);
+    const safeColor = sanitizeLaserColor(color, this.localPeerId);
+    const cleanTarget =
+      typeof targetPeerId === 'string' && targetPeerId.trim()
+        ? targetPeerId.trim().slice(0, 64)
+        : this.focusedRemotePeerId || null;
+
+    const payload = {
+      type: 'laser-ping',
+      x: cx,
+      y: cy,
+      xNorm: cx,
+      yNorm: cy,
+      color: safeColor,
+      author: this.displayName,
+      targetPeerId: cleanTarget,
+      ts: Date.now(),
+    };
+    return this.broadcastControl(payload) > 0;
+  }
+
+  /**
+   * Envia confirmação `wp-ready` de Watch-Party pelo DataChannel `control`.
+   */
+  sendWatchPartyReady(payload = {}) {
+    const body = payload && typeof payload === 'object' ? { ...payload } : {};
+    body.type = 'wp-ready';
+    if (!body.sentAt) body.sentAt = Date.now();
+    return this.broadcastControl(body) > 0;
+  }
+
+  // -------------------- Estatísticas Reais (`getStats()`) --------------------
+
+  async _pollAllPeerStats() {
+    for (const peer of this.peers.values()) {
+      await this._pollPeerStats(peer);
+    }
+  }
+
+  async _pollPeerStats(peer) {
+    if (!peer?.pc || peer.closed || peer.pc.connectionState === 'closed') return;
+    if (typeof peer.pc.getStats !== 'function') return;
+    try {
+      const report = await peer.pc.getStats();
+      let activePair = null;
+      const candidates = new Map();
+      let fps = 0;
+      let frameWidth = 0;
+      let frameHeight = 0;
+      let bytesRx = 0;
+      let bytesTx = 0;
+      let packetsLost = 0;
+      let packetsTotal = 0;
+      let codecId = null;
+      const codecs = new Map();
+
+      report.forEach((stat) => {
+        if (stat.type === 'local-candidate' || stat.type === 'remote-candidate') {
+          candidates.set(stat.id, stat);
+        } else if (stat.type === 'candidate-pair' && (stat.nominated || stat.state === 'succeeded')) {
+          if (!activePair || stat.nominated) activePair = stat;
+        } else if (stat.type === 'inbound-rtp' && stat.kind === 'video') {
+          if (typeof stat.framesPerSecond === 'number') fps = stat.framesPerSecond;
+          if (typeof stat.frameWidth === 'number' && stat.frameWidth > 0) frameWidth = stat.frameWidth;
+          if (typeof stat.frameHeight === 'number' && stat.frameHeight > 0) frameHeight = stat.frameHeight;
+          bytesRx += stat.bytesReceived || 0;
+          packetsLost += stat.packetsLost || 0;
+          packetsTotal += (stat.packetsReceived || 0) + (stat.packetsLost || 0);
+          if (stat.codecId) codecId = stat.codecId;
+        } else if (stat.type === 'outbound-rtp' && stat.kind === 'video') {
+          bytesTx += stat.bytesSent || 0;
+          if (!codecId && stat.codecId) codecId = stat.codecId;
+        } else if (stat.type === 'codec') {
+          codecs.set(stat.id, stat.mimeType || '');
+        }
+      });
+
+      const now = this._now();
+      let bitrateMbps = peer.stats.bitrateMbps || 0;
+      if (peer.prevStatsTs > 0 && now > peer.prevStatsTs) {
+        const dt = (now - peer.prevStatsTs) / 1000;
+        const deltaBytes = Math.max(bytesRx - peer.prevBytesRx, bytesTx - peer.prevBytesTx, 0);
+        bitrateMbps = (deltaBytes * 8) / (dt * 1_000_000);
+      }
+      peer.prevBytesRx = bytesRx;
+      peer.prevBytesTx = bytesTx;
+      peer.prevStatsTs = now;
+
+      let route = peer.route;
+      let rttMs = peer.stats.rttMs || 0;
+      if (activePair) {
+        const localC = candidates.get(activePair.localCandidateId);
+        const remoteC = candidates.get(activePair.remoteCandidateId);
+        const lt = localC?.candidateType || '';
+        const rt = remoteC?.candidateType || '';
+        if (lt === 'relay' || rt === 'relay') {
+          route = 'relay';
+        } else if (lt === 'host' && rt === 'host') {
+          route = 'lan';
+        } else if (lt || rt) {
+          route = 'p2p';
+        }
+        if (typeof activePair.currentRoundTripTime === 'number') {
+          rttMs = Number((activePair.currentRoundTripTime * 1000).toFixed(1));
+        }
+      }
+
+      peer.route = route;
+      peer.stats = {
+        route,
+        rttMs,
+        fps: Math.round(fps),
+        frameWidth: Math.round(frameWidth),
+        frameHeight: Math.round(frameHeight),
+        bitrateMbps: Number(bitrateMbps.toFixed(2)),
+        bitrateKbps: Math.round(bitrateMbps * 1000),
+        lossPct: packetsTotal > 0 ? Number(((packetsLost / packetsTotal) * 100).toFixed(2)) : 0,
+        codec: codecId ? String(codecs.get(codecId) || '').replace(/^video\//i, '').toUpperCase() : '',
+      };
+
+      this.callbacks.onPeerStats?.(peer.id, peer.name, peer.stats);
+    } catch {}
+  }
+
+  getBestPeerRttMs() {
+    let sum = 0;
+    let count = 0;
+    for (const peer of this.peers.values()) {
+      if (peer.closed || peer.pc?.connectionState === 'closed') continue;
+      const rtt = Number(peer.stats?.rttMs);
+      if (Number.isFinite(rtt) && rtt > 0) {
+        sum += rtt;
+        count += 1;
+      }
+    }
+    return count > 0 ? Number((sum / count).toFixed(1)) : 0;
+  }
+
+  getPeers() {
+    return Array.from(this.peers.values()).map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatarId: p.avatarId,
+      route: p.route,
+      speaking: Boolean(p.speaking),
+      hasVideo: Boolean(p.remoteVideoStream),
+      stats: { ...p.stats },
+    }));
+  }
+
+  // -------------------- Encerramento Limpo --------------------
+
+  _removePeer(remotePeerId, reason = '') {
+    const peer = this.peers.get(remotePeerId);
+    if (!peer) return;
+    peer.closed = true;
+    peer.remoteVideoTrack = null;
+    if (peer.p2pTimer !== null) {
+      globalThis.clearTimeout(peer.p2pTimer);
+      peer.p2pTimer = null;
+    }
+    this.peers.delete(remotePeerId);
+
+    for (const suffix of ['stream', 'voice']) {
+      const k = `${remotePeerId}:${suffix}`;
+      const ch = this.audioChannels.get(k);
+      if (ch) {
+        ch.destroy();
+        this.audioChannels.delete(k);
+      }
+    }
+    for (const entry of peer.audioByTrackId.values()) {
+      try {
+        entry.ch?.destroy();
+      } catch {}
+    }
+    peer.audioByTrackId.clear();
+
+    try {
+      peer.pc.close();
+    } catch {}
+
+    this._removeRemoteVideoStream(remotePeerId);
+    this.callbacks.onPeerLeft?.(remotePeerId, peer.name, reason);
+  }
+
+  /**
+   * Anuncia `{ type: 'leave' }` no KH02, encerra peers, microfone, AudioContext e rendezvous.
+   */
+  leave() {
+    const wasJoined = this._joined;
+    if (wasJoined && this.rendezvous) {
+      try {
+        this._publishSignal({ type: 'leave' });
+      } catch {}
+    }
+    this._joined = false;
+
+    if (this._helloTimer !== null) {
+      globalThis.clearInterval(this._helloTimer);
+      this._helloTimer = null;
+    }
+    if (this._statsTimer !== null) {
+      globalThis.clearInterval(this._statsTimer);
+      this._statsTimer = null;
+    }
+
+    for (const peerId of [...this.peers.keys()]) {
+      this._removePeer(peerId, 'saiu da sala');
+    }
+    this.remoteStreamsByPeer.clear();
+    this.focusedRemotePeerId = null;
+
+    this.stopMic();
+
+    if (this.audioSink) {
+      try {
+        this.audioSink.pause();
+        this.audioSink.srcObject = null;
+        this.audioSink.remove();
+      } catch {}
+      this.audioSink = null;
+    }
+
+    if (this.audioCtx) {
+      try {
+        this.audioCtx.close();
+      } catch {}
+      this.audioCtx = null;
+    }
+
+    if (this.rendezvous) {
+      try {
+        this.rendezvous.stop();
+      } catch {}
+      this.rendezvous = null;
+    }
+
+    this._laserTimestamps.length = 0;
+    this.turnServers = [];
+    this._setAutoplayBlocked(false);
+  }
+
+  destroy() {
+    this.leave();
+  }
+}
