@@ -50,7 +50,9 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=17" />
+    <link rel="stylesheet" href="./styles/guest.css?v=18" />
+    <link rel="stylesheet" href="./styles/pad.css" />
+    <link rel="stylesheet" href="./styles/pad-devices.css" />
   </head>
   <body>
     <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
@@ -81,7 +83,7 @@
         </div>
 
         <p class="guest-join-subtitle">
-          Assista à tela, converse por voz, use chat, Watch-Party e Apontador Laser direto no navegador — sem instalar nada.
+          Assista e converse sem instalar nada. Com a liberação do host, jogue por toque, teclado ou controle.
         </p>
 
         <div id="guest-join-notice" class="guest-join-notice hidden" role="status" aria-live="polite"></div>
@@ -138,7 +140,7 @@
 
         <div class="guest-join-footer">
           <p class="guest-native-note">
-            Precisa de controles Xbox/PS4 (ViGEmBus), áudio isolado WASAPI ou Mini-Overlay In-Game?
+            Quer transmitir seus jogos e receber os controles dos amigos no PC?
           </p>
           <a
             id="guest-join-installer-link"
@@ -251,6 +253,12 @@
 
             <div class="guest-dock-actions">
               <button
+                id="guest-pad-btn"
+                type="button"
+                class="guest-btn guest-btn-sm"
+                title="Configurar toque, teclado ou controle físico"
+              >Controle</button>
+              <button
                 id="guest-mic-btn"
                 type="button"
                 class="guest-btn guest-btn-sm"
@@ -289,8 +297,9 @@
                 type="button"
                 class="guest-btn guest-btn-sm"
                 title="Alternar tela cheia"
+                aria-label="Alternar tela cheia"
               >
-                ⛶ Tela Cheia
+                ⛶ <span>Tela Cheia</span>
               </button>
             </div>
           </div>
@@ -352,7 +361,7 @@
 
           <div id="guest-installer-banner" class="guest-installer-banner">
             <div class="guest-installer-copy">
-              <span class="guest-installer-title">Controles Xbox/PS4 &amp; WASAPI no app Desktop</span>
+              <span class="guest-installer-title">Transmita jogos pelo app Desktop</span>
               <a
                 class="guest-installer-link"
                 href="https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe"
@@ -378,6 +387,6 @@
 
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=19"></script>
+    <script type="module" src="./src/guest-app.js?v=20"></script>
   </body>
 </html>

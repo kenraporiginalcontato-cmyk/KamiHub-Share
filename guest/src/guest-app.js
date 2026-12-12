@@ -21,7 +21,8 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=19';
+} from './guest-webrtc.js?v=20';
+import { bindGuestPad } from './guest-pad.js';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -130,6 +131,17 @@ const state = {
 
 let client = null;
 let toastTimer = 0;
+const guestPad = bindGuestPad({
+  stage: dom.stage,
+  button: document.getElementById('guest-pad-btn'),
+  getClient: () => client,
+  notify: showToast,
+  onOpen() {
+    setLaserActive(false);
+    setDrawerOpen(false);
+    dom.toast?.classList.add('hidden');
+  },
+});
 
 // -------------------- Laser Overlay (On-Demand RAF: 0% CPU quando ocioso) --------------------
 
@@ -409,7 +421,7 @@ function toggleGuestTheme() {
 }
 
 function isMobileDrawerMode() {
-  return window.innerWidth <= 820;
+  return window.innerWidth <= 820 || (window.innerHeight <= 540 && window.innerWidth <= 1100);
 }
 
 function updateUnreadBadge() {
@@ -425,6 +437,7 @@ function updateUnreadBadge() {
 
 function setDrawerOpen(open) {
   const next = Boolean(open) && isMobileDrawerMode();
+  if (next) guestPad.pause();
   state.drawerOpen = next;
   if (dom.sidePanel) {
     dom.sidePanel.classList.toggle('is-open', next);
@@ -636,6 +649,7 @@ function renderMicButton() {
 }
 
 function setLaserActive(enabled) {
+  if (enabled) guestPad.pause();
   state.laserActive = Boolean(enabled);
   if (dom.laserBtn) {
     dom.laserBtn.setAttribute('aria-pressed', String(state.laserActive));
@@ -655,6 +669,7 @@ function setAutoplayBlockedUi(blocked) {
 
 function stopWatchPartyUi() {
   state.wpActive = false;
+  guestPad.setBlocked(false);
   state.wpUrl = '';
   state.wpTitle = '';
   if (dom.wpVideo) {
@@ -699,6 +714,7 @@ function handleWatchPartyMessage(msg) {
     if (!check.ok) return;
 
     state.wpActive = true;
+    guestPad.setBlocked(true);
     state.wpUrl = check.url;
     state.wpTitle = String(msg.title || 'Watch-Party').slice(0, 80);
 
@@ -839,6 +855,7 @@ function enterRoom(rawCode, rawName) {
   appendChatMessage('Sistema', `Entrando na sala ${code} com sinalização cifrada KH02...`, true);
 
   client = new GuestWebRtcClient({
+    onPadGrant: guestPad.setGrant,
     onEntryStatus: () => renderStageOverlays(),
     onPeerInterrupted: (_id, name) => showToast(`Reconectando com ${name}…`),
     onPeerRestored: (_id, name) => showToast(`Conexão com ${name} retomada.`),
@@ -979,6 +996,7 @@ function enterRoom(rawCode, rawName) {
 }
 
 function leaveRoom() {
+  guestPad.reset();
   if (client) {
     client.leave();
     client = null;
@@ -1272,6 +1290,7 @@ function bindEvents() {
 
   const cleanupOnUnload = () => {
     try {
+      guestPad.reset();
       client?.leave();
     } catch {}
   };

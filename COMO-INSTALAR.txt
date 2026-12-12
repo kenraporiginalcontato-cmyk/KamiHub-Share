@@ -1,21 +1,18 @@
 ============================================================
-  KAMIHUB v0.9.0 — GUIA RAPIDO PARA AMIGOS
+  KAMIHUB v0.9.1 — GUIA RAPIDO PARA AMIGOS
 ============================================================
+
+1. Baixe e abra KamiHub-Instalador.exe
+   https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe
+2. Clique em "Instalar KamiHub".
+3. Depois, clique em "Abrir KamiHub Agora".
 
 Se ja tem a v0.2.0 ou posterior, abra o KamiHub e clique em
 "Verificar Atualizacao" e depois em "Atualizar em 1 Clique".
 O programa baixa a atualizacao e reinicia mantendo seu perfil.
 
-Para instalar pela primeira vez ou atualizar a v0.1.0
-1. Baixe e abra o arquivo: KamiHub-Instalador.exe
-2. Se aparecer a tela azul "O Windows protegeu o computador":
-   -> Clique em "Mais informacoes"
-   -> Depois clique em "Executar assim mesmo"
-3. Clique em "Instalar KamiHub" (ou "Atualizar KamiHub" se voce ja tiver ele instalado!):
-   O instalador faz tudo sozinho:
-   - Se for a 1a vez: instala o KamiHub, o driver ViGEmBus (controles 1-4), WebView2 e atalhos
-   - Se ja estiver instalado: atualiza SO o aplicativo rapidamente, sem baixar nem instalar drivers de novo!
-4. Quando terminar, clique em "Abrir KamiHub Agora"!
+No celular, abra o Link Web do host, entre na sala e toque em Controle.
+Ajuste o layout e toque em Jogar quando o host liberar um controle.
 
 DICA RAPIDA DENTRO DO APP:
 - Cada PC tem seu proprio codigo unico de 6 letras! Envie o seu ou digite o codigo do amigo em "Entrar em outra sala" e clique em Entrar.

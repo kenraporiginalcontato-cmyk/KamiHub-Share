@@ -1,0 +1,76 @@
+.kh-inputs {
+  width: min(100%, 820px);
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.kh-row, .kh-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kh-row { justify-content: space-between; }
+.kh-source { gap: 2px; }
+.kh-group { flex: 1; max-width: 260px; }
+.kh-instruction { color: var(--luz-amarela); }
+.kh-list, .kh-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kh-list > .pad-btn {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  min-height: 58px;
+  font-size: 22px;
+  background: var(--painel-claro);
+}
+.kh-list .kh-pad-art { height: 34px; }
+.kh-list kbd {
+  font: 20px/1 var(--fonte-texto);
+  color: var(--ciano);
+  padding: 5px 9px;
+  background: var(--noite);
+  border: 1px solid var(--borda);
+  border-bottom-width: 3px;
+  text-align: center;
+  min-width: 40px;
+  max-width: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-list .pad-btn.is-pressed, .kh-list .is-pressed kbd {
+  color: var(--luz-amarela);
+  border-color: var(--ciano);
+}
+.kh-list > .pad-btn[aria-pressed="true"] { border-color: var(--ouro); }
+.kh-hardware .pad-input { width: 100%; }
+.kh-capture .pad-input { flex: 1 1 140px; }
+.kh-bottom { border-top: 1px solid var(--borda); padding-top: 12px; }
+.kh-bottom span, .kh-inputs summary { color: var(--ciano); }
+.kh-inputs summary { padding: 12px 0 2px; cursor: pointer; }
+.kh-inputs details[open] summary { margin-bottom: 12px; }
+.kh-inputs progress, .kh-sliders input { width: 100%; accent-color: var(--ouro); }
+.kh-inputs progress { height: 8px; }
+.kh-sliders { gap: 12px 24px; margin: 12px 0; }
+.kh-sliders label { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.kh-sliders output, .kh-warning { color: var(--luz-amarela); }
+.kh-sliders input { grid-column: 1 / -1; height: 25px; }
+.kh-warning:empty { display: none; }
+@media (max-width: 610px) {
+  .kh-inputs { gap: 10px; }
+  .kh-list, .kh-sliders { grid-template-columns: minmax(0, 1fr); }
+  .kh-source, .kh-group { width: 100%; max-width: none; }
+  .kh-source > button { flex: 1; }
+  .kh-list > .pad-btn { min-height: 48px; font-size: 20px; }
+}
+@media (max-height: 500px) {
+  .kh-inputs { gap: 7px; }
+  .kh-list > .pad-btn { min-height: 44px; font-size: 19px; padding-block: 3px; }
+  .kh-list .kh-pad-art { height: 28px; }
+}

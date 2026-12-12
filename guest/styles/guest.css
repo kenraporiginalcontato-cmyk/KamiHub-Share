@@ -922,6 +922,11 @@ a:focus-visible {
   gap: 6px;
 }
 
+.guest-dock-actions .guest-btn-sm {
+  font-size: 10px;
+  font-weight: bold;
+}
+
 .guest-laser-group {
   display: inline-flex;
   align-items: center;
@@ -932,6 +937,10 @@ a:focus-visible {
   height: 31px;
   padding: 2px 6px;
   font-size: 16px;
+}
+
+#guest-laser-btn:not(.is-active) + .guest-laser-color {
+  display: none;
 }
 
 /* Painel Lateral (Desktop) / Gaveta (Mobile) */
@@ -1179,6 +1188,10 @@ a:focus-visible {
   box-shadow: var(--sombra-md);
   font-size: 18px;
   text-align: center;
+}
+
+body:has(.guest-stage.pad-playing) .guest-toast:not(.is-danger) {
+  display: none;
 }
 
 .guest-toast.is-danger {
@@ -1606,7 +1619,7 @@ a:focus-visible {
 
 /* ======================= Responsividade Mobile (<= 820px & <= 640px) ======================= */
 
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-height: 540px) and (max-width: 1100px) {
   .guest-main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1732,8 +1745,16 @@ a:focus-visible {
   }
 
   .guest-dock-actions .guest-btn-sm {
-    padding: 6px 8px;
-    font-size: 7px;
+    padding: 6px;
+    font-size: clamp(8px, 2.5vw, 10px);
+  }
+
+  #guest-fullscreen-btn {
+    font-size: 18px;
+  }
+
+  #guest-fullscreen-btn span {
+    display: none;
   }
 }
 

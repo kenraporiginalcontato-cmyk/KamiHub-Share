@@ -1,10 +1,22 @@
 # 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
 
-**Versão atual:** `v0.9.0` *(atualizado em 2026-12-12 04:17 UTC)*
+## [Baixar KamiHub-Instalador.exe para Windows](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)
 
-## Já tem o KamiHub?
+1. Baixe e abra **KamiHub-Instalador.exe**.
+2. Clique em **Instalar KamiHub**. O instalador inclui o programa e o driver dos controles virtuais.
+3. Clique em **Abrir KamiHub Agora**.
 
-A partir da v0.2.0, o programa procura atualizações ao abrir. Na seção **Atualização Rápida & Rede P2P / Relay**, clique em **Verificar Atualização** e em **Atualizar em 1 Clique**. O programa baixa e confere o arquivo e reinicia com o mesmo perfil. A v0.1.0 exige o instalador uma vez.
+Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHub. Abra **Sistema → Verificar atualização → Atualizar em 1 Clique**. Para a versão 0.1.0, use o instalador acima.
+
+## Jogar pelo celular ou PC
+
+O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web** ou o QR Code. No navegador do convidado, abra **Controle** e escolha **Completo**, **Luta**, **PS2** ou **GBA**. Mova os botões na tela, ajuste o tamanho ou use **Teclado e controle**. Os perfis ficam salvos neste navegador.
+
+Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
+
+**Versão `v0.9.1`** · 18.7 MB · 2026-12-12 04:51 UTC
+
+## Dicas para o host
 
 Em **Sistema → Calibrar meu controle → Automático**, solte os analógicos, gire os dois até as bordas, aperte os gatilhos e solte tudo. A zona morta e o alcance ficam salvos para o dispositivo. Confira o perfil ao trocar de porta XInput.
 
@@ -16,37 +28,11 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 ---
 
-## ⬇️ Download em 1 Clique (Recomendado)
-
-👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 18.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
-
-*(Não precisa saber usar Git nem baixar o repositório inteiro — basta clicar no link acima!)*
-
----
-
-## 🚀 Como Instalar (30 segundos)
-
-1. Clique no link acima para baixar **KamiHub-Instalador.exe** e abra o arquivo.
-2. **Se o Windows mostrar a tela azul *"O Windows protegeu o computador"* (SmartScreen):**
-   - Clique em **"Mais informações"**
-   - Depois clique em **"Executar assim mesmo"**
-   *(Isso aparece apenas porque o KamiHub é um projeto independente sem certificado pago da Microsoft.)*
-3. Clique em **"Instalar KamiHub"** *(se você já tiver o KamiHub instalado, ele detecta a pasta automaticamente e mostra **"Atualizar KamiHub"** para atualizar só o aplicativo sem reinstalar drivers!)*.
-4. O instalador configura **tudo automaticamente**:
-   - ✅ **KamiHub Desktop** (salas online cifradas, vídeo 4K/60fps, áudio estéreo 510 kbps + mixer 300% sem eco)
-   - ✅ **P2P Direto Primeiro** (menor latência possível; Relay só é usado se o P2P for bloqueado)
-   - ✅ **Driver ViGEmBus** (para controles de Xbox/PlayStation funcionarem nos jogos do amigo!)
-   - ✅ **Microsoft Edge WebView2** (instalado automaticamente só se faltar no seu Windows)
-   - ✅ **Atalho na Área de Trabalho e Menu Iniciar** + desinstalador oficial no Windows
-5. Clique em **"Abrir KamiHub Agora"**: cada PC agora gera seu próprio **código único de 6 letras** — basta digitar o código do amigo à esquerda e clicar em **Entrar**!
-
----
-
 ## 🎒 Prefere Não Instalar? (Versão Portátil)
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 10.3 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 10.4 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

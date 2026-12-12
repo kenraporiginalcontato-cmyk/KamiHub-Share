@@ -5,6 +5,7 @@
 
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
 import { RoomGate, watchConnection } from './room-session.js';
+import { NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
@@ -579,6 +580,7 @@ export class GuestWebRtcClient {
 
     this.roomCode = '';
     this.roomOwnerPeerId = null;
+    this.padGrant = null;
     this.displayName = 'Convidado';
     this.avatarId = 'pinguim-gorro';
     this.localPeerId = '';
@@ -912,8 +914,14 @@ export class GuestWebRtcClient {
     this.peers.set(remotePeerId, peer);
     peer.recovery = watchConnection(peer, {
       send: payload => this._publishSignal(payload),
-      interrupt: wasConnected => this.callbacks.onPeerInterrupted?.(peer.id, peer.name, wasConnected),
-      resume: () => this.callbacks.onPeerRestored?.(peer.id, peer.name),
+      interrupt: wasConnected => {
+        this._refreshPadGrant();
+        this.callbacks.onPeerInterrupted?.(peer.id, peer.name, wasConnected);
+      },
+      resume: () => {
+        this._refreshPadGrant();
+        this.callbacks.onPeerRestored?.(peer.id, peer.name);
+      },
       expire: () => this._removePeer(peer.id, 'tempo de reconexão esgotado'),
       relay: () => this._maybeEscalateToRelay(peer, 'retry'),
     });
@@ -1010,8 +1018,12 @@ export class GuestWebRtcClient {
   _bindDataChannel(peer, dc) {
     if (!dc) return;
     if (dc.label === 'control') {
+      peer.padGrant = null;
       peer.controlDc = dc;
+      this._refreshPadGrant();
       dc.addEventListener('open', () => {
+        if (dc !== peer.controlDc || peer.closed) return;
+        this._refreshPadGrant();
         this.sendControlToPeer(peer.id, {
           type: 'peer-capabilities',
           capabilities: this.getCapabilities(),
@@ -1034,18 +1046,44 @@ export class GuestWebRtcClient {
       });
       dc.addEventListener('close', () => {
         if (dc === peer.controlDc && peer.id === this.roomOwnerPeerId) {
+          peer.padGrant = null;
+          this._refreshPadGrant();
           this.callbacks.onKamiTyping?.(false);
           this.callbacks.onKamiContext?.();
         }
       });
     } else if (dc.label === 'hid') {
-      // Convidado web entra estritamente em view-only, mas mantém o canal `'hid'` para paridade com o Desktop.
       peer.hidDc = dc;
+      this._refreshPadGrant();
+      dc.addEventListener('open', () => this._refreshPadGrant());
+      dc.addEventListener('close', () => this._refreshPadGrant());
     }
   }
 
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'acl-grant') {
+      if (!this._joined || peer.closed || peer.id !== this.roomOwnerPeerId ||
+          this.peers.get(peer.id) !== peer || peer.controlDc?.readyState !== 'open') return;
+      const copilot = msg.copilot_slot != null;
+      const slot = copilot ? msg.copilot_slot : msg.gamepad_slot;
+      const mode = msg.copilot_mode;
+      let role = copilot ? 'Copiloto' : '';
+      if (mode === 'split' || mode === 'split_reversed') {
+        role = copilot === (mode === 'split_reversed') ? 'Movimento' : 'Ações';
+      }
+      // Hosts anteriores à 0.9.1 não enviam pad_epoch. Nunca inferir um slot pelo vídeo.
+      const valid = Number.isInteger(slot) && slot >= 1 && slot <= 4 &&
+        !(copilot && msg.gamepad_slot != null) &&
+        (msg.pad_epoch === undefined || (Number.isSafeInteger(msg.pad_epoch) && msg.pad_epoch > 0));
+      peer.padGrant = valid ? {
+        peerId: peer.id, slot, role, epoch: msg.pad_epoch,
+        kind: msg.gamepad_kind === 'ds4' ? 'ds4' : 'xbox360',
+      } : null;
+      this._refreshPadGrant();
+      return;
+    }
 
     if (msg.type === 'kami-answer' || msg.type === 'kami-posted' || msg.type === 'kami-typing' || msg.type === 'kami-context') {
       if (!this._joined || this.peers.get(peer.id) !== peer || peer.closed ||
@@ -1080,6 +1118,7 @@ export class GuestWebRtcClient {
     }
 
     if (msg.type === 'stream-meta') {
+      peer.streamStopped = !msg.active;
       if (msg.active && msg.displayStreamId) {
         peer.remoteDisplayStreamId = msg.displayStreamId;
         this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
@@ -1100,11 +1139,14 @@ export class GuestWebRtcClient {
         peer.remoteVideoStream = null;
         this._removeRemoteVideoStream(peer.id);
       }
+      this._refreshPadGrant();
       return;
     }
 
     if (msg.type === 'privacy-curtain') {
       const active = Boolean(msg.active);
+      peer.curtain = active;
+      this._refreshPadGrant();
       const targetTitle = typeof msg.targetTitle === 'string' ? msg.targetTitle : '';
       this.callbacks.onPrivacyCurtain?.(peer.id, active, targetTitle);
       this.callbacks.onRemotePrivacyCurtain?.(peer.id, active, targetTitle);
@@ -1512,6 +1554,8 @@ export class GuestWebRtcClient {
         this.focusedRemotePeerId = peer.id;
       }
 
+      peer.streamStopped = false;
+      this._refreshPadGrant();
       this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
       if (this.focusedRemotePeerId === peer.id) {
         this.callbacks.onRemoteVideoTrack?.(peer.id, peer.name, videoStream);
@@ -1590,6 +1634,8 @@ export class GuestWebRtcClient {
     if (!entry) return false;
     if (expectedTrack && entry.track && entry.track !== expectedTrack) return false;
     this.remoteStreamsByPeer.delete(peerId);
+    const peer = this.peers.get(peerId);
+    if (peer) peer.streamStopped = true;
     this.callbacks.onRemoteVideoRemoved?.(peerId);
 
     if (this.focusedRemotePeerId === peerId) {
@@ -1599,6 +1645,7 @@ export class GuestWebRtcClient {
         this.callbacks.onRemoteVideoTrack?.(next.peerId, next.peerName, next.stream);
       }
     }
+    this._refreshPadGrant();
     this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
     return true;
   }
@@ -1617,6 +1664,7 @@ export class GuestWebRtcClient {
     const entry = this.remoteStreamsByPeer.get(peerId);
     if (!entry) return false;
     this.focusedRemotePeerId = peerId;
+    this._refreshPadGrant();
     this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
     this.callbacks.onRemoteVideoTrack?.(entry.peerId, entry.peerName, entry.stream);
     return true;
@@ -1828,6 +1876,61 @@ export class GuestWebRtcClient {
   }
 
   // -------------------- Controle, Chat, Apontador Laser & Watch-Party --------------------
+
+  _refreshPadGrant() {
+    const peer = this.peers.get(this.roomOwnerPeerId);
+    const next = this._joined && peer && !peer.closed && !peer.interrupted &&
+      !peer.curtain && !peer.streamStopped && peer.remoteProfile !== 'cinema' &&
+      (!this.focusedRemotePeerId || this.focusedRemotePeerId === peer.id) &&
+      peer.controlDc?.readyState === 'open' && peer.hidDc?.readyState === 'open'
+      ? peer.padGrant || null : null;
+    const prev = this.padGrant;
+    if (prev === next || (prev && next && prev.peerId === next.peerId && prev.slot === next.slot &&
+        prev.role === next.role && prev.kind === next.kind && prev.epoch === next.epoch)) return;
+    this.releasePad();
+    this.padGrant = next;
+    this.callbacks.onPadGrant?.(next);
+  }
+
+  // O navegador envia apenas o estado do controle. O daemon do host decide o
+  // slot e aplica a divisão de funções, inclusive no modo copiloto.
+  sendPadState(raw) {
+    this._refreshPadGrant();
+    const grant = this.padGrant;
+    if (!grant) return false;
+    const peer = this.peers.get(grant.peerId);
+    const state = sanitizeGamepadState(raw);
+    if (isNeutralGamepadState(state)) return this.releasePad();
+    peer.padActive = true;
+    return this._sendPadFrame(peer, grant, state);
+  }
+
+  releasePad() {
+    const grant = this.padGrant;
+    const peer = grant && this.peers.get(grant.peerId);
+    if (!peer?.padActive) return false;
+    peer.padActive = false;
+    return this._sendPadFrame(peer, grant, NEUTRAL_GAMEPAD_STATE);
+  }
+
+  _sendPadFrame(peer, grant, state) {
+    // Mesmo seq nos dois canais. O caminho ordenado recupera transições perdidas
+    // sem reaplicar um botão solto que já chegou pelo canal de baixa latência.
+    const seq = (peer.virtualPadTxSeq || 0) + 1;
+    peer.virtualPadTxSeq = seq;
+    let sent = false;
+    if (peer.hidDc?.readyState === 'open') {
+      try {
+        peer.hidDc.send(JSON.stringify({
+          op: 'input', event: { Gamepad: state }, virtualPadSeq: seq, pad_epoch: grant.epoch,
+        }));
+        sent = true;
+      } catch {}
+    }
+    return this.sendControlToPeer(peer.id, {
+      type: 'virtual-pad-state', seq, state, pad_epoch: grant.epoch,
+    }) || sent;
+  }
 
   sendControlToPeer(peerId, msg) {
     const peer = this.peers.get(peerId);
@@ -2072,6 +2175,7 @@ export class GuestWebRtcClient {
     this.roomGate.forget(remotePeerId);
     if (this.roomOwnerPeerId === remotePeerId) {
       this.roomOwnerPeerId = null;
+      this._refreshPadGrant();
       this.callbacks.onKamiTyping?.(false);
       this.callbacks.onKamiContext?.();
     }
@@ -2114,6 +2218,7 @@ export class GuestWebRtcClient {
    */
   leave() {
     const wasJoined = this._joined;
+    this.releasePad();
     if (wasJoined && this.rendezvous) {
       try {
         this._publishSignal({ type: 'leave' });
@@ -2121,6 +2226,7 @@ export class GuestWebRtcClient {
     }
     this._joined = false;
     this.roomOwnerPeerId = null;
+    this._refreshPadGrant();
     this.roomGate.reset();
 
     if (this._helloTimer !== null) {
