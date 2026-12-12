@@ -14,7 +14,11 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v0.9.2`** · 18.8 MB · 2026-12-12 06:32 UTC
+**Versão `v0.9.3`** · 18.8 MB · 2026-12-12 15:06 UTC
+
+### Captura integrada em tela cheia
+
+Ao entrar ou sair de um jogo em tela cheia, o KamiHub tenta recuperar o monitor selecionado por até 8 segundos. A imagem pode pausar brevemente. O convidado continua na sessão durante a recuperação. Se a tela continuar indisponível, confira a fonte em **Prévia** ou use o **Modo compatível**.
 
 ### Vídeo de jogos
 
