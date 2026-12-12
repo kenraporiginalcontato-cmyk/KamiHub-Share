@@ -21,7 +21,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=21';
+} from './guest-webrtc.js?v=22';
 import { bindGuestPad } from './guest-pad.js';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
@@ -665,12 +665,16 @@ function renderRouteBadge() {
 }
 
 function renderStageOverlays() {
-  const showWaiting = !state.hasRemoteVideo && !state.wpActive;
+  const peers = client?.getPeers() || [];
+  const host = peers.find(p => p.id === (videoPeerId || client?.roomOwnerPeerId)) || peers[0];
+  // ontrack pode ser chamado antes de existir uma rota de mídia ou um quadro.
+  const hasFrame = state.hasRemoteVideo && dom.video?.readyState >= 2;
+  const showWaiting = !state.wpActive && (!hasFrame || host?.interrupted);
   if (dom.waitingOverlay) {
     dom.waitingOverlay.classList.toggle('hidden', !showWaiting);
   }
   if (dom.waitingTitle && dom.waitingDesc) {
-    const peerCount = client ? client.getPeers().length : 0;
+    const peerCount = peers.length;
     if (client?.roomGate.status === 'waiting') {
       dom.waitingTitle.textContent = 'Pedido de entrada enviado';
       dom.waitingDesc.textContent = 'Aguardando a confirmação do anfitrião.';
@@ -682,7 +686,18 @@ function renderStageOverlays() {
       dom.waitingDesc.textContent = 'Estabelecendo canal KH02 ponta a ponta pelos brokers WSS...';
     } else if (peerCount === 0) {
       dom.waitingTitle.textContent = `Sala ${state.roomCode} pronta`;
-      dom.waitingDesc.textContent = 'Conectado à sala · Aguardando o Host entrar ou iniciar a transmissão...';
+      dom.waitingDesc.textContent = 'Aguardando o anfitrião entrar na sala.';
+    } else if (host.interrupted) {
+      dom.waitingTitle.textContent = 'Tentando conectar o vídeo';
+      dom.waitingDesc.textContent = host.relayAvailable
+        ? 'A conexão direta demorou. Tentando uma rota alternativa…'
+        : 'Se não conectar, troque de rede ou peça ao anfitrião para configurar o relay TURN em Sistema.';
+    } else if (!host.connected) {
+      dom.waitingTitle.textContent = 'Conectando ao anfitrião…';
+      dom.waitingDesc.textContent = 'Sala encontrada. Testando a conexão entre os dispositivos.';
+    } else if (host.streaming || state.hasRemoteVideo) {
+      dom.waitingTitle.textContent = 'Abrindo a transmissão…';
+      dom.waitingDesc.textContent = 'Conexão estabelecida. Aguardando a primeira imagem.';
     } else {
       dom.waitingTitle.textContent = 'Conectado ao Host';
       dom.waitingDesc.textContent = 'Conectado à sala · Aguardando o Host iniciar a transmissão...';
@@ -702,6 +717,9 @@ function renderStageOverlays() {
 
   syncAmbientFx();
 }
+
+dom.video?.addEventListener('loadeddata', renderStageOverlays);
+dom.video?.addEventListener('playing', renderStageOverlays);
 
 function renderMicButton() {
   if (!dom.micBtn) return;
@@ -935,8 +953,15 @@ function enterRoom(rawCode, rawName) {
   client = new GuestWebRtcClient({
     onPadGrant: guestPad.setGrant,
     onEntryStatus: () => renderStageOverlays(),
-    onPeerInterrupted: (_id, name) => showToast(`Reconectando com ${name}…`),
-    onPeerRestored: (_id, name) => showToast(`Conexão com ${name} retomada.`),
+    onConnectionChanged: renderStageOverlays,
+    onPeerInterrupted: (_id, name, wasConnected) => {
+      renderStageOverlays();
+      if (wasConnected) showToast(`Reconectando com ${name}…`);
+    },
+    onPeerRestored: (_id, name) => {
+      renderStageOverlays();
+      showToast(`Conexão com ${name} estabelecida.`);
+    },
     onStatus: (status) => {
       state.wssConnected = Boolean(status?.connected);
       state.wssBrokerCount = Number(status?.wssConnected) || 0;
@@ -1029,8 +1054,9 @@ function enterRoom(rawCode, rawName) {
     onRelayEscalated: (_peerId, name) => {
       showToast(`P2P direto com ${name} demorou — tentando rota Relay...`);
     },
+    onRelayFailed: () => showToast('Não foi possível iniciar o relay. Tentando de novo…', true),
     onP2pBlockedNoTurn: (_peerId, name) => {
-      showToast(`Rede bloqueou P2P direto com ${name}.`, true);
+      showToast(`Sem conexão direta com ${name}. Tentando de novo…`, true);
     },
     onChatMessage: (author, text) => {
       appendChatMessage(author, text, false);

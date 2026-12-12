@@ -185,11 +185,98 @@ export class RoomGate {
   }
 }
 
+// O sinal pode chegar por brokers diferentes. Um candidato pode chegar antes
+// da oferta da sua geração, mesmo com a descrição anterior ainda instalada.
+function matchesIce(description, candidate) {
+  if (!description) return false;
+  const ufrag = candidate.usernameFragment;
+  if (!ufrag || !description.sdp?.includes('a=ice-ufrag:')) return true;
+  return description.sdp.split(/\r?\n/).includes('a=ice-ufrag:' + ufrag);
+}
+
+export function bindIceExchange(peer, send) {
+  const { pc } = peer;
+  const pending = new Map();
+  const applied = new Set();
+  const local = new Map();
+  const key = c => JSON.stringify([c.usernameFragment, c.sdpMid, c.sdpMLineIndex, c.candidate]);
+  let retry;
+  function publish(candidate) {
+    send({ type: 'ice-candidate', to: peer.id, candidate });
+  }
+  function replay(last) {
+    retry = undefined;
+    if (peer.closed || ['connected', 'completed', 'closed'].includes(pc.iceConnectionState)) {
+      local.clear();
+      return;
+    }
+    for (const c of local.values()) {
+      if (matchesIce(pc.localDescription, c)) publish(c);
+    }
+    if (last) local.clear();
+    else retry = setTimeout(() => replay(true), 2200);
+  }
+  pc.onicecandidate = ({ candidate }) => {
+    if (!candidate?.candidate || peer.closed) return;
+    const c = candidate.toJSON?.() ?? candidate;
+    publish(c);
+    // Reenvio curto, apenas durante o estabelecimento. Não reinicia o ICE
+    // enquanto a primeira rota ainda pode funcionar.
+    if (local.size < 64) local.set(key(c), c);
+    if (retry === undefined) retry = setTimeout(() => replay(false), 1100);
+  };
+  async function receive(c) {
+    if (peer.closed || !c?.candidate || typeof c.candidate !== 'string') return;
+    const id = key(c);
+    if (applied.has(id)) return;
+    if (!matchesIce(pc.remoteDescription, c)) {
+      if (pending.size >= 64) pending.delete(pending.keys().next().value);
+      pending.set(id, c);
+      return;
+    }
+    pending.delete(id);
+    try {
+      await pc.addIceCandidate(c);
+      if (applied.size >= 128) applied.delete(applied.values().next().value);
+      applied.add(id);
+    } catch {
+      // Um candidato recusado não deve bloquear os demais nem seus reenvios.
+    }
+  }
+  return {
+    receive,
+    async flush() {
+      for (const c of [...pending.values()]) {
+        if (matchesIce(pc.remoteDescription, c)) await receive(c);
+      }
+    },
+    clear() {
+      clearTimeout(retry);
+      pc.onicecandidate = null;
+      local.clear();
+      pending.clear();
+      applied.clear();
+    },
+  };
+}
+
+export function enableRelay(peer, iceServers) {
+  const { pc } = peer;
+  // O tamanho do pool não pode mudar depois de setLocalDescription.
+  // Omiti-lo aqui equivale a trocar 2 por 0 no Chromium.
+  pc.setConfiguration({ ...pc.getConfiguration(), iceServers });
+  // O lado que tem o relay precisa coletar os novos candidatos mesmo
+  // quando é o participante que cede diante de ofertas simultâneas.
+  pc.restartIce();
+  peer.relayEscalated = true;
+}
+
 // A mesma RTCPeerConnection conserva transceptores, tracks e canais durante o ICE restart.
 // Se a associação DTLS fechar de vez, o próximo hello recria o peer usando as fontes locais.
 export function watchConnection(peer, { send, interrupt, resume, expire, relay }) {
   const { pc } = peer;
   let timer;
+  let offerTimer;
   let attempts = 0;
   let connected = false;
   let interruptedAt = 0;
@@ -198,12 +285,14 @@ export function watchConnection(peer, { send, interrupt, resume, expire, relay }
 
   function clear() {
     clearTimeout(timer);
+    clearTimeout(offerTimer);
     timer = undefined;
   }
 
   function restored() {
     clear();
     connected = true;
+    peer.warnedNoRelay = false;
     attempts = 0;
     if (!peer.interrupted) return;
     peer.interrupted = false;
@@ -218,11 +307,11 @@ export function watchConnection(peer, { send, interrupt, resume, expire, relay }
       expire();
       return;
     }
-    if (elapsed >= 5500 && !peer.relayEscalated) relay();
+    const startedRelay = elapsed >= 5500 && !peer.relayEscalated && relay();
     if (pc.signalingState === 'have-local-offer' && pc.localDescription) {
       // O transporte de sinalização pode ter voltado depois do envio original.
       send({ type: 'description', to: peer.id, description: pc.localDescription });
-    } else if (pc.signalingState === 'stable' && !peer.makingOffer) {
+    } else if (!startedRelay && pc.signalingState === 'stable' && !peer.makingOffer) {
       try { pc.restartIce(); } catch {}
     }
     attempts++;
@@ -243,12 +332,19 @@ export function watchConnection(peer, { send, interrupt, resume, expire, relay }
   }
 
   // Uma oferta inicial também pode se perder antes da primeira verificação ICE.
+  offerTimer = setTimeout(() => {
+    if (!peer.closed && !recovered() && pc.signalingState === 'have-local-offer' && pc.localDescription) {
+      send({ type: 'description', to: peer.id, description: pc.localDescription });
+    }
+  }, 2500);
   timer = setTimeout(() => {
     if (peer.closed || peer.interrupted || recovered()) return;
     peer.interrupted = true;
     interruptedAt = Date.now();
     interrupt(false);
-    retry();
+    // Evite duas ofertas de reinício simultâneas nos dois extremos.
+    if (peer.polite) timer = setTimeout(retry, 1450);
+    else retry();
   }, 8500);
   return { changed, clear };
 }

@@ -14,7 +14,11 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v0.9.3`** · 18.8 MB · 2026-12-12 15:06 UTC
+**Versão `v0.9.4`** · 18.8 MB · 2026-12-12 15:35 UTC
+
+### Acesso pelo link
+
+O KamiHub volta a enviar as mensagens de conexão que podem se perder. A página do convidado distingue a entrada na sala da chegada do vídeo. Reabra o link após atualizar o programa. Se a conexão direta não funcionar, tente outra rede ou configure um relay TURN em **Sistema** no computador do anfitrião. O serviço de relay não está incluído e as credenciais do host ficam no computador dele.
 
 ### Captura integrada em tela cheia
 

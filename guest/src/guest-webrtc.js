@@ -4,7 +4,7 @@
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
-import { RoomGate, watchConnection } from './room-session.js';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=22';
 import { NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js';
 import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js';
 import {
@@ -789,6 +789,7 @@ export class GuestWebRtcClient {
       }
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
+      peer.remoteRelay = msg.relayAvailable === true;
       peer.lastSeen = Date.now();
       if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.displayStreamId) {
@@ -808,16 +809,7 @@ export class GuestWebRtcClient {
 
     if (msg.type === 'ice-candidate' && msg.candidate) {
       const peer = this._ensurePeer(from, msg.name);
-      this._enqueueSignal(peer, async () => {
-        if (peer.closed || !peer.pc) return;
-        try {
-          if (peer.pc.remoteDescription) {
-            await peer.pc.addIceCandidate(msg.candidate);
-          } else {
-            peer.pendingCandidates.push(msg.candidate);
-          }
-        } catch {}
-      });
+      this._enqueueSignal(peer, () => peer.ice.receive(msg.candidate));
     }
   }
 
@@ -893,7 +885,6 @@ export class GuestWebRtcClient {
       remoteVideoStream: null,
       remoteVideoStreamIds: new Set(),
       audioByTrackId: new Map(),
-      pendingCandidates: [],
       route: 'connecting',
       stats: {
         route: 'connecting',
@@ -952,14 +943,7 @@ export class GuestWebRtcClient {
       });
     };
 
-    pc.onicecandidate = ({ candidate }) => {
-      if (!candidate || peer.closed) return;
-      this._publishSignal({
-        type: 'ice-candidate',
-        to: peer.id,
-        candidate,
-      });
-    };
+    peer.ice = bindIceExchange(peer, payload => this._publishSignal(payload));
 
     pc.oniceconnectionstatechange = () => {
       if (peer.closed) return;
@@ -981,6 +965,7 @@ export class GuestWebRtcClient {
     pc.onconnectionstatechange = () => {
       if (peer.closed) return;
       peer.recovery.changed();
+      this.callbacks.onConnectionChanged?.();
       if (pc.connectionState === 'closed') {
         this._removePeer(peer.id, 'desconectado');
       }
@@ -1242,10 +1227,7 @@ export class GuestWebRtcClient {
       }
       peer.ignoreOffer = false;
 
-      while (peer.pendingCandidates.length) {
-        const c = peer.pendingCandidates.shift();
-        await pc.addIceCandidate(c).catch(() => {});
-      }
+      await peer.ice.flush();
 
       if (description.type === 'offer') {
         const answer = await pc.createAnswer();
@@ -1266,23 +1248,22 @@ export class GuestWebRtcClient {
     if (st === 'connected' || st === 'completed' || st === 'closed') return;
 
     if (!this.turnServers.length) {
-      if (reason === 'ice_failed') {
+      if (!peer.remoteRelay && (reason === 'ice_failed' || reason === 'retry')) {
+        if (peer.warnedNoRelay) return;
+        peer.warnedNoRelay = true;
         this.callbacks.onP2pBlockedNoTurn?.(peer.id, peer.name);
       }
       return;
     }
 
-    peer.relayEscalated = true;
     try {
-      peer.pc.setConfiguration({
-        iceServers: this._buildIceServers(true),
-        bundlePolicy: 'max-bundle',
-      });
-      if (!peer.polite && typeof peer.pc.restartIce === 'function') {
-        peer.pc.restartIce();
-      }
-      this.callbacks.onRelayEscalated?.(peer.id, peer.name);
-    } catch {}
+      enableRelay(peer, this._buildIceServers(true));
+    } catch {
+      this.callbacks.onRelayFailed?.(peer.id, peer.name);
+      return false;
+    }
+    this.callbacks.onRelayEscalated?.(peer.id, peer.name);
+    return true;
   }
 
   // -------------------- Mídia Remota & Mixer Web Audio 0–300% --------------------
@@ -2166,6 +2147,10 @@ export class GuestWebRtcClient {
   getPeers() {
     return Array.from(this.peers.values()).map((p) => ({
       id: p.id,
+      connected: p.pc?.connectionState === 'connected' || p.controlDc?.readyState === 'open',
+      interrupted: !!p.interrupted,
+      relayAvailable: !!(p.remoteRelay || this.turnServers.length),
+      streaming: !!(p.remoteDisplayStreamId || p.remoteVideoTrack),
       name: p.name,
       avatarId: p.avatarId,
       route: p.route,
@@ -2191,6 +2176,7 @@ export class GuestWebRtcClient {
     this._resetVideoSamples(peer);
     this._applyReceiverDelays(peer);
     peer.recovery?.clear();
+    peer.ice?.clear();
     peer.remoteVideoTrack = null;
     if (peer.p2pTimer !== null) {
       globalThis.clearTimeout(peer.p2pTimer);
