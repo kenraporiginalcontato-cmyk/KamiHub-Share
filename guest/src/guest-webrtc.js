@@ -6,6 +6,7 @@
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
 import { RoomGate, watchConnection } from './room-session.js';
 import { NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
@@ -21,6 +22,7 @@ export const DEFAULT_STUN_SERVERS = Object.freeze([
 export const P2P_ONLY_GRACE_MS = 5500;
 const HELLO_REPEAT_MS = 3500;
 const STATS_POLL_MS = 1000;
+const RENDER_SAMPLE_TTL_MS = 2 * STATS_POLL_MS;
 const VOLUME_RAMP_SECONDS = 0.025;
 const MIC_VAD_POLL_MS = 60;
 const MIC_SPEAKING_THRESHOLD_DB = -45;
@@ -574,6 +576,7 @@ export class GuestWebRtcClient {
       options.RTCPeerConnectionImpl ||
       (typeof RTCPeerConnection !== 'undefined' ? RTCPeerConnection : null);
     this._getUserMediaImpl = options.getUserMedia || null;
+    this.sendVideoFeedback = options.sendVideoFeedback !== false;
     this._now = typeof options.now === 'function'
       ? options.now
       : () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
@@ -759,9 +762,7 @@ export class GuestWebRtcClient {
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
       peer.lastSeen = Date.now();
-      if (msg.profile) {
-        peer.remoteProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
-      }
+      if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.displayStreamId) {
         peer.remoteDisplayStreamId = msg.displayStreamId;
         this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
@@ -789,9 +790,7 @@ export class GuestWebRtcClient {
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
       peer.lastSeen = Date.now();
-      if (msg.profile) {
-        peer.remoteProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
-      }
+      if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.displayStreamId) {
         peer.remoteDisplayStreamId = msg.displayStreamId;
         this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
@@ -887,6 +886,7 @@ export class GuestWebRtcClient {
       voiceSender: null,
       remoteDisplayStreamId: null,
       remoteProfile: 'coop',
+      gameVideoEnabled: true,
       remoteAdaptiveCrop: { x: 0, y: 0, w: 1, h: 1 },
       speaking: false,
       remoteVideoTrack: null,
@@ -897,24 +897,23 @@ export class GuestWebRtcClient {
       route: 'connecting',
       stats: {
         route: 'connecting',
-        rttMs: 0,
-        fps: 0,
+        rttMs: null,
+        fps: null,
         frameWidth: 0,
         frameHeight: 0,
-        bitrateMbps: 0,
-        bitrateKbps: 0,
-        lossPct: 0,
+        bitrateMbps: null,
+        bitrateKbps: null,
+        lossPct: null,
         codec: '',
       },
-      prevBytesRx: 0,
-      prevBytesTx: 0,
-      prevStatsTs: 0,
+      previousVideoStats: new Map(),
       lastSeen: Date.now(),
     };
     this.peers.set(remotePeerId, peer);
     peer.recovery = watchConnection(peer, {
       send: payload => this._publishSignal(payload),
       interrupt: wasConnected => {
+        this._resetVideoSamples(peer);
         this._refreshPadGrant();
         this.callbacks.onPeerInterrupted?.(peer.id, peer.name, wasConnected);
       },
@@ -1063,6 +1062,14 @@ export class GuestWebRtcClient {
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
 
+    if (msg.type === 'game-video') {
+      if (this._joined && !peer.closed && this.peers.get(peer.id) === peer &&
+          peer.controlDc?.readyState === 'open' && typeof msg.enabled === 'boolean') {
+        this._setVideoMode(peer, peer.remoteProfile, msg.enabled);
+      }
+      return;
+    }
+
     if (msg.type === 'acl-grant') {
       if (!this._joined || peer.closed || peer.id !== this.roomOwnerPeerId ||
           this.peers.get(peer.id) !== peer || peer.controlDc?.readyState !== 'open') return;
@@ -1119,20 +1126,12 @@ export class GuestWebRtcClient {
 
     if (msg.type === 'stream-meta') {
       peer.streamStopped = !msg.active;
+      if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.active && msg.displayStreamId) {
         peer.remoteDisplayStreamId = msg.displayStreamId;
         this._promoteMatchingStreamAudio(peer, msg.displayStreamId);
       } else if (!msg.active) {
         peer.remoteDisplayStreamId = null;
-      }
-      if (msg.profile) {
-        const nextProfile = msg.profile === 'cinema' ? 'cinema' : 'coop';
-        peer.remoteProfile = nextProfile;
-        const entry = this.remoteStreamsByPeer.get(peer.id);
-        if (entry && entry.profile !== nextProfile) {
-          entry.profile = nextProfile;
-          this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
-        }
       }
       if (!msg.active) {
         peer.remoteVideoTrack = null;
@@ -1237,6 +1236,7 @@ export class GuestWebRtcClient {
       peer.isSettingRemoteAnswerPending = description.type === 'answer';
       try {
         await pc.setRemoteDescription(description);
+        this._applyReceiverDelays(peer);
       } finally {
         peer.isSettingRemoteAnswerPending = false;
       }
@@ -1483,6 +1483,7 @@ export class GuestWebRtcClient {
       const oldKey = entry.key;
       const newKey = `${peer.id}:stream`;
       entry.isStreamAudio = true;
+      setReceiverDelay(entry.receiver, this._gameVideoActive(peer), true);
       entry.key = newKey;
 
       if (this.audioChannels.get(oldKey) === entry.ch) {
@@ -1509,7 +1510,35 @@ export class GuestWebRtcClient {
     }
   }
 
+  _gameVideoActive(peer) {
+    return !peer.closed && peer.gameVideoEnabled !== false && peer.remoteProfile !== 'cinema';
+  }
+
+  _applyReceiverDelays(peer) {
+    const enabled = this._gameVideoActive(peer);
+    for (const receiver of peer.pc?.getReceivers?.() || []) {
+      const audio = peer.audioByTrackId?.get(receiver.track?.id);
+      setReceiverDelay(receiver, enabled, audio?.isStreamAudio);
+    }
+  }
+
+  _setVideoMode(peer, profile, enabled = peer.gameVideoEnabled) {
+    const next = profile === 'cinema' ? 'cinema' : 'coop';
+    if (peer.remoteProfile === next && peer.gameVideoEnabled === enabled) return;
+    peer.remoteProfile = next;
+    peer.gameVideoEnabled = enabled;
+    this._resetVideoSamples(peer);
+    this._applyReceiverDelays(peer);
+    this._refreshPadGrant();
+    const entry = this.remoteStreamsByPeer.get(peer.id);
+    if (entry && entry.profile !== next) {
+      entry.profile = next;
+      this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
+    }
+  }
+
   _handleRemoteTrack(peer, ev) {
+    if (peer.closed) return;
     const track = ev.track;
     const stream =
       ev.streams?.[0] ||
@@ -1521,6 +1550,8 @@ export class GuestWebRtcClient {
           });
 
     if (track.kind === 'video') {
+      setReceiverDelay(ev.receiver, this._gameVideoActive(peer));
+      if (track !== peer.remoteVideoTrack) this._resetVideoSamples(peer);
       const videoStream = typeof MediaStream !== 'undefined' ? new MediaStream([track]) : stream;
       peer.remoteVideoTrack = track;
       peer.remoteVideoStream = videoStream;
@@ -1575,6 +1606,7 @@ export class GuestWebRtcClient {
         (typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().length > 0) ||
         peer.remoteVideoStreamIds.has(stream.id) ||
         Boolean(peer.remoteDisplayStreamId && stream.id === peer.remoteDisplayStreamId);
+      setReceiverDelay(ev.receiver, this._gameVideoActive(peer), isStreamAudio);
 
       const key = `${peer.id}:${isStreamAudio ? 'stream' : 'voice'}`;
       const prev = this.audioChannels.get(key);
@@ -1608,6 +1640,7 @@ export class GuestWebRtcClient {
         }
         const entry = {
           trackId: track.id,
+          receiver: ev.receiver,
           streamId: stream.id,
           isStreamAudio,
           ch,
@@ -1635,7 +1668,10 @@ export class GuestWebRtcClient {
     if (expectedTrack && entry.track && entry.track !== expectedTrack) return false;
     this.remoteStreamsByPeer.delete(peerId);
     const peer = this.peers.get(peerId);
-    if (peer) peer.streamStopped = true;
+    if (peer) {
+      peer.streamStopped = true;
+      this._resetVideoSamples(peer);
+    }
     this.callbacks.onRemoteVideoRemoved?.(peerId);
 
     if (this.focusedRemotePeerId === peerId) {
@@ -1663,7 +1699,11 @@ export class GuestWebRtcClient {
   focusStream(peerId) {
     const entry = this.remoteStreamsByPeer.get(peerId);
     if (!entry) return false;
-    this.focusedRemotePeerId = peerId;
+    if (this.focusedRemotePeerId !== peerId) {
+      this.setVideoRenderDelay(this.focusedRemotePeerId, null);
+      this._resetVideoSamples(this.peers.get(peerId));
+      this.focusedRemotePeerId = peerId;
+    }
     this._refreshPadGrant();
     this.callbacks.onRemoteStreamsChanged?.(this.getRemoteStreams(), this.focusedRemotePeerId);
     this.callbacks.onRemoteVideoTrack?.(entry.peerId, entry.peerName, entry.stream);
@@ -2052,95 +2092,61 @@ export class GuestWebRtcClient {
 
   // -------------------- Estatísticas Reais (`getStats()`) --------------------
 
+  _resetVideoSamples(peer) {
+    if (!peer) return;
+    peer.previousVideoStats = new Map();
+    peer.renderMs = null;
+    peer.renderAt = null;
+    peer.lastFeedbackAt = null;
+  }
+
+  // O relógio de apresentação vem do elemento <video> em foco. Um valor nulo
+  // significa que o navegador não forneceu uma marca de captura comparável.
+  setVideoRenderDelay(peerId, ms) {
+    const peer = this.peers.get(peerId);
+    if (!peer || peer.closed) return;
+    const valid = this.focusedRemotePeerId === peerId && !peer.interrupted &&
+      Number.isFinite(ms) && ms >= 0 && ms <= 60000;
+    peer.renderMs = valid ? ms : null;
+    peer.renderAt = valid ? this._now() : null;
+  }
+
   async _pollAllPeerStats() {
-    for (const peer of this.peers.values()) {
-      await this._pollPeerStats(peer);
-    }
+    await Promise.all(Array.from(this.peers.values(), peer => this._pollPeerStats(peer)));
   }
 
   async _pollPeerStats(peer) {
-    if (!peer?.pc || peer.closed || peer.pc.connectionState === 'closed') return;
-    if (typeof peer.pc.getStats !== 'function') return;
+    if (!peer?.pc || peer.closed || peer.interrupted || peer.statsPending ||
+        peer.pc.connectionState === 'closed' || typeof peer.pc.getStats !== 'function') return;
+    peer.statsPending = true;
+    const previous = peer.previousVideoStats;
     try {
       const report = await peer.pc.getStats();
-      let activePair = null;
-      const candidates = new Map();
-      let fps = 0;
-      let frameWidth = 0;
-      let frameHeight = 0;
-      let bytesRx = 0;
-      let bytesTx = 0;
-      let packetsLost = 0;
-      let packetsTotal = 0;
-      let codecId = null;
-      const codecs = new Map();
-
-      report.forEach((stat) => {
-        if (stat.type === 'local-candidate' || stat.type === 'remote-candidate') {
-          candidates.set(stat.id, stat);
-        } else if (stat.type === 'candidate-pair' && (stat.nominated || stat.state === 'succeeded')) {
-          if (!activePair || stat.nominated) activePair = stat;
-        } else if (stat.type === 'inbound-rtp' && stat.kind === 'video') {
-          if (typeof stat.framesPerSecond === 'number') fps = stat.framesPerSecond;
-          if (typeof stat.frameWidth === 'number' && stat.frameWidth > 0) frameWidth = stat.frameWidth;
-          if (typeof stat.frameHeight === 'number' && stat.frameHeight > 0) frameHeight = stat.frameHeight;
-          bytesRx += stat.bytesReceived || 0;
-          packetsLost += stat.packetsLost || 0;
-          packetsTotal += (stat.packetsReceived || 0) + (stat.packetsLost || 0);
-          if (stat.codecId) codecId = stat.codecId;
-        } else if (stat.type === 'outbound-rtp' && stat.kind === 'video') {
-          bytesTx += stat.bytesSent || 0;
-          if (!codecId && stat.codecId) codecId = stat.codecId;
-        } else if (stat.type === 'codec') {
-          codecs.set(stat.id, stat.mimeType || '');
-        }
-      });
-
+      // Uma interrupção ou mudança de trilha durante o await invalida o relatório.
+      if (peer.closed || peer.interrupted || this.peers.get(peer.id) !== peer ||
+          previous !== peer.previousVideoStats) return;
+      const track = this.remoteStreamsByPeer.get(peer.id)?.track;
+      const { stats, current, sampled } = readReceiverStats(report, previous, track);
       const now = this._now();
-      let bitrateMbps = peer.stats.bitrateMbps || 0;
-      if (peer.prevStatsTs > 0 && now > peer.prevStatsTs) {
-        const dt = (now - peer.prevStatsTs) / 1000;
-        const deltaBytes = Math.max(bytesRx - peer.prevBytesRx, bytesTx - peer.prevBytesTx, 0);
-        bitrateMbps = (deltaBytes * 8) / (dt * 1_000_000);
+      stats.focused = peer.id === this.focusedRemotePeerId;
+      stats.videoActive = Boolean(track && track.readyState !== 'ended' && !peer.streamStopped);
+      stats.gameVideoEnabled = this._gameVideoActive(peer);
+      stats.renderMs = stats.focused && stats.videoActive && Number.isFinite(peer.renderAt) &&
+        now >= peer.renderAt && now - peer.renderAt <= RENDER_SAMPLE_TTL_MS ? peer.renderMs : null;
+      peer.previousVideoStats = current;
+      peer.route = stats.route;
+      peer.stats = stats;
+      // Não ocupar o canal de entrada em congestionamento nem adaptar a imagem
+      // a partir de uma aba em segundo plano ou de uma trilha fora de foco.
+      if (sampled && stats.focused && stats.videoActive && stats.gameVideoEnabled &&
+          this.sendVideoFeedback && !peer.curtain && !track.muted && !globalThis.document?.hidden &&
+          peer.controlDc?.readyState === 'open' && !(peer.controlDc.bufferedAmount > 8192) &&
+          (peer.lastFeedbackAt == null || now - peer.lastFeedbackAt >= STATS_POLL_MS * 0.9)) {
+        if (this.sendControlToPeer(peer.id, videoFeedback(stats))) peer.lastFeedbackAt = now;
       }
-      peer.prevBytesRx = bytesRx;
-      peer.prevBytesTx = bytesTx;
-      peer.prevStatsTs = now;
-
-      let route = peer.route;
-      let rttMs = peer.stats.rttMs || 0;
-      if (activePair) {
-        const localC = candidates.get(activePair.localCandidateId);
-        const remoteC = candidates.get(activePair.remoteCandidateId);
-        const lt = localC?.candidateType || '';
-        const rt = remoteC?.candidateType || '';
-        if (lt === 'relay' || rt === 'relay') {
-          route = 'relay';
-        } else if (lt === 'host' && rt === 'host') {
-          route = 'lan';
-        } else if (lt || rt) {
-          route = 'p2p';
-        }
-        if (typeof activePair.currentRoundTripTime === 'number') {
-          rttMs = Number((activePair.currentRoundTripTime * 1000).toFixed(1));
-        }
-      }
-
-      peer.route = route;
-      peer.stats = {
-        route,
-        rttMs,
-        fps: Math.round(fps),
-        frameWidth: Math.round(frameWidth),
-        frameHeight: Math.round(frameHeight),
-        bitrateMbps: Number(bitrateMbps.toFixed(2)),
-        bitrateKbps: Math.round(bitrateMbps * 1000),
-        lossPct: packetsTotal > 0 ? Number(((packetsLost / packetsTotal) * 100).toFixed(2)) : 0,
-        codec: codecId ? String(codecs.get(codecId) || '').replace(/^video\//i, '').toUpperCase() : '',
-      };
-
-      this.callbacks.onPeerStats?.(peer.id, peer.name, peer.stats);
-    } catch {}
+      this.callbacks.onPeerStats?.(peer.id, peer.name, stats);
+    } catch { /* A conexão pode encerrar enquanto getStats está em andamento. */ }
+    finally { peer.statsPending = false; }
   }
 
   getBestPeerRttMs() {
@@ -2182,6 +2188,8 @@ export class GuestWebRtcClient {
     const peer = this.peers.get(remotePeerId);
     if (!peer) return;
     peer.closed = true;
+    this._resetVideoSamples(peer);
+    this._applyReceiverDelays(peer);
     peer.recovery?.clear();
     peer.remoteVideoTrack = null;
     if (peer.p2pTimer !== null) {

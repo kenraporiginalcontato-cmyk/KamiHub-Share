@@ -14,7 +14,13 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v0.9.1`** · 18.7 MB · 2026-12-12 04:51 UTC
+**Versão `v0.9.2`** · 18.8 MB · 2026-12-12 06:32 UTC
+
+### Vídeo de jogos
+
+Após atualizar o host, reabra o **Link Web** no celular. Toque no indicador de rede para conferir a resolução recebida, a fila e o atraso estimado do vídeo, quando disponível. O KamiHub ajusta a transmissão separadamente para cada jogador. Em **Celular 4G/5G**, o vídeo pode chegar em 540p para preservar detalhes em movimento dentro do teto de 6 Mb/s.
+
+Para voltar ao modo de vídeo da 0.9.1, o host desmarca **Qualidade → Vídeo e rede → Baixa latência em jogos**, clica em **Aplicar e Salvar** e reinicia o compartilhamento.
 
 ## Dicas para o host
 
@@ -32,7 +38,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 10.4 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 10.5 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

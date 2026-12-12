@@ -50,7 +50,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=18" />
+    <link rel="stylesheet" href="./styles/guest.css?v=19" />
     <link rel="stylesheet" href="./styles/pad.css" />
     <link rel="stylesheet" href="./styles/pad-devices.css" />
   </head>
@@ -172,7 +172,7 @@
           </div>
           <span id="guest-room-code-badge" class="guest-pill guest-code-badge" title="Código da sala">------</span>
           <span id="guest-kh02-badge" class="guest-pill guest-kh02-badge" title="Sinalização cifrada ponta a ponta KH02">🔒 KH02</span>
-          <span id="guest-route-badge" class="guest-pill guest-route-badge" title="Status de conexão, rota e codec">Conectando...</span>
+          <button type="button" id="guest-route-badge" class="guest-pill guest-route-badge" title="Ver dados da transmissão" aria-label="Ver dados da transmissão" aria-haspopup="dialog" aria-controls="guest-video-stats">Conectando...</button>
         </div>
 
         <div class="guest-topbar-right">
@@ -385,8 +385,24 @@
       </div>
     </div>
 
+    <dialog id="guest-video-stats" class="guest-video-stats" aria-labelledby="guest-stats-title">
+      <form method="dialog">
+        <h2 id="guest-stats-title">Transmissão</h2>
+        <button type="submit" class="guest-btn guest-btn-xs">Fechar ×</button>
+      </form>
+      <p id="guest-stats-source"></p>
+      <dl>
+        <div><dt>Vídeo até a tela</dt><dd id="guest-stats-render">—</dd></div>
+        <div><dt>Rede (ida e volta)</dt><dd id="guest-stats-rtt">—</dd></div>
+        <div><dt>Fila de vídeo</dt><dd id="guest-stats-buffer">—</dd></div>
+        <div><dt>Decodificação</dt><dd id="guest-stats-decode">—</dd></div>
+        <div><dt>Taxa recebida</dt><dd id="guest-stats-bitrate">—</dd></div>
+        <div><dt>Pacotes perdidos</dt><dd id="guest-stats-loss">—</dd></div>
+      </dl>
+      <p>O atraso do vídeo é uma estimativa da captura até a exibição. O traço indica que ainda não há medição.</p>
+    </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=20"></script>
+    <script type="module" src="./src/guest-app.js?v=21"></script>
   </body>
 </html>

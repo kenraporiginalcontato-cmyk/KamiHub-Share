@@ -681,10 +681,58 @@ a:focus-visible {
 }
 
 .guest-route-badge {
+  min-height: 28px;
+  cursor: pointer;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 190px;
 }
+
+.guest-route-badge:is(:focus-visible, :hover) {
+  border-color: var(--ouro);
+}
+
+.guest-video-stats {
+  box-sizing: border-box;
+  width: min(94vw, 390px);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 12px 15px;
+  color: var(--texto);
+  font: 18px/1.1 var(--fonte-texto);
+  background: var(--painel);
+  border: 3px solid var(--borda);
+  box-shadow: 0 0 0 3px var(--contorno);
+  overscroll-behavior: contain;
+}
+.guest-video-stats::backdrop { background: #060713aa; }
+.guest-video-stats form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.guest-video-stats h2 {
+  margin: 0;
+  font: 11px var(--fonte-pixel);
+  text-transform: uppercase;
+  color: var(--destaque-texto);
+}
+.guest-video-stats p { margin: 7px 0 0; font-size: 16px; }
+#guest-stats-source { color: var(--ciano); font-size: 18px; }
+.guest-video-stats dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px 0;
+  gap: 3px;
+}
+.guest-video-stats dl div {
+  background: var(--noite);
+  padding: 4px 8px;
+}
+.guest-video-stats dt { font-size: 16px; }
+.guest-video-stats dd { margin: 0; color: var(--ciano); font-size: 21px; }
+.guest-video-stats dl div:first-child dd { color: var(--destaque-texto); }
 
 .guest-route-badge.is-live {
   background: var(--verde-escuro);

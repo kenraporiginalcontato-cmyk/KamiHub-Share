@@ -21,7 +21,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=20';
+} from './guest-webrtc.js?v=21';
 import { bindGuestPad } from './guest-pad.js';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
@@ -43,6 +43,7 @@ const dom = {
   roomCodeBadge: document.getElementById('guest-room-code-badge'),
   kh02Badge: document.getElementById('guest-kh02-badge'),
   routeBadge: document.getElementById('guest-route-badge'),
+  videoStats: document.getElementById('guest-video-stats'),
   roomThemeBtn: document.getElementById('guest-room-theme-btn'),
   drawerToggleBtn: document.getElementById('guest-drawer-toggle-btn'),
   unreadBadge: document.getElementById('guest-unread-badge'),
@@ -131,6 +132,9 @@ const state = {
 
 let client = null;
 let toastTimer = 0;
+let videoPeerId = null;
+let latestStats = null;
+let stopFrameSamples = null;
 const guestPad = bindGuestPad({
   stage: dom.stage,
   button: document.getElementById('guest-pad-btn'),
@@ -555,8 +559,80 @@ function renderPeersList() {
   }
 }
 
+// O relógio da captura remota só fica disponível após sincronização via RTCP.
+// Amostrar até 4 vezes/s evita trabalho de interface a cada quadro no telefone.
+function sampleVideoFrames() {
+  stopFrameSamples?.();
+  stopFrameSamples = null;
+  const video = dom.video;
+  const peerId = videoPeerId;
+  if (!peerId || !video?.requestVideoFrameCallback || document.hidden ||
+      state.curtainActive || state.wpActive) return;
+  let stopped = false;
+  let frame, timer, estimate;
+  const schedule = () => {
+    frame = video.requestVideoFrameCallback((_, meta) => {
+      if (stopped) return;
+      const elapsed = meta.expectedDisplayTime - meta.captureTime;
+      if (meta.captureTime > 0 && Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 10000) {
+        estimate = estimate == null ? elapsed : estimate * 0.5 + elapsed * 0.5;
+        client?.setVideoRenderDelay(peerId, estimate);
+      } else {
+        estimate = null;
+        client?.setVideoRenderDelay(peerId, null);
+      }
+      timer = window.setTimeout(schedule, 250);
+    });
+  };
+  schedule();
+  stopFrameSamples = () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    video.cancelVideoFrameCallback?.(frame);
+    client?.setVideoRenderDelay(peerId, null);
+  };
+}
+
+function resetVideoStats(peerId = null) {
+  videoPeerId = peerId;
+  latestStats = null;
+  state.route = 'connecting';
+  state.codec = '';
+  state.rttMs = 0;
+  sampleVideoFrames();
+  renderRouteBadge();
+}
+
+function renderVideoStats() {
+  if (!dom.videoStats?.open) return;
+  const stats = latestStats;
+  const video = stats?.videoActive && stats.focused && !state.curtainActive && !state.wpActive ? stats : null;
+  const source = video ? [
+    video.frameWidth && video.frameHeight ? `${video.frameWidth}×${video.frameHeight}` : '',
+    Number.isFinite(video.fps) ? `${video.fps} FPS` : '',
+    video.codec,
+    video.route !== 'connecting' ? video.route?.toUpperCase() : '',
+  ].filter(Boolean).join(' · ') : '';
+  document.getElementById('guest-stats-source').textContent = source || 'Aguardando vídeo';
+  function metric(id, value, unit = 'ms') {
+    document.getElementById('guest-stats-' + id).textContent = Number.isFinite(value)
+      ? value.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' ' + unit : '—';
+  }
+  metric('render', video?.renderMs);
+  metric('rtt', stats?.rttMs);
+  metric('buffer', video?.bufferMs);
+  metric('decode', video?.decodeMs);
+  if (video?.bitrateKbps > 0 && video.bitrateKbps < 1000) {
+    metric('bitrate', video.bitrateKbps, 'kb/s');
+  } else {
+    metric('bitrate', video?.bitrateMbps, 'Mb/s');
+  }
+  metric('loss', video?.lossPct, '%');
+}
+
 function renderRouteBadge() {
   if (!dom.routeBadge) return;
+  renderVideoStats();
   const peers = client ? client.getPeers() : [];
   let label = 'Conectando...';
   let isLive = false;
@@ -576,9 +652,9 @@ function renderRouteBadge() {
           : route === 'relay'
             ? 'Relay'
             : 'Conectando';
-    const codecSuffix = state.codec ? ` · ${state.codec}` : '';
+    const codecSuffix = state.codec && window.innerWidth > 600 ? ` · ${state.codec}` : '';
     const rttSuffix = state.rttMs > 0 ? ` · ${Math.round(state.rttMs)}ms` : '';
-    label = `${routeText}${codecSuffix}${rttSuffix}`;
+    label = `${routeText}${codecSuffix}${rttSuffix} ▾`;
     isLive = route === 'lan' || route === 'p2p';
     isRelay = route === 'relay';
   }
@@ -669,6 +745,7 @@ function setAutoplayBlockedUi(blocked) {
 
 function stopWatchPartyUi() {
   state.wpActive = false;
+  sampleVideoFrames();
   guestPad.setBlocked(false);
   state.wpUrl = '';
   state.wpTitle = '';
@@ -714,6 +791,7 @@ function handleWatchPartyMessage(msg) {
     if (!check.ok) return;
 
     state.wpActive = true;
+    sampleVideoFrames();
     guestPad.setBlocked(true);
     state.wpUrl = check.url;
     state.wpTitle = String(msg.title || 'Watch-Party').slice(0, 80);
@@ -879,7 +957,9 @@ function enterRoom(rawCode, rawName) {
         state.curtainActive = false;
         state.curtainTitle = '';
         state.curtainPeerId = null;
+        sampleVideoFrames();
       }
+      if (!videoPeerId && !client?.getPeers().length) resetVideoStats();
       renderPeersList();
       renderRouteBadge();
       renderStageOverlays();
@@ -900,10 +980,13 @@ function enterRoom(rawCode, rawName) {
       renderMicButton();
       renderPeersList();
     },
-    onRemoteVideoTrack: (_peerId, _peerName, stream) => {
+    onRemoteVideoTrack: (peerId, _peerName, stream) => {
       state.hasRemoteVideo = true;
       if (dom.video) {
-        dom.video.srcObject = stream;
+        if (dom.video.srcObject !== stream || videoPeerId !== peerId) {
+          dom.video.srcObject = stream;
+          resetVideoStats(peerId);
+        }
         const playRes = dom.video.play();
         if (playRes && typeof playRes.catch === 'function') {
           playRes.catch((err) => {
@@ -916,7 +999,8 @@ function enterRoom(rawCode, rawName) {
       renderPeersList();
       renderStageOverlays();
     },
-    onRemoteVideoRemoved: () => {
+    onRemoteVideoRemoved: (peerId) => {
+      if (peerId === videoPeerId) resetVideoStats();
       const remaining = client ? client.getRemoteStreams() : [];
       state.hasRemoteVideo = remaining.length > 0;
       if (!state.hasRemoteVideo && dom.video) {
@@ -933,13 +1017,13 @@ function enterRoom(rawCode, rawName) {
     onAutoplayBlocked: (blocked) => {
       setAutoplayBlockedUi(blocked);
     },
-    onPeerStats: (_peerId, _peerName, stats) => {
-      if (!stats) return;
+    onPeerStats: (peerId, _peerName, stats) => {
+      const selected = videoPeerId || client?.roomOwnerPeerId;
+      if (!stats || (selected && peerId !== selected)) return;
+      latestStats = stats;
       state.route = stats.route || state.route;
-      if (stats.codec) state.codec = stats.codec;
-      if (typeof stats.rttMs === 'number' && stats.rttMs > 0) {
-        state.rttMs = stats.rttMs;
-      }
+      state.codec = stats.codec || '';
+      state.rttMs = stats.rttMs ?? 0;
       renderRouteBadge();
     },
     onRelayEscalated: (_peerId, name) => {
@@ -960,6 +1044,7 @@ function enterRoom(rawCode, rawName) {
     onKamiContext: showKamiContext,
     onPrivacyCurtain: (peerId, active, targetTitle) => {
       state.curtainActive = Boolean(active);
+      sampleVideoFrames();
       state.curtainTitle = String(targetTitle || '').slice(0, 80);
       state.curtainPeerId = active ? peerId : null;
       renderStageOverlays();
@@ -996,6 +1081,8 @@ function enterRoom(rawCode, rawName) {
 }
 
 function leaveRoom() {
+  dom.videoStats?.close();
+  resetVideoStats();
   guestPad.reset();
   if (client) {
     client.leave();
@@ -1057,6 +1144,15 @@ function inspectInitialUrl() {
 }
 
 function bindEvents() {
+  dom.routeBadge?.addEventListener('click', () => {
+    if (!dom.videoStats?.showModal) return;
+    guestPad.pause();
+    dom.videoStats.showModal();
+    renderVideoStats();
+  });
+  dom.videoStats?.addEventListener('click', event => {
+    if (event.target === dom.videoStats) dom.videoStats.close();
+  });
   if (dom.joinInstallerLink && DEFAULT_INSTALLER_DOWNLOAD_URL) {
     dom.joinInstallerLink.href = DEFAULT_INSTALLER_DOWNLOAD_URL;
   }
@@ -1281,6 +1377,7 @@ function bindEvents() {
   }
 
   document.addEventListener('visibilitychange', () => {
+    sampleVideoFrames();
     syncAmbientFx();
   });
 
@@ -1290,6 +1387,7 @@ function bindEvents() {
 
   const cleanupOnUnload = () => {
     try {
+      stopFrameSamples?.();
       guestPad.reset();
       client?.leave();
     } catch {}
