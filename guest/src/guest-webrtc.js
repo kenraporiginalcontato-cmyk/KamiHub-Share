@@ -4,6 +4,7 @@
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
+import { RoomGate, watchConnection } from './room-session.js';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
@@ -561,6 +562,9 @@ class GuestAudioChannel {
 export class GuestWebRtcClient {
   constructor(callbacks = {}, options = {}) {
     this.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
+    this.roomGate = new RoomGate({
+      onStatus: status => this.callbacks.onEntryStatus?.(status),
+    });
     this.stunServers = Array.isArray(options.stunServers) && options.stunServers.length
       ? [...options.stunServers]
       : [...DEFAULT_STUN_SERVERS];
@@ -629,6 +633,7 @@ export class GuestWebRtcClient {
     }
 
     this.roomCode = norm;
+    this.roomGate.reset(true);
     this.displayName = cleanDisplayName(displayName);
     this.avatarId = sanitizeAvatarId(avatarId, 'pinguim-gorro');
     this.localPeerId = `web_${randomHex(4)}`;
@@ -662,7 +667,7 @@ export class GuestWebRtcClient {
     this._sendHello();
     this._helloTimer = globalThis.setInterval(() => {
       if (!this._joined) return;
-      if (!this._hasConnectedPeer()) {
+      if (!this._hasConnectedPeer() || this.roomGate.gated) {
         this._sendHello();
       }
     }, HELLO_REPEAT_MS);
@@ -689,7 +694,7 @@ export class GuestWebRtcClient {
   _publishSignal(payload) {
     if (!this.rendezvous || !this._joined) return;
     this.rendezvous.publishJson({
-      ...payload,
+      ...this.roomGate.outgoing(payload),
       from: this.localPeerId,
       name: this.displayName,
       ts: Date.now(),
@@ -724,6 +729,8 @@ export class GuestWebRtcClient {
     const from = msg.from;
     if (!from || from === this.localPeerId) return;
     if (msg.to && msg.to !== this.localPeerId) return;
+    if (msg.roomCode && msg.roomCode !== this.roomCode) return;
+    if (!this.roomGate.allow(msg)) return;
     if ((msg.type === 'hello' || msg.type === 'welcome') && msg.roomOwner === true && !this.roomOwnerPeerId) {
       this.roomOwnerPeerId = from;
       if (this.peers.get(from)?.controlDc?.readyState === 'open') this.requestKamiContext();
@@ -903,6 +910,13 @@ export class GuestWebRtcClient {
       lastSeen: Date.now(),
     };
     this.peers.set(remotePeerId, peer);
+    peer.recovery = watchConnection(peer, {
+      send: payload => this._publishSignal(payload),
+      interrupt: wasConnected => this.callbacks.onPeerInterrupted?.(peer.id, peer.name, wasConnected),
+      resume: () => this.callbacks.onPeerRestored?.(peer.id, peer.name),
+      expire: () => this._removePeer(peer.id, 'tempo de reconexão esgotado'),
+      relay: () => this._maybeEscalateToRelay(peer, 'retry'),
+    });
 
     this.callbacks.onPeerJoined?.(remotePeerId, peer.name, peer.avatarId);
 
@@ -942,6 +956,7 @@ export class GuestWebRtcClient {
 
     pc.oniceconnectionstatechange = () => {
       if (peer.closed) return;
+      peer.recovery.changed();
       const st = pc.iceConnectionState;
       if (st === 'connected' || st === 'completed') {
         if (peer.p2pTimer !== null) {
@@ -958,6 +973,7 @@ export class GuestWebRtcClient {
 
     pc.onconnectionstatechange = () => {
       if (peer.closed) return;
+      peer.recovery.changed();
       if (pc.connectionState === 'closed') {
         this._removePeer(peer.id, 'desconectado');
       }
@@ -1861,7 +1877,7 @@ export class GuestWebRtcClient {
       ts: Date.now(),
     };
     const sentViaDc = this.broadcastControl(payload);
-    if (sentViaDc === 0 && this.rendezvous) {
+    if (sentViaDc === 0 && this.rendezvous && !this.roomGate.gated) {
       this._publishSignal(payload);
     }
     return true;
@@ -2053,6 +2069,7 @@ export class GuestWebRtcClient {
   // -------------------- Encerramento Limpo --------------------
 
   _removePeer(remotePeerId, reason = '') {
+    this.roomGate.forget(remotePeerId);
     if (this.roomOwnerPeerId === remotePeerId) {
       this.roomOwnerPeerId = null;
       this.callbacks.onKamiTyping?.(false);
@@ -2061,6 +2078,7 @@ export class GuestWebRtcClient {
     const peer = this.peers.get(remotePeerId);
     if (!peer) return;
     peer.closed = true;
+    peer.recovery?.clear();
     peer.remoteVideoTrack = null;
     if (peer.p2pTimer !== null) {
       globalThis.clearTimeout(peer.p2pTimer);
@@ -2103,6 +2121,7 @@ export class GuestWebRtcClient {
     }
     this._joined = false;
     this.roomOwnerPeerId = null;
+    this.roomGate.reset();
 
     if (this._helloTimer !== null) {
       globalThis.clearInterval(this._helloTimer);

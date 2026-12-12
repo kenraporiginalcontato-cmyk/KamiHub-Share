@@ -21,7 +21,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=17';
+} from './guest-webrtc.js?v=19';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -582,7 +582,13 @@ function renderStageOverlays() {
   }
   if (dom.waitingTitle && dom.waitingDesc) {
     const peerCount = client ? client.getPeers().length : 0;
-    if (!state.wssConnected && peerCount === 0) {
+    if (client?.roomGate.status === 'waiting') {
+      dom.waitingTitle.textContent = 'Pedido de entrada enviado';
+      dom.waitingDesc.textContent = 'Aguardando a confirmação do anfitrião.';
+    } else if (client?.roomGate.status === 'declined') {
+      dom.waitingTitle.textContent = 'Pedido encerrado';
+      dom.waitingDesc.textContent = 'Para tentar de novo, saia e entre na sala novamente.';
+    } else if (!state.wssConnected && peerCount === 0) {
       dom.waitingTitle.textContent = 'Conectando à sala cifrada...';
       dom.waitingDesc.textContent = 'Estabelecendo canal KH02 ponta a ponta pelos brokers WSS...';
     } else if (peerCount === 0) {
@@ -833,6 +839,9 @@ function enterRoom(rawCode, rawName) {
   appendChatMessage('Sistema', `Entrando na sala ${code} com sinalização cifrada KH02...`, true);
 
   client = new GuestWebRtcClient({
+    onEntryStatus: () => renderStageOverlays(),
+    onPeerInterrupted: (_id, name) => showToast(`Reconectando com ${name}…`),
+    onPeerRestored: (_id, name) => showToast(`Conexão com ${name} retomada.`),
     onStatus: (status) => {
       state.wssConnected = Boolean(status?.connected);
       state.wssBrokerCount = Number(status?.wssConnected) || 0;

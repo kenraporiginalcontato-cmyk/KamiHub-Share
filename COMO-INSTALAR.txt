@@ -1,5 +1,5 @@
-﻿============================================================
-  KAMIHUB v0.8.4 — GUIA RAPIDO PARA AMIGOS
+============================================================
+  KAMIHUB v0.9.0 — GUIA RAPIDO PARA AMIGOS
 ============================================================
 
 Se ja tem a v0.2.0 ou posterior, abra o KamiHub e clique em

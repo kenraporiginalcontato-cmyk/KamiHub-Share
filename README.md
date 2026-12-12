@@ -1,18 +1,24 @@
 # 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
 
-**Versão atual:** `v0.8.4` *(atualizado em 2026-12-12 03:20 UTC)*
+**Versão atual:** `v0.9.0` *(atualizado em 2026-12-12 04:17 UTC)*
 
 ## Já tem o KamiHub?
 
 A partir da v0.2.0, o programa procura atualizações ao abrir. Na seção **Atualização Rápida & Rede P2P / Relay**, clique em **Verificar Atualização** e em **Atualizar em 1 Clique**. O programa baixa e confere o arquivo e reinicia com o mesmo perfil. A v0.1.0 exige o instalador uma vez.
 
-Na v0.8.4, abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O botão **Copiar link do teste de tela** dá acesso ao marcador para filmar as duas telas e ao teste local de GPU no navegador deste PC.
+Em **Sistema → Calibrar meu controle → Automático**, solte os analógicos, gire os dois até as bordas, aperte os gatilhos e solte tudo. A zona morta e o alcance ficam salvos para o dispositivo. Confira o perfil ao trocar de porta XInput.
+
+Em **Prévia**, confira a janela ou tela antes de transmitir. O modo compatível continua disponível. Para criar uma tela extra é preciso ter o driver SudoVDA compatível. A campainha e a aprovação pelo mini-overlay são opcionais.
+
+Na **Biblioteca**, o host escolhe seu PSXVV.exe ou pcsx2-qt.exe e adiciona jogos locais. Emuladores, jogos e BIOS são fornecidos pelo host. Para continuar em outro PC, salve dentro do jogo, feche o emulador e exporte o progresso. O novo host importa o arquivo .kamisave na mesma versão do jogo. Os cartões padrão do PS2 são transferidos por inteiro.
+
+Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O botão **Copiar link do teste de tela** dá acesso ao marcador para filmar as duas telas e ao teste local de GPU no navegador deste PC.
 
 ---
 
 ## ⬇️ Download em 1 Clique (Recomendado)
 
-👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 18.2 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
+👉 **[BAIXAR INSTALADOR DO KAMIHUB (KamiHub-Instalador.exe — 18.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)**
 
 *(Não precisa saber usar Git nem baixar o repositório inteiro — basta clicar no link acima!)*
 
@@ -40,7 +46,7 @@ Na v0.8.4, abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão W
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 9.9 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 10.3 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 
