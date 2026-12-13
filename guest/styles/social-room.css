@@ -1,0 +1,147 @@
+/* O palco mantém sua caixa de vídeo. Abrir a cartela reserva espaço ao lado
+   ou abaixo dele, inclusive no modo tela cheia e nos celulares. */
+.social-layout {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.social-layout #stage-container { min-width: 0; }
+#social-side {
+  flex: 0 0 min(320px, 40%);
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  align-content: start;
+  scrollbar-width: thin;
+}
+#social-side:not(:has(> :not([hidden]))), #social-toolbar[hidden], #social-toggle[hidden] {
+  display: none;
+}
+#social-side > [hidden] { display: none; }
+#social-side > :not([hidden]) { max-width: 100%; }
+.social-layout #social-side { align-content: center; }
+body:has(.social-layout #kb-panel:not([hidden]), .social-layout #social-toolbar:not([hidden])) .toast {
+  top: auto;
+  bottom: 16px;
+  left: auto;
+  right: 16px;
+  transform: none;
+  max-width: min(250px, calc(100vw - 24px));
+  font-size: 16px;
+}
+@media (max-width: 1320px) and (min-height: 570px) {
+  body:not(.is-stage-fullscreen) .social-layout { flex-direction: column; }
+  body:not(.is-stage-fullscreen) .social-layout #social-side { flex: 0 0 auto; max-height: min(44dvh, 350px); }
+}
+.guest-stage-wrap:has(#social-side > :not([hidden])) {
+  grid-template-columns: minmax(0,1fr) min(320px,43%);
+}
+.guest-stage-wrap:has(#social-side > :not([hidden])) .guest-dock { grid-column: 1 / -1; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .guest-stage-wrap:has(#social-side > :not([hidden])) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto auto;
+  }
+  .guest-stage-wrap #social-side { max-height: min(44dvh,350px); }
+}
+
+.social-access { position: relative; z-index: 16; }
+#stage-container .social-access { position: absolute; right: 12px; top: 12px; }
+#stage-container:has(#qpc-hud:not(.hidden)) .social-access { right: 304px; }
+#stage-container:has(#qpc-hud:not(.hidden)) .live-pill { max-width: calc(100% - 410px); }
+#stage-container:has(#minigames-panel:not(.hidden)) .social-access,
+#stage-container:has(.is-rewind-open) .social-access { display: none; }
+body.is-stage-fullscreen.fs-controls-hidden .social-access:not(:focus-within):not(:has(#social-toggle[aria-expanded="true"])) {
+  opacity: 0;
+  pointer-events: none;
+}
+#social-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+#social-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  transform: translateY(-1px) rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+}
+#stage-container #social-toggle {
+  min-height: 30px;
+  font: 700 13px/1.1 Consolas, monospace;
+}
+#social-toggle:has(+ #social-toolbar #kb-toggle[data-ready=true])::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background-color: var(--luz-amarela, #ffdb88);
+}
+#social-toggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+#social-toggle[aria-expanded=true] {
+  box-shadow: inset 0 -3px var(--luz-amarela, #ffdb88);
+}
+#social-toolbar {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(348px, calc(100vw - 28px));
+  max-height: min(460px, calc(100dvh - 96px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  color: var(--texto, #f9eddd);
+  background: var(--painel, #15152b);
+  border: 3px solid var(--contorno, #090817);
+  outline: 1px solid var(--borda, #86719d);
+  outline-offset: -5px;
+  box-shadow: 4px 4px 0 #05061588;
+  scrollbar-width: thin;
+}
+#social-toolbar button { touch-action: manipulation; }
+#social-toolbar #kb-toggle { width: 100%; }
+#social-toolbar button:focus-visible, #social-toggle:focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffdb88);
+  outline-offset: 1px;
+}
+#social-toolbar .social-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font: 700 14px/1.4 system-ui, sans-serif;
+  color: var(--luz-amarela, #ffdb88);
+}
+#social-toolbar .social-close {
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  border: none;
+  font: 700 20px/1 system-ui, sans-serif;
+  width: 32px;
+  height: 32px;
+}
+.guest-audio-actions .social-access { display: flex; }
+.guest-audio-actions #social-toolbar {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: auto;
+  max-height: var(--social-height, 52dvh);
+}
+@media (max-width: 640px) {
+  .guest-audio-actions .social-access { flex: 1; }
+}

@@ -1,0 +1,77 @@
+.gg-root {
+  --gg-base:#131325;
+  --gg-shine:#ffdd86;
+  --gg-mist:#9beae1;
+  --gg-glow:#693b57;
+  display:grid; gap:12px; min-width:0; font:600 15px/1.35 system-ui,sans-serif;
+  color:#fff3da; container-type:inline-size;
+}
+.gg-root[data-machine=terror] {--gg-base:#211120;--gg-mist:#ffb2b8;--gg-glow:#8a1e37}
+.gg-root[data-machine=aurora] {--gg-glow:#3d3c88}
+.gg-root[data-machine=arcade] {--gg-glow:#237076}
+.gg-root[data-machine=cinema] {--gg-glow:#87491c}
+.gg-root * { box-sizing:border-box; min-width:0; }
+.gg-root :is(h3,h4,p) { margin:0; }
+.gg-root :is(h3,h4),.gg-balance,.gg-trophy { color:var(--gg-shine); }
+.gg-root :is(h3,h4) {font:700 21px/1.25 Consolas,monospace}
+.gg-root :is(button,select) {
+  appearance:none; font:600 14px/1.25 system-ui,sans-serif; padding:8px; cursor:pointer; touch-action:manipulation;
+  color:#fff2dc;background:var(--gg-base);border:2px solid var(--contorno,#090917);
+  border-radius:0; min-height:42px;box-shadow:inset 0 0 0 1px #514b75;
+}
+.gg-root button.gg-primary { color:#22152a; background:var(--gg-shine); box-shadow:inset 0 -3px #d48b51,inset 0 2px #fff2ca; font-weight:800; }
+.gg-root button:is(:hover,:focus-visible),.gg-root select:focus-visible { border-color:var(--gg-mist) }
+.gg-root button:disabled { opacity:.65;cursor:default; }
+.gg-root small,.gg-info,.gg-rules { font-size:13px;color:#d3cce7 }
+.gg-head,.gg-actions { display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap }
+.gg-head {padding:4px}
+.gg-actions button { flex:1 1 auto }
+.gg-machines,.gg-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px }
+.gg-machines button,.gg-item { display:grid;align-content:space-between;gap:5px; overflow-wrap:anywhere; }
+.gg-machines button[aria-pressed=true] { color:var(--gg-shine); background:var(--gg-glow);box-shadow:inset 0 -3px var(--gg-shine) }
+.gg-machines small {font:600 13px/1.14 monospace}
+.gg-split {display:grid; align-items:center;grid-template-columns:42% 1fr;gap:18px}
+.gg-showcase {
+  --gg-center:var(--gg-glow);
+  display:grid;place-items:center;overflow:hidden;min-height:184px;
+  background:radial-gradient(circle at 17% 25%,#ffefc5 0 1px,transparent 2px),
+    radial-gradient(circle at 75% 87%,#9beae1 0 1px,transparent 2px),
+    radial-gradient(circle at 83% 14%,#f8d56a 0 1px,transparent 2px),
+    radial-gradient(ellipse at center,var(--gg-center),var(--gg-base));
+  border:2px solid var(--contorno,#09091a);
+  box-shadow:inset 0 0 0 1px #776294;
+}
+.gg-showcase canvas { width: min(85%,192px); image-rendering:pixelated; }
+.gg-root [data-rarity=rare] {--gg-center:#367e95;color:#7eedff}
+.gg-root [data-rarity=epic] {--gg-center:#813daf;color:#dbb8ff}
+.gg-root [data-rarity=legendary] {--gg-center:#a26329;color:#ffd770}
+.gg-root [data-rarity=mythic] {--gg-center:#af368c;color:#ff94e3}
+.gg-showcase[data-rarity] canvas { width:min(60%,128px) }
+.gg-content {display:grid;gap:10px;align-content:center;overflow-wrap:anywhere}
+.gg-content select {appearance:auto}
+.gg-content>span {color:var(--gg-mist)}
+.gg-check {display:flex;align-items:center;gap:9px;min-height:34px;cursor:pointer}
+.gg-check input {width:20px;height:20px;accent-color:var(--gg-shine)}
+.gg-rules summary {min-height:30px;cursor:pointer;color:var(--gg-mist)}
+.gg-rules p { margin-bottom:6px; font-weight:400 }
+.gg-item strong {font-size:15px}
+.gg-item.gg-locked {background:#161425;box-shadow:inset 0 0 0 1px #3c3554}
+.gg-locked strong::before {content:'◇ '}
+.gg-album {display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:8px}
+.gg-keepsake {display:grid;justify-items:center;text-align:center;overflow-wrap:anywhere;gap:5px;background:var(--gg-base);padding:8px}
+.gg-myth {image-rendering:pixelated;width:min(128px,100%)}
+@media (prefers-reduced-motion:no-preference) {
+  .gg-opened canvas { animation:gg-pop .33s ease-out both; }
+  @keyframes gg-pop {0%{transform:scale(.45) rotate(-10deg)} 70%{transform:scale(1.08)} 100%{transform:scale(1)}}
+}
+@container (max-width:560px) {
+  .gg-machines {grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+  .gg-machines button {grid-column:span 2;padding:6px 3px;font-size:13px}
+  .gg-machines button:nth-child(n+4){grid-column:span 3}
+  .gg-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gg-split {grid-template-columns:100%;gap:9px}
+  .gg-content {gap:7px}
+  .gg-showcase {min-height:128px}
+  .gg-showcase canvas {width:114px}
+  .gg-showcase[data-rarity] canvas {width:96px}
+}

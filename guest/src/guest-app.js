@@ -1,4 +1,5 @@
 import { localRenderDelay } from './video-receiver.js?v=096';
+import { drawTip } from './gacha-cosmetics.js?v=100';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -15,6 +16,7 @@ import {
 } from './mqtt-wss.js';
 import {
   GuestWebRtcClient,
+  computeVideoContentRect,
   LASER_HEX,
   detectGuestCapabilities,
   mapClientPointToTacticalNorm,
@@ -22,7 +24,8 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=097';
+} from './guest-webrtc.js?v=100';
+import { mountSocialRoom } from './social-room.js?v=100';
 import { bindGuestPad } from './guest-pad.js?v=096';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
@@ -158,6 +161,7 @@ const state = {
 };
 
 let client = null;
+let socialRoom = null;
 let toastTimer = 0;
 let videoPeerId = null;
 let latestStats = null;
@@ -256,6 +260,7 @@ function renderLaserFrame(now) {
     ctx.fillRect(px - 5, py - 5, 10, 10);
     ctx.fillStyle = hex;
     ctx.fillRect(px - 3, py - 3, 6, 6);
+    drawTip(ctx,px,py,ping.peerId);
 
     // Etiqueta curta do autor
     if (ping.author) {
@@ -279,9 +284,10 @@ function renderLaserFrame(now) {
   laserRafId = window.requestAnimationFrame(renderLaserFrame);
 }
 
-function pushLaserPing({ xNorm, yNorm, color, author }) {
+function pushLaserPing({ xNorm, yNorm, color, author, peerId }) {
   resizeLaserCanvas();
   laserPings.push({
+    peerId,
     xNorm,
     yNorm,
     color: sanitizeLaserColor(color),
@@ -520,7 +526,7 @@ function resetGuestChats() {
   selectKamiChannel(false);
 }
 
-function appendChatMessage(author, text, isSystem = false, log = dom.chatLog) {
+function appendChatMessage(author, text, isSystem = false, log = dom.chatLog, peerId = '') {
   if (!log) return;
   const row = document.createElement('div');
   row.className = isSystem ? 'guest-chat-msg is-system' : 'guest-chat-msg';
@@ -530,6 +536,7 @@ function appendChatMessage(author, text, isSystem = false, log = dom.chatLog) {
   } else {
     const authorEl = document.createElement('strong');
     authorEl.className = 'guest-chat-author';
+    if(log===dom.chatLog)authorEl.dataset.ggPeer=peerId;
     authorEl.textContent = `${String(author || 'Amigo')}:`;
     const bodyEl = document.createElement('span');
     bodyEl.className = 'guest-chat-text';
@@ -546,6 +553,7 @@ function appendChatMessage(author, text, isSystem = false, log = dom.chatLog) {
 }
 
 function renderPeersList() {
+  socialRoom?.refresh();
   if (!dom.peersList) return;
   const remotePeers = client ? client.getPeers() : [];
   dom.peersList.replaceChildren();
@@ -571,6 +579,7 @@ function renderPeersList() {
 
     const nameEl = document.createElement('span');
     nameEl.className = 'guest-peer-name';
+    nameEl.dataset.ggPeer=item.id;
     nameEl.textContent = item.name;
 
     const badgeEl = document.createElement('span');
@@ -691,6 +700,7 @@ function renderRouteBadge() {
 }
 
 function renderStageOverlays() {
+  socialRoom?.refresh();
   const peers = client?.getPeers() || [];
   const host = peers.find(p => p.id === (videoPeerId || client?.roomOwnerPeerId)) || peers[0];
   // ontrack pode ser chamado antes de existir uma rota de mídia ou um quadro.
@@ -968,6 +978,11 @@ function resolveActiveBrokers() {
   return loopbackOverride ? [loopbackOverride] : [...DEFAULT_WSS_BROKERS];
 }
 
+function clearSocialRoom() {
+  socialRoom?.destroy();
+  socialRoom = null;
+}
+
 function enterRoom(rawCode, rawName) {
   const code = normalizeRoomCode(rawCode);
   if (!isValidRoomCode(code)) {
@@ -982,6 +997,7 @@ function enterRoom(rawCode, rawName) {
     .trim()
     .slice(0, 24) || 'Convidado';
 
+  clearSocialRoom();
   if (client) {
     client.leave();
     client = null;
@@ -1023,6 +1039,9 @@ function enterRoom(rawCode, rawName) {
   appendChatMessage('Sistema', `Entrando na sala ${code} com sinalização cifrada KH02...`, true);
 
   client = new GuestWebRtcClient({
+    onSocial: (peer, topic, payload) => socialRoom?.receive(peer, topic, payload),
+    onPeerControlReady: id => socialRoom?.sync(id),
+    onRemoteAdaptiveCrop: () => socialRoom?.refresh(),
     onPadGrant: guestPad.setGrant,
     onEntryStatus: () => renderStageOverlays(),
     onConnectionChanged: renderStageOverlays,
@@ -1030,7 +1049,8 @@ function enterRoom(rawCode, rawName) {
       renderStageOverlays();
       if (wasConnected) showToast(`Reconectando com ${name}…`);
     },
-    onPeerRestored: (_id, name) => {
+    onPeerRestored: (id, name) => {
+      socialRoom?.sync(id);
       renderStageOverlays();
       showToast(`Conexão com ${name} estabelecida.`);
     },
@@ -1131,8 +1151,8 @@ function enterRoom(rawCode, rawName) {
     onP2pBlockedNoTurn: (_peerId, name) => {
       showToast(`Sem conexão direta com ${name}. Tentando de novo…`, true);
     },
-    onChatMessage: (author, text) => {
-      appendChatMessage(author, text, false);
+    onChatMessage: (author, text, peerId) => {
+      appendChatMessage(author, text, false, dom.chatLog,peerId);
       if (isMobileDrawerMode() && !state.drawerOpen) {
         state.unreadCount += 1;
         updateUnreadBadge();
@@ -1151,10 +1171,11 @@ function enterRoom(rawCode, rawName) {
     onWatchPartyMessage: (msg) => {
       handleWatchPartyMessage(msg);
     },
-    onLaserPing: (ping) => {
+    onLaserPing: (ping,peerId) => {
       state.laserReceivedCount += 1;
       pushLaserPing({
         xNorm: ping.xNorm,
+        peerId,
         yNorm: ping.yNorm,
         color: ping.color,
         author: ping.author,
@@ -1167,6 +1188,26 @@ function enterRoom(rawCode, rawName) {
     roomCode: code,
     displayName,
     brokers: resolveActiveBrokers(),
+  });
+  socialRoom = mountSocialRoom({
+    desktop:false,
+    videoActive:()=>state.hasRemoteVideo||state.wpActive,
+    kind:()=>state.wpActive?'cinema':(client?.peers.get(videoPeerId)?.remoteProfile||'coop'),
+    busy:()=>Boolean(state.hasRemoteVideo||state.wpActive||dom.stage.classList.contains('pad-playing')),
+    stage: dom.stage,
+    computeVideoContentRect,
+    getVideo: () => state.wpActive || (state.hasRemoteVideo && !state.curtainActive)
+      ? getActiveVideoEl() : null,
+    getFit: () => 'contain',
+    getCrop: () => state.wpActive ? null : client?.peers.get(videoPeerId)?.remoteAdaptiveCrop,
+    getClient: () => client,
+    getTitle: () => state.wpActive?state.wpTitle:client?.peers.get(videoPeerId)?.studioTitle||'',
+    isHost: () => false,
+    isQuiet: () => state.outputMuted || state.streamMuted || state.volumePct === 0,
+    isEco: () => Boolean(navigator.connection?.saveData),
+    isInputCaptured: () => state.laserActive || dom.stage.classList.contains('pad-playing'),
+    notify: text => showToast(text),
+    announce: text => appendChatMessage('Sala', text, true),
   });
   // Gesto do usuário no botão "Entrar na Sala" já desbloqueia AudioContext!
   client.unlockAudio().catch(() => {});
@@ -1184,6 +1225,7 @@ function enterRoom(rawCode, rawName) {
 }
 
 function leaveRoom() {
+  clearSocialRoom();
   dom.audioDialog.close();
   dom.videoStats?.close();
   resetVideoStats();
@@ -1423,7 +1465,7 @@ function bindEvents() {
       }
       const sent = client.sendChat(text);
       if (sent) {
-        appendChatMessage(state.displayName, text, false);
+        appendChatMessage(state.displayName, text, false, dom.chatLog,'self');
         if (dom.chatInput) dom.chatInput.value = '';
       }
     });
@@ -1496,6 +1538,7 @@ function bindEvents() {
 
   const cleanupOnUnload = () => {
     try {
+      clearSocialRoom();
       stopFrameSamples?.();
       guestPad.reset();
       client?.leave();

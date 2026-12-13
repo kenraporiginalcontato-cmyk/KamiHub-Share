@@ -1,0 +1,205 @@
+/* Teatro de bolso. Uma camada estática por vídeo, sem leitura ou cópia de quadros. */
+.cfx-tools,.cfx-form,.cfx-layer,.cfx-row {
+  --cfx-ink:#100e24;
+  --cfx-light:#fff4dc;
+  --cfx-gold:#ffe488;
+  --cfx-trim:#776aaa;
+  --cfx-accent:#7bf5dd;
+  box-sizing:border-box;
+  color:var(--cfx-light);
+  font:500 16px/1.12 var(--fonte-texto,'VT323'),monospace;
+  letter-spacing:normal;
+}
+[data-tema="terror"] :is(.cfx-tools,.cfx-form,.cfx-layer,.cfx-row) {
+  --cfx-ink:#1e0c1d;
+  --cfx-trim:#ad3555;
+  --cfx-accent:#ff93a0;
+}
+:is(.cfx-tools,.cfx-layer,.cfx-row,.cfx-form) [hidden],
+.cfx-row[hidden],.cfx-layer[hidden] {display:none!important}
+.cfx-tools {
+  display:grid;
+  width:100%;
+  min-width:0;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+.cfx-tool {
+  cursor:pointer;
+  min-height:34px;
+  min-width:0;
+  padding:5px 4px;
+  border:2px solid var(--cfx-trim);
+  background:var(--cfx-ink);
+  box-shadow:2px 2px 0 #060712, inset 0 -3px #0003;
+  color:var(--cfx-light);
+  font:700 15px/1.12 var(--fonte-texto,'VT323'),monospace;
+  touch-action:manipulation;
+}
+.cfx-tool:hover,.cfx-tool:focus-visible,.cfx-option:focus-within {
+  outline:2px solid var(--cfx-gold);
+  outline-offset:1px;
+}
+.cfx-tool:active {transform:translateY(1px)}
+.cfx-tool[aria-pressed="true"],#cfx-filter:not([data-filter="clean"]),#cfx-send {
+  color:var(--cfx-ink);
+  background:var(--cfx-accent);
+  border-color:#fff9dd;
+}
+#cfx-filter::before {content:'▤';margin-inline-end:5px}
+.cfx-actions,.cfx-options {
+  grid-column:1/-1;
+  display:flex;
+  gap:6px;
+  justify-content:space-between;
+}
+.cfx-option {display:flex;align-items:center;gap:4px;font-size:14px;min-height:28px;cursor:pointer}
+.cfx-option input {width:15px;height:15px;accent-color:var(--cfx-accent);margin:0;cursor:pointer}
+.cfx-react {flex:1;font-size:21px}
+.cfx-layer {
+  position:absolute;
+  overflow:hidden;
+  z-index:7;
+  pointer-events:none;
+}
+.guest-stage .cfx-layer,.guest-stage .cfx-row {z-index:3}
+.cfx-layer::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.cfx-layer[data-filter="crt"]::before {
+  background:
+    radial-gradient(ellipse farthest-corner,#57ff9206 58%,#0c04253b 90%,#09041b8c),
+    repeating-linear-gradient(to bottom,#02082120 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(to right,#c7ffff06 0 1px,#ff555505 1px 2px,transparent 2px 3px);
+  border-radius:4% / 7%;
+  box-shadow:inset 0 0 15px #090d3755,0 0 0 40px #08091a84;
+}
+.cfx-layer[data-filter="film"]::before {
+  /* Trame fixa de papel de tamanho ímpar. Evita filtros SVG, repaint e distorção de letras. */
+  background:
+    radial-gradient(ellipse farthest-corner,transparent 45%,#200d1830 77%,#110a1c83),
+    radial-gradient(ellipse at 9% 13%,#fff3bf24 .5px,transparent 1px) 0 0/7px 9px,
+    radial-gradient(ellipse at 63% 71%,#28061725 .5px,transparent 1px) 0 0/11px 7px,
+    radial-gradient(ellipse at 80% 35%,#ffffe51a .5px,transparent 1px) 0 0/13px 11px,
+    #f6801a12;
+}
+.cfx-row {
+  display:flex;
+  position:absolute;
+  z-index:8;
+  pointer-events:none;
+  bottom:4px;
+  left:6px;
+  max-width:calc(100% - 12px);
+  border-bottom:3px solid var(--cfx-ink);
+}
+#stage-container:has(#watchparty-bar:not(.hidden)) .cfx-row {bottom:54px}
+body.is-stage-fullscreen:not(.fs-controls-hidden) #stage-container .cfx-row {bottom:64px}
+body.is-stage-fullscreen:not(.fs-controls-hidden) #stage-container:has(#watchparty-bar:not(.hidden)) .cfx-row {bottom:112px}
+#stage-container:has(.cfx-row:not([hidden])) #subtitle-overlay {bottom:118px}
+body.is-stage-fullscreen #stage-container:has(.cfx-row:not([hidden])) #subtitle-overlay {bottom:176px}
+.guest-stage:has(.cfx-row:not([hidden])) .guest-wp-caption {bottom:64px}
+.pad-playing .cfx-row {display:none}
+.cfx-people {display:flex;min-width:0}
+.cfx-seat {width:46px;min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr)}
+.cfx-seat span {
+  font-size:12px;
+  line-height:1.25;
+  max-width:100%;
+  padding:0 4px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  background:#06051acb;
+}
+.cfx-seat canvas {width:42px;max-width:100%;align-self:end;image-rendering:pixelated}
+.cfx-seat.cfx-speaking span {background:var(--cfx-accent);color:var(--cfx-ink)}
+.cfx-target {
+  position:absolute;
+  inset:0;
+  box-shadow:inset 0 0 0 2px var(--cfx-accent);
+  touch-action:none;
+  pointer-events:auto;
+  cursor:crosshair;
+}
+.cfx-hint {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:4px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-left:8px;
+  background:var(--cfx-ink);
+  white-space:nowrap;
+}
+.cfx-form {
+  position:absolute;
+  z-index:28;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:min(352px,calc(100% - 16px));
+  max-height:calc(100% - 8px);
+  padding:10px;
+  overflow-y:auto;
+  background:var(--cfx-ink);
+  border:2px solid var(--cfx-trim);
+  outline:2px solid var(--cfx-light);
+  box-shadow:4px 5px 0 #090b1cba;
+  pointer-events:auto;
+}
+.cfx-entry {display:grid;grid-template-columns:minmax(0,1fr) 60px 40px;gap:6px}
+#cfx-text {font:inherit;background:#07071b;color:#fff;border:2px solid var(--cfx-trim);padding:0 6px;min-width:0}
+#cfx-text:focus {outline:2px solid var(--cfx-accent)}
+.cfx-quick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.cfx-stamp {color:var(--cfx-gold)}
+.cfx-bubble {
+  position:absolute;
+  box-sizing:border-box;
+  min-width:min(88px,100%);
+  max-width:min(282px,100%);
+  background:var(--cfx-ink);
+  padding:6px 10px 7px;
+  color:var(--cfx-light);
+  font-size:18px;
+  border:3px double var(--cfx-light);
+  border-radius:6px;
+  box-shadow:inset 0 0 0 2px var(--cfx-trim), 2px 3px 0 #060215a3;
+  overflow-wrap:anywhere;
+  text-align:left;
+  text-shadow:1px 1px 0 #000;
+}
+.cfx-bubble::after {
+  content:'';
+  position:absolute;
+  top:100%;
+  left:var(--cfx-tail);
+  width:12px;
+  height:12px;
+  background:var(--cfx-light);
+  clip-path:polygon(0 0,100% 0,100% 33%,75% 33%,75% 66%,50% 66%,50% 100%,25% 100%,25% 33%,0 33%);
+}
+.cfx-bubble.cfx-down::after {top:auto;bottom:100%;transform:scaleY(-1)}
+.cfx-bubble strong {display:block;color:var(--cfx-accent);font-size:14px;margin-bottom:2px}
+.cfx-bubble span {display:block}
+.cfx-imprint {text-align:center;border-color:var(--cfx-gold)}
+.cfx-imprint span {font-size:23px;color:var(--cfx-gold);font-weight:bold;letter-spacing:1px}
+@media (pointer:coarse) {
+  .cfx-tool {min-height:42px}
+  .cfx-option {min-height:36px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cfx-row:not(.cfx-still) .cfx-seat[data-reaction="scare"] canvas {animation:cfx-surprise .36s steps(4)}
+  .cfx-row:not(.cfx-still) .cfx-seat:is([data-reaction="popcorn"],[data-reaction="heart"],[data-reaction="laugh"]) canvas {animation:cfx-bob .28s steps(3) 4}
+  .cfx-row:not(.cfx-still) .cfx-speaking canvas {animation:cfx-bob .26s steps(3) 2}
+  .cfx-layer:not(.cfx-still) .cfx-bubble:not(.cfx-imprint) span {animation:cfx-reveal .52s}
+  .cfx-layer:not(.cfx-still) .cfx-imprint {animation:cfx-surprise .28s steps(4)}
+}
+@keyframes cfx-bob {50% {transform:translateY(-3px)}}
+@keyframes cfx-surprise {40% {transform:translateY(-8px) scale(1.08)}}
+@keyframes cfx-reveal {from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)}}

@@ -6,6 +6,7 @@
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
 import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=22';
 import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=097';
+import { receiveSocial } from './social-wire.js?v=100';
 import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=096';
 import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=096';
 import {
@@ -1058,6 +1059,7 @@ export class GuestWebRtcClient {
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'voice-muted') return receiveMicMute(this, peer, msg);
+    if (msg.type === 'social-1') return receiveSocial(this, peer, msg);
 
     if (msg.type === 'game-video') {
       if (this._joined && !peer.closed && this.peers.get(peer.id) === peer &&
@@ -1122,6 +1124,7 @@ export class GuestWebRtcClient {
     }
 
     if (msg.type === 'stream-meta') {
+      peer.studioTitle=msg.active && typeof msg.sourceTitle==='string' ? cleanDisplayName(msg.sourceTitle.slice(0,120)) : '';
       peer.streamStopped = !msg.active;
       if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.active && msg.displayStreamId) {

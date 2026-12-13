@@ -1,0 +1,61 @@
+/* Cosméticos do perfil. Nenhum elemento recebe toques ou altera o tamanho dos controles. */
+[data-gg-frame="natal"] {--gg-edge:#82ffbc;--gg-accent:#ec374d}
+[data-gg-frame="terror"] {--gg-edge:#ff465e;--gg-accent:#ae7aff}
+[data-gg-frame="arcade"] {--gg-edge:#77eaff;--gg-accent:#ff5eb5}
+[data-gg-frame="cinema"] {--gg-edge:#ffdc70;--gg-accent:#e4784d}
+[data-gg-frame="aurora"] {--gg-edge:#dcbaff;--gg-accent:#49f5de}
+:is(#user-avatar-btn,.guest-avatar,.chat-msg-avatar)[data-gg-hat] {
+  overflow:visible;position:relative;
+}
+:is(#user-avatar-btn,.guest-avatar,.chat-msg-avatar)[data-gg-hat]::after {
+  content:"";position:absolute;width:95%;height:72%;top:-30%;left:3%;
+  pointer-events:none;image-rendering:pixelated;background:var(--gg-cap) center/contain no-repeat;
+}
+:is(#user-avatar-btn,.guest-avatar,.chat-msg-avatar)[data-gg-hat="cinema"]::after {top:5%}
+:is(#user-avatar-btn,.guest-avatar,.chat-msg-avatar)[data-gg-hat="arcade"]::after {top:-7%;width:120%;left:-10%}
+:is(.guest-peer-name,.guest-chat-author)[data-gg-hat]::before {
+  content:"";display:inline-block;vertical-align:middle;margin-right:5px;
+  width:22px;height:15px;image-rendering:pixelated;background:var(--gg-cap) center/contain no-repeat;
+}
+:is(.guest-peer-name,.guest-chat-author)[data-gg-frame] {display:inline-block;margin:2px;padding:1px 4px}
+[data-gg-frame]:is(#user-avatar-btn,.guest-avatar,.chat-msg-avatar,.guest-peer-name,.guest-chat-author) {
+  box-shadow:0 0 0 2px var(--gg-edge),2px 2px 0 2px var(--gg-accent);
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-gg-still]) :is(#user-avatar-btn,.guest-avatar,.guest-peer-name)[data-gg-frame] {
+    animation:gg-frame 2.8s steps(2) infinite;
+  }
+  html:not([data-gg-still]) :is(.chat-msg-avatar,.guest-chat-author)[data-gg-frame] {
+    animation:gg-frame 1.6s steps(2) 2;
+  }
+}
+@keyframes gg-frame {50%{box-shadow:0 0 0 2px var(--gg-accent),2px 2px 0 2px var(--gg-edge)}}
+.cfx-tool.gg-stamp,.cfx-bubble.gg-stamp {color:#ffdd88;background:#42204b;border-color:#fa96cd}
+#postcard-stamps-grid {grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+#postcard-stamps-grid .postcard-stamp-btn {font-size:14px;height:28px}
+#postcard-stamps-grid [data-stamp-id$="-stamp"]:not(.is-active){color:#ffdd88;box-shadow:inset 0 0 0 1px #fa96cd}
+[data-gg-pad="natal"] {--gg-dye:#30caa2;--gg-shell:#742940bb;--gg-tones:sepia(.55) hue-rotate(94deg) saturate(1.55)}
+[data-gg-pad="terror"] {--gg-dye:#ff4663;--gg-shell:#38121ebb;--gg-tones:sepia(.76) hue-rotate(311deg) saturate(2)}
+[data-gg-pad="arcade"] {--gg-dye:#d5a1ff;--gg-shell:#7a5ace77;--gg-tones:sepia(.56) hue-rotate(213deg) saturate(2)}
+[data-gg-pad="cinema"] {--gg-dye:#ffdb7f;--gg-shell:#72311cbb;--gg-tones:sepia(.84) saturate(1.6)}
+[data-gg-pad="aurora"] {--gg-dye:#99fffa;--gg-shell:#195291aa;--gg-tones:sepia(.54) hue-rotate(144deg) saturate(1.9)}
+[data-gg-pad] :is(#input-osd,.pad-hud-bar .pad-btn,.pad-face) {
+  background:linear-gradient(155deg,var(--gg-shell),transparent 76%);
+  box-shadow:inset 0 0 0 2px var(--gg-dye),2px 2px #090819;
+}
+[data-gg-pad] :is(.pad-face .kh-pad-art,#input-osd .pad-canvas) {filter:var(--gg-tones)}
+[data-gg-pad] .is-pressed .pad-face {box-shadow:inset 0 0 0 3px #fff,2px 2px var(--gg-dye)}
+#gg-weather {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:3;contain:strict}
+#gg-weather[hidden] {display:none}
+#gg-weather i {position:absolute;top:1%;width:4px;height:4px;background:#f6ffff;opacity:.55;box-shadow:0 -3px #ccfaff}
+#gg-weather[data-sky="terror"] i {background:#fe2b57;box-shadow:0 -5px #cb1238}
+#gg-weather[data-sky="arcade"] i {background:#ffadbf;box-shadow:3px -3px #fdb4ff,3px 0 #ffe9ea}
+#gg-weather[data-sky="cinema"] i {background:#ffedb7;box-shadow:3px -3px #fff,6px -6px #ffaace,9px -9px #ff9abb80,12px -12px #ff9adb50}
+#gg-weather[data-sky="aurora"] {background:linear-gradient(177deg,#ffdc7033,transparent 16%)}
+#gg-weather[data-sky="aurora"] i {background:#ffe992;box-shadow:0 -3px #fff8bf,0 3px #fff8bf,3px 0 #ffbd56,-3px 0 #ffbd56}
+@media(prefers-reduced-motion:no-preference){
+  #gg-weather:not([hidden]) i{animation-name:gg-sky;animation-iteration-count:infinite;animation-timing-function:linear}
+  #gg-weather[data-sky="cinema"] i{animation-name:gg-comet}
+}
+@keyframes gg-sky{0%{transform:translate(0,-20px)}50%{transform:translate(18px,49vh)}100%{transform:translate(-16px,102vh)}}
+@keyframes gg-comet{from{transform:translate(22vw,-20px)}to{transform:translate(-45vw,108vh)}}
