@@ -547,7 +547,9 @@ class GuestAudioChannel {
   }
 
   setBoost(enabled) {
-    this.boostEnabled = Boolean(enabled);
+    const next = Boolean(enabled);
+    if (this.boostEnabled === next) return;
+    this.boostEnabled = next;
     this._rewire();
   }
 
@@ -610,7 +612,7 @@ export class GuestWebRtcClient {
     this.voicesMuted = false;
     this.streamVolumePct = 100;
     this.streamMuted = false;
-    this.streamBoostEnabled = false;
+    this.streamBoostEnabled = true;
     this.deafened = false;
     this.autoplayBlocked = false;
 
@@ -1442,7 +1444,9 @@ export class GuestWebRtcClient {
   }
 
   setStreamBoost(enabled) {
-    this.streamBoostEnabled = Boolean(enabled);
+    const next = Boolean(enabled);
+    if (this.streamBoostEnabled === next) return;
+    this.streamBoostEnabled = next;
     for (const [key, ch] of this.audioChannels.entries()) {
       if (key.endsWith(':stream')) {
         ch.setBoost(this.streamBoostEnabled);

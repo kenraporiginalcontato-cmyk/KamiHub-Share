@@ -916,12 +916,12 @@ a:focus-visible {
 }
 
 .guest-audio-actions { gap: 6px; }
-.guest-mic-optin, .guest-output-toggle {
+.guest-mic-optin, .guest-output-toggle, .guest-boost-toggle {
   min-height: 44px;
   font: 20px/1.15 var(--fonte-texto);
   cursor: pointer;
 }
-.guest-mic-optin input, .guest-output-toggle input {
+.guest-mic-optin input, .guest-output-toggle input, .guest-boost-toggle input {
   width: 21px;
   height: 21px;
   accent-color: var(--ouro);
@@ -979,7 +979,7 @@ a:focus-visible {
   font: 10px var(--fonte-pixel);
   color: var(--ciano);
 }
-.guest-audio-source input {
+.guest-audio-source input[type="range"] {
   width: 100%;
   min-width: 0;
   margin: 0;
@@ -988,6 +988,12 @@ a:focus-visible {
   cursor: pointer;
 }
 .guest-audio-source .guest-btn, .guest-audio-mic .guest-btn { min-width: 108px; }
+.guest-boost-toggle:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
 .guest-audio-source .guest-btn[aria-pressed="true"], #guest-audio-btn.is-quiet {
   background: var(--ouro);
   color: var(--sobre-ouro);

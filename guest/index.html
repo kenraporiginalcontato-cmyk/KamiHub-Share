@@ -50,7 +50,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=20" />
+    <link rel="stylesheet" href="./styles/guest.css?v=101" />
     <link rel="stylesheet" href="./styles/pad.css" />
     <link rel="stylesheet" href="./styles/pad-devices.css" />
     <link rel="stylesheet" href="./styles/social-room.css?v=100" />
@@ -269,6 +269,10 @@
                 <output for="guest-volume-range" id="guest-volume-label">100%</output>
                 <input id="guest-volume-range" type="range" min="0" max="300" step="5" value="100" />
                 <button type="button" id="guest-stream-mute" class="guest-btn guest-btn-sm" aria-pressed="false">Silenciar</button>
+                <label class="guest-boost-toggle">
+                  <input type="checkbox" id="guest-stream-boost" checked />
+                  <span>Realçar sons baixos</span>
+                </label>
               </div>
               <div class="guest-audio-source">
                 <label for="guest-voice-range">Vozes dos amigos</label>
@@ -437,6 +441,6 @@
     </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=100"></script>
+    <script type="module" src="./src/guest-app.js?v=101"></script>
   </body>
 </html>

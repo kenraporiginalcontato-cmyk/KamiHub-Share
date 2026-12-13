@@ -24,7 +24,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=100';
+} from './guest-webrtc.js?v=101';
 import { mountSocialRoom } from './social-room.js?v=100';
 import { bindGuestPad } from './guest-pad.js?v=096';
 
@@ -77,6 +77,7 @@ const dom = {
   micState: document.getElementById('guest-mic-state'),
   joinMic: document.getElementById('guest-join-mic'),
   streamMute: document.getElementById('guest-stream-mute'),
+  streamBoost: document.getElementById('guest-stream-boost'),
   voiceRange: document.getElementById('guest-voice-range'),
   voiceLabel: document.getElementById('guest-voice-label'),
   voiceMute: document.getElementById('guest-voice-mute'),
@@ -124,6 +125,7 @@ function loadAudioPrefs() {
     volumePct: level(prefs?.volumePct),
     voicePct: level(prefs?.voicePct),
     streamMuted: prefs?.streamMuted === true,
+    streamBoost: prefs?.streamBoost !== false,
     voicesMuted: prefs?.voicesMuted === true,
     outputMuted: prefs?.outputMuted === true,
   };
@@ -794,8 +796,9 @@ function applyMovieAudio() {
 }
 
 function applyAudioMix(save = false) {
-  const { volumePct, voicePct, streamMuted, voicesMuted, outputMuted } = state;
+  const { volumePct, voicePct, streamMuted, streamBoost, voicesMuted, outputMuted } = state;
   client?.setStreamVolume(volumePct);
+  client?.setStreamBoost(streamBoost);
   client?.setStreamMuted(streamMuted);
   client?.setVoiceMix(voicePct, voicesMuted);
   client?.setDeafened(outputMuted);
@@ -805,6 +808,8 @@ function applyAudioMix(save = false) {
   dom.audioBtn.classList.toggle('is-quiet', outputMuted);
   // O player de um filme por URL só aceita volume de 0 a 1.
   dom.volumeRange.max = state.wpActive ? '100' : '300';
+  dom.streamBoost.checked = streamBoost;
+  dom.streamBoost.closest('label').hidden = state.wpActive;
   for (const [slider, label, button, pct, muted, source] of [
     [dom.volumeRange, dom.volumeLabel, dom.streamMute, Math.min(volumePct, Number(dom.volumeRange.max)), streamMuted, 'jogo ou filme'],
     [dom.voiceRange, dom.voiceLabel, dom.voiceMute, voicePct, voicesMuted, 'vozes dos amigos'],
@@ -818,7 +823,9 @@ function applyAudioMix(save = false) {
   // Nenhuma preferência de reprodução concede acesso ao microfone na próxima sala.
   if (save) {
     try {
-      localStorage.setItem(AUDIO_PREFS, JSON.stringify({ volumePct, voicePct, streamMuted, voicesMuted, outputMuted }));
+      localStorage.setItem(AUDIO_PREFS, JSON.stringify({
+        volumePct, voicePct, streamMuted, streamBoost, voicesMuted, outputMuted,
+      }));
     } catch {}
   }
 }
@@ -1355,6 +1362,10 @@ function bindEvents() {
       applyAudioMix(true);
     });
   }
+  dom.streamBoost.addEventListener('change', () => {
+    state.streamBoost = dom.streamBoost.checked;
+    applyAudioMix(true);
+  });
   dom.outputMute.addEventListener('change', () => {
     state.outputMuted = dom.outputMute.checked;
     applyAudioMix(true);
