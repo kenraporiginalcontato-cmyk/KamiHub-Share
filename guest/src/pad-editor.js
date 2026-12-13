@@ -1,9 +1,9 @@
-import { statesEqual } from './pad-mapping.js?v=096';
-import { padArt } from './pad-art.js';
+import { statesEqual } from './pad-mapping.js?v=110';
+import { padArt } from './pad-art.js?v=110';
 import {
   ACTIONS, STICKS, PRESETS, PROFILE_STORE, createProfile, loadProfiles, controlBox,
   controlName, faceLabel, profileName, clamp, stickMotion, touchesToState,
-} from './pad-layout.js?v=096';
+} from './pad-layout.js?v=110';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -24,7 +24,7 @@ export function touchSender(emit, schedule = setTimeout, cancel = clearTimeout) 
   function push(state, motion = false) {
     pending = state;
     if (motion && last && state.buttons === last.buttons && state.lt === last.lt && state.rt === last.rt) {
-      if (timer === undefined) timer = schedule(flush, 13);
+      if (timer === undefined) timer = schedule(flush, 8);
     } else {
       cancel(timer);
       flush();

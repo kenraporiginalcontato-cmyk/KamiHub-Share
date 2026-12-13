@@ -1,5 +1,6 @@
-import { localRenderDelay } from './video-receiver.js?v=096';
-import { drawTip } from './gacha-cosmetics.js?v=100';
+import { localRenderDelay } from './video-receiver.js?v=110';
+import { createNativeStatsPanel } from './native-stats.js?v=110';
+import { drawTip } from './gacha-cosmetics.js?v=110';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -9,11 +10,11 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js';
+} from './kh02-protocol.js?v=110';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js';
+} from './mqtt-wss.js?v=110';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
@@ -24,9 +25,9 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=101';
-import { mountSocialRoom } from './social-room.js?v=100';
-import { bindGuestPad } from './guest-pad.js?v=096';
+} from './guest-webrtc.js?v=110';
+import { mountSocialRoom } from './social-room.js?v=110';
+import { bindGuestPad } from './guest-pad.js?v=110';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -167,6 +168,7 @@ let socialRoom = null;
 let toastTimer = 0;
 let videoPeerId = null;
 let latestStats = null;
+const enginePanel = createNativeStatsPanel(document.getElementById('guest-engine-panel'));
 let stopFrameSamples = null;
 const guestPad = bindGuestPad({
   stage: dom.stage,
@@ -643,6 +645,8 @@ function resetVideoStats(peerId = null) {
 function renderVideoStats() {
   if (!dom.videoStats?.open) return;
   const stats = latestStats;
+  const receiver = !state.wpActive && client?.peers.get(videoPeerId);
+  enginePanel.show(videoPeerId, receiver?.nativeStream ? 'native' : receiver ? 'compatible' : null);
   const video = stats?.videoActive && stats.focused && !state.curtainActive && !state.wpActive ? stats : null;
   const source = video ? [
     video.frameWidth && video.frameHeight ? `${video.frameWidth}×${video.frameHeight}` : '',
@@ -1077,6 +1081,7 @@ function enterRoom(rawCode, rawName) {
       renderPeersList();
     },
     onPeerLeft: (peerId, name) => {
+      enginePanel.update(peerId, null);
       if (state.curtainPeerId === peerId) {
         state.curtainActive = false;
         state.curtainTitle = '';
@@ -1141,6 +1146,10 @@ function enterRoom(rawCode, rawName) {
     },
     onAutoplayBlocked: (blocked) => {
       setAutoplayBlockedUi(blocked);
+    },
+    onNativeStats: (peerId, message) => {
+      enginePanel.update(peerId, message);
+      if (peerId === videoPeerId) renderVideoStats();
     },
     onPeerStats: (peerId, _peerName, stats) => {
       const selected = videoPeerId || client?.roomOwnerPeerId;
@@ -1235,6 +1244,7 @@ function leaveRoom() {
   clearSocialRoom();
   dom.audioDialog.close();
   dom.videoStats?.close();
+  enginePanel.clear();
   resetVideoStats();
   guestPad.reset();
   if (client) {

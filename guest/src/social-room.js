@@ -1,9 +1,9 @@
-import { sendSocial } from './social-wire.js?v=100';
-import { mountCinemaFx } from './cinema-fx.js?v=100';
-import { mountBingo } from './session-bingo.js?v=100';
-import { mountStudio } from './studio-room.js?v=100';
-import { mountParty } from './party-room.js?v=100';
-import { getStudioStamp } from './gacha-cosmetics.js?v=100';
+import { sendSocial } from './social-wire.js?v=110';
+import { mountCinemaFx } from './cinema-fx.js?v=110';
+import { mountBingo } from './session-bingo.js?v=110';
+import { mountStudio } from './studio-room.js?v=110';
+import { mountParty } from './party-room.js?v=110';
+import { getStudioStamp } from './gacha-cosmetics.js?v=110';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 

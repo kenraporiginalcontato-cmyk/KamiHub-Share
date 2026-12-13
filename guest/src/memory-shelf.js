@@ -1,5 +1,5 @@
-import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=100';
-import { worldCanvas } from './kami_world_assets.js?v=100';
+import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=110';
+import { worldCanvas } from './kami_world_assets.js?v=110';
 
 const BODIES = {auto:'Escolha da Kami',bunny:'Coelhinho',chibi:'Chibi',animal:'Bichinho',monster:'Monstrinho',robot:'Robô',ghost:'Fantasminha',object:'Objeto vivo'};
 const GENRES = ['Filme','Série','Anime','Jogo','Terror','Aventura','Romance','Comédia','Fantasia','Ficção científica','Co-op'];

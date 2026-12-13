@@ -1,9 +1,9 @@
-import { emptyShelf,validShelf } from './memory-shelf.js?v=100';
-import { emptyPet,validPet } from './room-pet.js?v=100';
-import { emptyCapsule,validCapsule } from './time-capsule.js?v=100';
-import { emptyWallet,validWallet } from './kami-wallet.js?v=100';
-import { emptyGacha,validGacha } from './gacha-catalog.js?v=100';
-import { emptyParcels,validParcels } from './gacha-gifts.js?v=100';
+import { emptyShelf,validShelf } from './memory-shelf.js?v=110';
+import { emptyPet,validPet } from './room-pet.js?v=110';
+import { emptyCapsule,validCapsule } from './time-capsule.js?v=110';
+import { emptyWallet,validWallet } from './kami-wallet.js?v=110';
+import { emptyGacha,validGacha } from './gacha-catalog.js?v=110';
+import { emptyParcels,validParcels } from './gacha-gifts.js?v=110';
 
 export const STUDIO_KEY='kamihub.studio.v1';
 const SEALED='kamihub.sealed.v1';

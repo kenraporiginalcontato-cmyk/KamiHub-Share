@@ -1,0 +1,50 @@
+/* Grade única de medições do host, dentro dos painéis de latência existentes. */
+.engine-panel[hidden], .engine-panel [hidden] { display: none; }
+.engine-panel .engine-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  border-left: 3px solid var(--ciano);
+  padding: 2px 6px;
+  font-size: 17px;
+  line-height: 1.1;
+  color: var(--destaque-texto);
+}
+.engine-head strong { font-weight: 400; }
+.engine-head [data-metric="route"] { color: var(--ciano); }
+.engine-panel dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin: 6px 0;
+}
+.engine-panel dl div {
+  padding: 4px 1px;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  text-align: center;
+}
+.engine-panel dl dt { font-size: 15px; line-height: 1; color: var(--ciano); }
+.engine-panel dl dd, .engine-panel dl div:first-child dd {
+  margin: 3px 0 0;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--branco, var(--texto));
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.engine-panel small { display: block; font-size: 14px; line-height: 1.1; }
+#guest-engine-panel {
+  margin-top: 7px;
+  padding: 6px 0;
+  border-block: 1px dashed var(--borda);
+}
+#guest-engine-panel dl div { background: var(--noite); }
+#guest-engine-panel dl dd { font-size: 18px; }
+#guest-video-stats { overflow-y: auto; }
+#hud-engine-panel { margin-bottom: 6px; }
+@media (max-width: 330px) {
+  .engine-panel dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

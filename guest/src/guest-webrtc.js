@@ -3,17 +3,20 @@
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=22';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=097';
-import { receiveSocial } from './social-wire.js?v=100';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=096';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=096';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=110';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=110';
+import {
+  closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
+} from './native-media.js?v=110';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=110';
+import { receiveSocial } from './social-wire.js?v=110';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=110';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=110';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js';
+} from './mqtt-wss.js?v=110';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -1043,6 +1046,7 @@ export class GuestWebRtcClient {
         } catch {}
       });
       dc.addEventListener('close', () => {
+        if (dc === peer.controlDc) closeNativeReceiver(this, peer);
         if (dc === peer.controlDc && peer.id === this.roomOwnerPeerId) {
           peer.padGrant = null;
           this._refreshPadGrant();
@@ -1060,6 +1064,7 @@ export class GuestWebRtcClient {
 
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'native-rtc') return receiveNativeMedia(this, peer, msg, tuneOpusSdp);
     if (msg.type === 'voice-muted') return receiveMicMute(this, peer, msg);
     if (msg.type === 'social-1') return receiveSocial(this, peer, msg);
 
@@ -1126,6 +1131,9 @@ export class GuestWebRtcClient {
     }
 
     if (msg.type === 'stream-meta') {
+      setNativeHidMode(peer, msg);
+      peer.nativeStream = msg.active === true && msg.native === true;
+      if (!peer.nativeStream) closeNativeReceiver(this, peer);
       peer.studioTitle=msg.active && typeof msg.sourceTitle==='string' ? cleanDisplayName(msg.sourceTitle.slice(0,120)) : '';
       peer.streamStopped = !msg.active;
       if (msg.profile) this._setVideoMode(peer, msg.profile);
@@ -1520,7 +1528,7 @@ export class GuestWebRtcClient {
 
   _applyReceiverDelays(peer) {
     const enabled = this._gameVideoActive(peer);
-    for (const receiver of peer.pc?.getReceivers?.() || []) {
+    for (const receiver of [...(peer.pc?.getReceivers?.() || []), ...(peer.nativeRx?.pc.getReceivers() || [])]) {
       const audio = peer.audioByTrackId?.get(receiver.track?.id);
       setReceiverDelay(receiver, enabled, audio?.isStreamAudio, peer.stats);
     }
@@ -1541,7 +1549,7 @@ export class GuestWebRtcClient {
     }
   }
 
-  _handleRemoteTrack(peer, ev) {
+  _handleRemoteTrack(peer, ev, nativeDisplay = false) {
     if (peer.closed) return;
     const track = ev.track;
     const stream =
@@ -1606,7 +1614,7 @@ export class GuestWebRtcClient {
     }
 
     if (track.kind === 'audio') {
-      const isStreamAudio =
+      const isStreamAudio = nativeDisplay ||
         (typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().length > 0) ||
         peer.remoteVideoStreamIds.has(stream.id) ||
         Boolean(peer.remoteDisplayStreamId && stream.id === peer.remoteDisplayStreamId);
@@ -1653,6 +1661,7 @@ export class GuestWebRtcClient {
 
         if (typeof track.addEventListener === 'function') {
           track.addEventListener('ended', () => {
+            if (peer.audioByTrackId.get(track.id) !== entry) return;
             peer.audioByTrackId.delete(track.id);
             if (this.audioChannels.get(entry.key) === ch) {
               this.audioChannels.delete(entry.key);
@@ -1918,7 +1927,10 @@ export class GuestWebRtcClient {
     const next = this._joined && peer && !peer.closed && !peer.interrupted &&
       !peer.curtain && !peer.streamStopped && peer.remoteProfile !== 'cinema' &&
       (!this.focusedRemotePeerId || this.focusedRemotePeerId === peer.id) &&
-      peer.controlDc?.readyState === 'open' && peer.hidDc?.readyState === 'open'
+      peer.controlDc?.readyState === 'open' &&
+      (usesNativeHid(peer) ? nativeHidReady(peer) ||
+        (peer.nativeStream && peer.nativeRx && !peer.nativeRx.wasReady && peer.nativeRx.enabled !== false)
+        : peer.hidDc?.readyState === 'open')
       ? peer.padGrant || null : null;
     const prev = this.padGrant;
     if (prev === next || (prev && next && prev.peerId === next.peerId && prev.slot === next.slot &&
@@ -1950,6 +1962,7 @@ export class GuestWebRtcClient {
   }
 
   _sendPadFrame(peer, grant, state) {
+    if (usesNativeHid(peer)) return sendNativePad(peer, state);
     return transmitPad(peer, state, msg => this.sendControlToPeer(peer.id, msg), { epoch: grant.epoch });
   }
 
@@ -2102,7 +2115,7 @@ export class GuestWebRtcClient {
     peer.statsPending = true;
     const previous = peer.previousVideoStats;
     try {
-      const report = await peer.pc.getStats();
+      const report = await (peer.nativeRx?.pc || peer.pc).getStats();
       // Uma interrupção ou mudança de trilha durante o await invalida o relatório.
       if (peer.closed || peer.interrupted || this.peers.get(peer.id) !== peer ||
           previous !== peer.previousVideoStats) return;
@@ -2173,6 +2186,7 @@ export class GuestWebRtcClient {
     }
     const peer = this.peers.get(remotePeerId);
     if (!peer) return;
+    closeNativeReceiver(this, peer);
     peer.closed = true;
     this._resetVideoSamples(peer);
     this._applyReceiverDelays(peer);

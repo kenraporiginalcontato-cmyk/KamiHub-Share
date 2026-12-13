@@ -14,7 +14,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.0.2`** · 19.6 MB · 2026-12-13 20:21 UTC
+**Versão `v1.1.0`** · 24.4 MB · 2026-12-13 22:28 UTC
 
 ### Áudio e microfone
 
@@ -36,9 +36,13 @@ Ao entrar ou sair de um jogo em tela cheia, o KamiHub tenta recuperar o monitor 
 
 ### Vídeo de jogos
 
-Após atualizar o host, reabra o **Link Web** nos celulares. O perfil **Celular 4G/5G** solicita até 720p a 60 FPS com limite de 6 Mb/s por jogador. Em **Automático**, a taxa pode chegar a 12 Mb/s por celular em 720p60. A qualidade efetiva depende da rede e dos dispositivos. O indicador de rede mostra a fila e o tempo estimado entre a chegada do quadro e a exibição local quando o navegador fornece esses dados.
+Após atualizar o host, reabra o **Link Web** nos celulares. Em **Sistema → Avançado → Motor de transmissão**, o modo **Nativo Rust** usa uma codificação de vídeo para a sala inteira. Cada convidado ainda consome uma cópia do vídeo no upload do host. O controle segue diretamente para o serviço local. A taxa efetiva depende do perfil, da rede e dos aparelhos.
 
-Para voltar ao modo de vídeo da 0.9.1, o host desmarca **Qualidade → Vídeo e rede → Baixa latência em jogos**, clica em **Aplicar e Salvar** e reinicia o compartilhamento.
+Abra **Latência** no PC ou toque no indicador de rede do celular para ver o motor, o encoder, a taxa real e os quadros por segundo. O **HID Rust** mostra o tempo de processamento no host (p95), sem contar rede nem exibição no celular.
+
+Se algum convidado ficar sem imagem, escolha **Compatível WebView2** em **Sistema → Avançado**. A troca vale para o próximo compartilhamento integrado. Nesse modo, o perfil **Celular 4G/5G** solicita até 720p60 com limite de 6 Mb/s por jogador.
+
+**Ensaio local da v1.1.0** · Na Radeon com AMD AMF, o host e dois perfis móveis do Chrome compartilharam o mesmo PC. No primeiro ensaio em 720p e 1080p, os clientes decodificaram cerca de **59,7 FPS** e exibiram **55–56 FPS**. A janela de 1080p excedia a área visível do monitor nesse ensaio. Na repetição com toda a cena de 1920×1080 visível, ambos decodificaram 59,76 FPS e exibiram 54,21 e 56,98 FPS. A causa dos descartes na exibição ainda precisa de confirmação. A validação final da exibição será feita em dois celulares físicos.
 
 ## Dicas para o host
 
@@ -56,7 +60,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 11.3 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 16.1 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

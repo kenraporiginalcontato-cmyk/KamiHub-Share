@@ -1,9 +1,9 @@
-import { createParty } from './party-engine.js?v=100';
-import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=100';
-import { mountPartyView } from './party-view.js?v=100';
-import { worldCanvas } from './kami_world_assets.js?v=100';
-import { createRetroTts } from './retro-tts.js?v=100';
-import { partyScene,exportArt } from './party-art.js?v=100';
+import { createParty } from './party-engine.js?v=110';
+import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=110';
+import { mountPartyView } from './party-view.js?v=110';
+import { worldCanvas } from './kami_world_assets.js?v=110';
+import { createRetroTts } from './retro-tts.js?v=110';
+import { partyScene,exportArt } from './party-art.js?v=110';
 
 export const GAMES={
   telefone:['Telefone Pixel','Frase, desenho e uma conclusão improvável.','bubble'],

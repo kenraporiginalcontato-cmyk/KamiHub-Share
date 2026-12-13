@@ -50,21 +50,22 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=101" />
-    <link rel="stylesheet" href="./styles/pad.css" />
-    <link rel="stylesheet" href="./styles/pad-devices.css" />
-    <link rel="stylesheet" href="./styles/social-room.css?v=100" />
-    <link rel="stylesheet" href="./styles/cinema-fx.css?v=100" />
-    <link rel="stylesheet" href="./styles/session-bingo.css?v=100" />
-    <link rel="stylesheet" href="./styles/studio-room.css?v=100" />
-    <link rel="stylesheet" href="./styles/memory-shelf.css?v=100" />
-    <link rel="stylesheet" href="./styles/room-pet.css?v=100" />
-    <link rel="stylesheet" href="./styles/time-capsule.css?v=100" />
-    <link rel="stylesheet" href="./styles/gacha.css?v=100" />
-    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=100" />
-    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=100" />
-    <link rel="stylesheet" href="./styles/party-room.css?v=100" />
-    <link rel="stylesheet" href="./styles/party-view.css?v=100" />
+    <link rel="stylesheet" href="./styles/guest.css?v=110" />
+    <link rel="stylesheet" href="./styles/pad.css?v=110" />
+    <link rel="stylesheet" href="./styles/pad-devices.css?v=110" />
+    <link rel="stylesheet" href="./styles/social-room.css?v=110" />
+    <link rel="stylesheet" href="./styles/native-stats.css?v=110" />
+    <link rel="stylesheet" href="./styles/cinema-fx.css?v=110" />
+    <link rel="stylesheet" href="./styles/session-bingo.css?v=110" />
+    <link rel="stylesheet" href="./styles/studio-room.css?v=110" />
+    <link rel="stylesheet" href="./styles/memory-shelf.css?v=110" />
+    <link rel="stylesheet" href="./styles/room-pet.css?v=110" />
+    <link rel="stylesheet" href="./styles/time-capsule.css?v=110" />
+    <link rel="stylesheet" href="./styles/gacha.css?v=110" />
+    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=110" />
+    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=110" />
+    <link rel="stylesheet" href="./styles/party-room.css?v=110" />
+    <link rel="stylesheet" href="./styles/party-view.css?v=110" />
   </head>
   <body>
     <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
@@ -429,6 +430,7 @@
         <button type="submit" class="guest-btn guest-btn-xs">Fechar ×</button>
       </form>
       <p id="guest-stats-source"></p>
+      <section id="guest-engine-panel" class="engine-panel" aria-label="Motor da transmissão" hidden></section>
       <dl>
         <div><dt>Recepção até a tela</dt><dd id="guest-stats-render">—</dd></div>
         <div><dt>Rede (ida e volta)</dt><dd id="guest-stats-rtt">—</dd></div>
@@ -441,6 +443,6 @@
     </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=101"></script>
+    <script type="module" src="./src/guest-app.js?v=110"></script>
   </body>
 </html>

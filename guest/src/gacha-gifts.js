@@ -1,5 +1,5 @@
-import { ITEMS } from './gacha-catalog.js?v=100';
-import { worldCanvas } from './kami_world_assets.js?v=100';
+import { ITEMS } from './gacha-catalog.js?v=110';
+import { worldCanvas } from './kami_world_assets.js?v=110';
 
 const catalogue = new Map(ITEMS.map(i=>[i.id,i]));
 const sequence = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;

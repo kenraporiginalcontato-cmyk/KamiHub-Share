@@ -1,12 +1,12 @@
-import { studioStore } from './social-profile.js?v=100';
-import { mountShelf } from './memory-shelf.js?v=100';
-import { mountPet } from './room-pet.js?v=100';
-import { mountCapsule } from './time-capsule.js?v=100';
-import { mountWallet } from './kami-wallet.js?v=100';
-import { ITEMS } from './gacha-catalog.js?v=100';
-import { mountGacha } from './gacha.js?v=100';
-import { mountGifts } from './gacha-gifts.js?v=100';
-import { mountCosmetics } from './gacha-cosmetics.js?v=100';
+import { studioStore } from './social-profile.js?v=110';
+import { mountShelf } from './memory-shelf.js?v=110';
+import { mountPet } from './room-pet.js?v=110';
+import { mountCapsule } from './time-capsule.js?v=110';
+import { mountWallet } from './kami-wallet.js?v=110';
+import { ITEMS } from './gacha-catalog.js?v=110';
+import { mountGacha } from './gacha.js?v=110';
+import { mountGifts } from './gacha-gifts.js?v=110';
+import { mountCosmetics } from './gacha-cosmetics.js?v=110';
 
 const modules={shelf:['Pelúcias',mountShelf],pet:['Mascote',mountPet],capsule:['Bilhetes',mountCapsule],gacha:['Gachapon',mountGacha]};
 const uid=()=>crypto.randomUUID().replaceAll('-','');

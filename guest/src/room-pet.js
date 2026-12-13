@@ -1,5 +1,5 @@
-import { worldCanvas } from './kami_world_assets.js?v=100';
-import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=100';
+import { worldCanvas } from './kami_world_assets.js?v=110';
+import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=110';
 
 const species = { bunny:'Coelhinho',penguin:'Pinguim',cat:'Gatinho',fox:'Raposinha',bat:'Morceguinho' };
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };

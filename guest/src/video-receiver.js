@@ -10,9 +10,10 @@ export function localRenderDelay(meta) {
 
 function videoDelay({ route, jitterMs } = {}) {
   const known = Number.isFinite(jitterMs) && jitterMs >= 0;
-  if (route === 'lan' && known && jitterMs <= 2) return 6;
-  const floor = route === 'relay' ? 24 : 16;
-  return known ? Math.min(30, Math.max(floor, Math.ceil(jitterMs * 1.5))) : floor;
+  if (!known) return 16;
+  // LAN e P2P estáveis usam margens curtas. Só o jitter medido amplia a fila.
+  const floor = route === 'lan' ? 6 : route === 'p2p' ? 10 : route === 'relay' ? 18 : 16;
+  return Math.min(28, Math.max(floor, Math.ceil(jitterMs * 1.5)));
 }
 
 export function setReceiverDelay(receiver, enabled, streamAudio = false, stats) {
