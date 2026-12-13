@@ -2,7 +2,20 @@
 // o áudio da transmissão e a voz mantêm uma margem contra picotes.
 const originalDelay = new WeakMap();
 
-export function setReceiverDelay(receiver, enabled, streamAudio = false) {
+export function localRenderDelay(meta) {
+  const local = meta.expectedDisplayTime - meta.receiveTime;
+  if (meta.receiveTime > 0 && Number.isFinite(local) && local >= 0 && local <= 10000) return local;
+  return null;
+}
+
+function videoDelay({ route, jitterMs } = {}) {
+  const known = Number.isFinite(jitterMs) && jitterMs >= 0;
+  if (route === 'lan' && known && jitterMs <= 2) return 6;
+  const floor = route === 'relay' ? 24 : 16;
+  return known ? Math.min(30, Math.max(floor, Math.ceil(jitterMs * 1.5))) : floor;
+}
+
+export function setReceiverDelay(receiver, enabled, streamAudio = false, stats) {
   const kind = receiver?.track?.kind;
   if (kind !== 'video' && kind !== 'audio') return;
   const previous = originalDelay.get(receiver);
@@ -13,13 +26,15 @@ export function setReceiverDelay(receiver, enabled, streamAudio = false) {
     }
     return;
   }
-  const ms = kind === 'video' ? 0 : streamAudio ? 20 : 80;
+  const ms = kind === 'video' ? videoDelay(stats) : streamAudio ? 20 : 80;
   // jitterBufferTarget usa ms. O hint legado de Chromium usa segundos.
   for (const key of ['jitterBufferTarget', 'playoutDelayHint']) {
     if (!(key in receiver)) continue;
     try {
       const value = receiver[key];
-      receiver[key] = key === 'jitterBufferTarget' ? ms : ms / 1000;
+      const target = key === 'jitterBufferTarget' ? ms : ms / 1000;
+      if (previous && previous.key === key && value === target) return;
+      receiver[key] = target;
       if (!previous) originalDelay.set(receiver, { key, value });
       return;
     } catch { /* Alguns motores expõem apenas o getter. */ }

@@ -172,7 +172,39 @@ export function isNeutralGamepadState(state) {
   );
 }
 
-function statesEqual(a, b) {
+// Same wire format for old hosts. Only releases travel reliably. A second
+// HID snapshot bridges an isolated loss without queuing stale stick motion.
+export function transmitPad(peer, state, control, { epoch, unplugged = false } = {}) {
+  const old = peer.padTx;
+  const previous = old && old.epoch === epoch && old.channel === peer.hidDc ? old.state : null;
+  if (previous && old.unplugged === unplugged && statesEqual(previous, state)) return true;
+  const reliable = unplugged || isNeutralGamepadState(state) || Boolean(previous?.buttons & ~state.buttons);
+  const seq = (peer.virtualPadTxSeq || 0) + 1;
+  peer.virtualPadTxSeq = seq;
+  clearTimeout(old?.retry);
+  const next = { state: { ...state }, epoch, unplugged, channel: peer.hidDc };
+  const flags = epoch === undefined ? { unplugged } : { pad_epoch: epoch };
+  const packet = JSON.stringify({ op: 'input', event: { Gamepad: state }, virtualPadSeq: seq, ...flags });
+  const fast = () => {
+    if (next.channel?.readyState !== 'open' || peer.hidDc !== next.channel || peer.interrupted || peer.closed) return false;
+    try { next.channel.send(packet); return true; } catch { return false; }
+  };
+  const sent = fast();
+  const confirmed = reliable && control({ type: 'virtual-pad-state', seq, state, ...flags });
+  if (!sent && !confirmed) return false;
+  peer.padTx = next;
+  if (!reliable) {
+    // Superseded samples cancel this timer. A held button or final partial
+    // stick release gets one retry with the SAME seq, never a new command.
+    const press = state.buttons & ~(previous?.buttons || 0);
+    next.retry = setTimeout(() => {
+      if (peer.padTx === next && peer.virtualPadTxSeq === seq) fast();
+    }, press ? 8 : 40);
+  }
+  return true;
+}
+
+export function statesEqual(a, b) {
   return (
     a.buttons === b.buttons &&
     a.lt === b.lt &&

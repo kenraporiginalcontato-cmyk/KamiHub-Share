@@ -5,8 +5,8 @@
 
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
 import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=22';
-import { NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=096';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=096';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
@@ -224,9 +224,13 @@ export function detectGuestCapabilities(env = null) {
   const dpr = clampFloat(ctx.devicePixelRatio ?? win?.devicePixelRatio, 1, 4, 1);
 
   const rawMax = ctx.maxDecodeRes && typeof ctx.maxDecodeRes === 'object' ? ctx.maxDecodeRes : null;
+  // Advertise Full HD only for a sufficiently large Wi-Fi display.
+  // The host still caps mobile Auto at 720p.
+  const fullHd = clientPlatform === 'mobile' && nav?.connection?.type === 'wifi' &&
+    !nav.connection.saveData && Math.max(vpW, vpH) * dpr >= 1920 && Math.min(vpW, vpH) * dpr >= 1080;
   const maxDecodeRes = {
-    width: clampInt(rawMax?.width ?? rawMax?.w, 320, 7680, defaultMaxW),
-    height: clampInt(rawMax?.height ?? rawMax?.h, 320, 7680, defaultMaxH),
+    width: clampInt(rawMax?.width ?? rawMax?.w, 320, 7680, fullHd ? 1920 : defaultMaxW),
+    height: clampInt(rawMax?.height ?? rawMax?.h, 320, 7680, fullHd ? 1080 : defaultMaxH),
   };
 
   return {
@@ -1499,7 +1503,7 @@ export class GuestWebRtcClient {
     const enabled = this._gameVideoActive(peer);
     for (const receiver of peer.pc?.getReceivers?.() || []) {
       const audio = peer.audioByTrackId?.get(receiver.track?.id);
-      setReceiverDelay(receiver, enabled, audio?.isStreamAudio);
+      setReceiverDelay(receiver, enabled, audio?.isStreamAudio, peer.stats);
     }
   }
 
@@ -1935,22 +1939,7 @@ export class GuestWebRtcClient {
   }
 
   _sendPadFrame(peer, grant, state) {
-    // Mesmo seq nos dois canais. O caminho ordenado recupera transições perdidas
-    // sem reaplicar um botão solto que já chegou pelo canal de baixa latência.
-    const seq = (peer.virtualPadTxSeq || 0) + 1;
-    peer.virtualPadTxSeq = seq;
-    let sent = false;
-    if (peer.hidDc?.readyState === 'open') {
-      try {
-        peer.hidDc.send(JSON.stringify({
-          op: 'input', event: { Gamepad: state }, virtualPadSeq: seq, pad_epoch: grant.epoch,
-        }));
-        sent = true;
-      } catch {}
-    }
-    return this.sendControlToPeer(peer.id, {
-      type: 'virtual-pad-state', seq, state, pad_epoch: grant.epoch,
-    }) || sent;
+    return transmitPad(peer, state, msg => this.sendControlToPeer(peer.id, msg), { epoch: grant.epoch });
   }
 
   sendControlToPeer(peerId, msg) {
@@ -2117,6 +2106,7 @@ export class GuestWebRtcClient {
       peer.previousVideoStats = current;
       peer.route = stats.route;
       peer.stats = stats;
+      this._applyReceiverDelays(peer);
       // Não ocupar o canal de entrada em congestionamento nem adaptar a imagem
       // a partir de uma aba em segundo plano ou de uma trilha fora de foco.
       if (sampled && stats.focused && stats.videoActive && stats.gameVideoEnabled &&

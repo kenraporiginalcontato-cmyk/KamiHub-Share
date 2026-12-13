@@ -1,4 +1,4 @@
-# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
+﻿# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
 
 ## [Baixar KamiHub-Instalador.exe para Windows](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)
 
@@ -14,7 +14,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v0.9.5`** · 18.9 MB · 2026-12-12 16:11 UTC
+**Versão `v0.9.6`** · 18.9 MB · 2026-12-13 06:08 UTC
 
 ### Atividade no Discord
 
@@ -30,7 +30,7 @@ Ao entrar ou sair de um jogo em tela cheia, o KamiHub tenta recuperar o monitor 
 
 ### Vídeo de jogos
 
-Após atualizar o host, reabra o **Link Web** no celular. Toque no indicador de rede para conferir a resolução recebida, a fila e o atraso estimado do vídeo, quando disponível. O KamiHub ajusta a transmissão separadamente para cada jogador. Em **Celular 4G/5G**, o vídeo pode chegar em 540p para preservar detalhes em movimento dentro do teto de 6 Mb/s.
+Após atualizar o host, reabra o **Link Web** nos celulares. O perfil **Celular 4G/5G** solicita até 720p a 60 FPS com limite de 6 Mb/s por jogador. Em **Automático**, a taxa pode chegar a 12 Mb/s por celular em 720p60. A qualidade efetiva depende da rede e dos dispositivos. O indicador de rede mostra a fila e o tempo estimado entre a chegada do quadro e a exibição local quando o navegador fornece esses dados.
 
 Para voltar ao modo de vídeo da 0.9.1, o host desmarca **Qualidade → Vídeo e rede → Baixa latência em jogos**, clica em **Aplicar e Salvar** e reinicia o compartilhamento.
 

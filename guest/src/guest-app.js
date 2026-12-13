@@ -1,3 +1,4 @@
+import { localRenderDelay } from './video-receiver.js?v=096';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -21,8 +22,8 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=22';
-import { bindGuestPad } from './guest-pad.js';
+} from './guest-webrtc.js?v=096';
+import { bindGuestPad } from './guest-pad.js?v=096';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -559,7 +560,6 @@ function renderPeersList() {
   }
 }
 
-// O relógio da captura remota só fica disponível após sincronização via RTCP.
 // Amostrar até 4 vezes/s evita trabalho de interface a cada quadro no telefone.
 function sampleVideoFrames() {
   stopFrameSamples?.();
@@ -573,8 +573,8 @@ function sampleVideoFrames() {
   const schedule = () => {
     frame = video.requestVideoFrameCallback((_, meta) => {
       if (stopped) return;
-      const elapsed = meta.expectedDisplayTime - meta.captureTime;
-      if (meta.captureTime > 0 && Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 10000) {
+      const elapsed = localRenderDelay(meta);
+      if (elapsed !== null) {
         estimate = estimate == null ? elapsed : estimate * 0.5 + elapsed * 0.5;
         client?.setVideoRenderDelay(peerId, estimate);
       } else {

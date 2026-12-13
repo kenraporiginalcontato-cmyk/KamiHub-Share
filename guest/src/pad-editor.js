@@ -1,8 +1,37 @@
+import { statesEqual } from './pad-mapping.js?v=096';
 import { padArt } from './pad-art.js';
 import {
   ACTIONS, STICKS, PRESETS, PROFILE_STORE, createProfile, loadProfiles, controlBox,
   controlName, faceLabel, profileName, clamp, stickMotion, touchesToState,
-} from './pad-layout.js';
+} from './pad-layout.js?v=096';
+
+// Coalesce touch motion only. A button edge or pointer up always wins over
+// the pending position, even at 240 Hz or when the browser suspends timers.
+export function touchSender(emit, schedule = setTimeout, cancel = clearTimeout) {
+  let last, pending, timer;
+  function flush() {
+    timer = undefined;
+    const state = pending;
+    pending = null;
+    if (!state || (last && statesEqual(last, state))) return;
+    last = state;
+    emit(state);
+  }
+  function reset() {
+    cancel(timer);
+    timer = pending = last = undefined;
+  }
+  function push(state, motion = false) {
+    pending = state;
+    if (motion && last && state.buttons === last.buttons && state.lt === last.lt && state.rt === last.rt) {
+      if (timer === undefined) timer = schedule(flush, 13);
+    } else {
+      cancel(timer);
+      flush();
+    }
+  }
+  return { push, reset };
+}
 
 function element(tag, className, ...content) {
   const node = document.createElement(tag);
@@ -434,6 +463,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
     canvas.style.height = height + 'px';
     for (const key of keys.keys()) place(key);
   }
+  const sender = touchSender(onState);
   function begin(event, id) {
     if (event.button !== 0 || mode === 'off' || !event.isTrusted) return;
     event.preventDefault();
@@ -449,13 +479,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
     const rect = ref.button.getBoundingClientRect();
     touches.set(event.pointerId, { id, action: current().items[id].action, rect });
     ref.button.classList.add('is-pressed');
-    if (STICKS[id]) move(event);
+    if (STICKS[id]) move(event, true);
     else {
       ref.cap.setPressed?.(true);
       send();
     }
   }
-  function move(event) {
+  function move(event, initial = false) {
     const id = event.pointerId;
     if (drag?.pointerId === id) {
       const dx = event.clientX - drag.x;
@@ -475,11 +505,11 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
     Object.assign(touch, stickMotion(current().items[touch.id],
       (event.clientX - rect.left - rect.width / 2) / (.38 * rect.width),
       (event.clientY - rect.top - rect.height / 2) / (.38 * rect.height)));
-    send();
+    send(!initial);
   }
-  function send() {
+  function send(motion = false) {
     const state = touchesToState(touches.values());
-    if (mode === 'play' && grant) onState(state);
+    if (mode === 'play' && grant) sender.push(state, motion);
     if (testing) {
       const summary = [...touches.values()].map(({ action, x, y }) => {
         if (action === 'dpad') return 'Direcional ' + (y > .26 ? '↑' : y < -.26 ? '↓' : '') +
@@ -539,6 +569,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
   }
   function changeMode(next) {
     release();
+    sender.reset();
     mode = next;
     hud.hidden = next !== 'play';
     stage.classList.toggle('pad-playing', next === 'play');
