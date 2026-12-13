@@ -14,7 +14,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.0.1`** · 19.6 MB · 2026-12-13 19:40 UTC
+**Versão `v1.0.2`** · 19.6 MB · 2026-12-13 20:21 UTC
 
 ### Áudio e microfone
 

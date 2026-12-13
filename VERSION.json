@@ -1,18 +1,18 @@
 {
-    "version":  "1.0.1",
-    "updatedUtc":  "2026-12-13T19:40:27Z",
-    "sourceCommit":  "6084d9a",
+    "version":  "1.0.2",
+    "updatedUtc":  "2026-12-13T20:21:49Z",
+    "sourceCommit":  "09c26a2",
     "sourceRepo":  "https://github.com/kenraporiginalcontato-cmyk/KamiHub",
     "files":  {
                   "installer":  {
                                     "name":  "KamiHub-Instalador.exe",
-                                    "bytes":  20542464,
-                                    "sha256":  "35B69F42E67ED87A973DAF5CFBEF68F53066F199ED7AA93B26DF38D807C0A787"
+                                    "bytes":  20600832,
+                                    "sha256":  "E842024E2E6614E1CF16DB7B7778470CA2B715B90FFBAC9506FFB2725BC98FF8"
                                 },
                   "portable":  {
                                    "name":  "KamiHub-Desktop.exe",
-                                   "bytes":  11828736,
-                                   "sha256":  "C557B31DE7F3CDD81505AC8CBA763182F7AC2B05564A64D2E1B832928E31A984"
+                                   "bytes":  11887104,
+                                   "sha256":  "B3EB3E326CA1FCDADB309B22CACED8BD0310B3622CF69B85F72D5FDDE6E71585"
                                },
                   "vigem":  {
                                 "name":  "Drivers/ViGEmBus_1.22.0_Setup.exe",
