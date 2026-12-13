@@ -1,5 +1,5 @@
 ﻿============================================================
-  KAMIHUB v0.9.6 — GUIA RAPIDO PARA AMIGOS
+  KAMIHUB v0.9.7 — GUIA RAPIDO PARA AMIGOS
 ============================================================
 
 1. Baixe e abra KamiHub-Instalador.exe
@@ -13,6 +13,8 @@ O programa baixa a atualizacao e reinicia mantendo seu perfil.
 
 No celular, abra o Link Web do host, entre na sala e toque em Controle.
 Ajuste o layout e toque em Jogar quando o host liberar um controle.
+O microfone começa desligado. Toque em Mic mudo para ligar e em Mic ligado
+para mutar. Em Áudio, ajuste o som do jogo e as vozes separadamente.
 
 DICA RAPIDA DENTRO DO APP:
 - Cada PC tem seu proprio codigo unico de 6 letras! Envie o seu ou digite o codigo do amigo em "Entrar em outra sala" e clique em Entrar.

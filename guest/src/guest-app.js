@@ -22,7 +22,7 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=096';
+} from './guest-webrtc.js?v=097';
 import { bindGuestPad } from './guest-pad.js?v=096';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
@@ -68,6 +68,16 @@ const dom = {
   volumeRange: document.getElementById('guest-volume-range'),
   volumeLabel: document.getElementById('guest-volume-label'),
   micBtn: document.getElementById('guest-mic-btn'),
+  audioBtn: document.getElementById('guest-audio-btn'),
+  audioDialog: document.getElementById('guest-audio-dialog'),
+  micToggle: document.getElementById('guest-mic-toggle'),
+  micState: document.getElementById('guest-mic-state'),
+  joinMic: document.getElementById('guest-join-mic'),
+  streamMute: document.getElementById('guest-stream-mute'),
+  voiceRange: document.getElementById('guest-voice-range'),
+  voiceLabel: document.getElementById('guest-voice-label'),
+  voiceMute: document.getElementById('guest-voice-mute'),
+  outputMute: document.getElementById('guest-output-mute'),
   laserBtn: document.getElementById('guest-laser-btn'),
   laserColor: document.getElementById('guest-laser-color'),
   fullscreenBtn: document.getElementById('guest-fullscreen-btn'),
@@ -101,6 +111,21 @@ const dom = {
 
 const caps = detectGuestCapabilities();
 
+const AUDIO_PREFS = 'kamihub-guest-audio-v1';
+
+function loadAudioPrefs() {
+  let prefs;
+  try { prefs = JSON.parse(localStorage.getItem(AUDIO_PREFS)); } catch {}
+  const level = value => Number.isFinite(value) ? Math.max(0, Math.min(300, value)) : 100;
+  return {
+    volumePct: level(prefs?.volumePct),
+    voicePct: level(prefs?.voicePct),
+    streamMuted: prefs?.streamMuted === true,
+    voicesMuted: prefs?.voicesMuted === true,
+    outputMuted: prefs?.outputMuted === true,
+  };
+}
+
 const state = {
   view: 'join', // 'join' | 'room'
   roomCode: '',
@@ -111,9 +136,10 @@ const state = {
   route: 'connecting',
   codec: '',
   rttMs: 0,
-  volumePct: 100,
+  ...loadAudioPrefs(),
   micActive: false,
-  micMuted: false,
+  micMuted: true,
+  micPending: false,
   localSpeaking: false,
   laserActive: false,
   laserColor: 'amarelo',
@@ -529,7 +555,7 @@ function renderPeersList() {
       id: client?.localPeerId || 'local',
       name: `${state.displayName} (Você)`,
       speaking: Boolean(state.localSpeaking),
-      tag: state.micActive ? (state.micMuted ? 'Mutado' : 'Voz') : 'Web',
+      tag: state.micMuted ? 'Mic mudo' : 'Voz',
     },
     ...remotePeers.map((p) => ({
       id: p.id,
@@ -722,23 +748,68 @@ dom.video?.addEventListener('loadeddata', renderStageOverlays);
 dom.video?.addEventListener('playing', renderStageOverlays);
 
 function renderMicButton() {
-  if (!dom.micBtn) return;
-  const active = Boolean(state.micActive);
-  const muted = Boolean(state.micMuted);
-  const speaking = Boolean(state.localSpeaking);
+  const live = state.micActive && !state.micMuted;
+  const pending = state.micPending;
+  const action = pending ? 'Cancelar' : live ? 'Mutar' : 'Ligar';
+  const label = pending ? 'Cancelar pedido de microfone' : action + ' microfone';
+  for (const btn of [dom.micBtn, dom.micToggle]) {
+    btn.setAttribute('aria-pressed', String(live));
+    btn.setAttribute('aria-label', label);
+    btn.classList.toggle('is-active', live && !state.localSpeaking);
+    btn.classList.toggle('is-speaking', live && state.localSpeaking);
+    btn.title = label;
+  }
+  dom.micBtn.textContent = pending ? 'Cancelar' : live ? 'Mic ligado' : 'Mic mudo';
+  dom.micToggle.textContent = action;
+  dom.micState.textContent = pending ? 'Aguardando permissão' :
+    !live ? 'Desligado' : state.localSpeaking ? 'Falando' : 'Ligado';
+}
 
-  dom.micBtn.setAttribute('aria-pressed', String(active && !muted));
-  dom.micBtn.classList.toggle('is-active', active && !muted && !speaking);
-  dom.micBtn.classList.toggle('is-speaking', active && !muted && speaking);
+async function toggleGuestMic() {
+  const current = client;
+  if (!current) return;
+  try {
+    await current.toggleMic();
+  } catch {
+    if (client !== current) return;
+    dom.micState.textContent = 'Sem acesso ao microfone';
+    showToast('Microfone indisponível. Confira a permissão do navegador.', true);
+  }
+}
 
-  if (!active) {
-    dom.micBtn.textContent = '🎤 Voz';
-  } else if (muted) {
-    dom.micBtn.textContent = '🔇 Mutado';
-  } else if (speaking) {
-    dom.micBtn.textContent = '🎙 Falando';
-  } else {
-    dom.micBtn.textContent = '🎤 Voz ON';
+function applyMovieAudio() {
+  if (!dom.wpVideo) return;
+  dom.wpVideo.muted = state.outputMuted || state.streamMuted || state.volumePct === 0;
+  try { dom.wpVideo.volume = Math.min(1, state.volumePct / 100); } catch {}
+}
+
+function applyAudioMix(save = false) {
+  const { volumePct, voicePct, streamMuted, voicesMuted, outputMuted } = state;
+  client?.setStreamVolume(volumePct);
+  client?.setStreamMuted(streamMuted);
+  client?.setVoiceMix(voicePct, voicesMuted);
+  client?.setDeafened(outputMuted);
+  applyMovieAudio();
+  dom.outputMute.checked = outputMuted;
+  dom.audioBtn.textContent = outputMuted ? 'Sem som' : 'Áudio';
+  dom.audioBtn.classList.toggle('is-quiet', outputMuted);
+  // O player de um filme por URL só aceita volume de 0 a 1.
+  dom.volumeRange.max = state.wpActive ? '100' : '300';
+  for (const [slider, label, button, pct, muted, source] of [
+    [dom.volumeRange, dom.volumeLabel, dom.streamMute, Math.min(volumePct, Number(dom.volumeRange.max)), streamMuted, 'jogo ou filme'],
+    [dom.voiceRange, dom.voiceLabel, dom.voiceMute, voicePct, voicesMuted, 'vozes dos amigos'],
+  ]) {
+    slider.value = String(pct);
+    label.textContent = pct + '%';
+    button.setAttribute('aria-pressed', String(muted));
+    button.textContent = muted ? 'Ouvir' : 'Silenciar';
+    button.setAttribute('aria-label', button.textContent + ' ' + source);
+  }
+  // Nenhuma preferência de reprodução concede acesso ao microfone na próxima sala.
+  if (save) {
+    try {
+      localStorage.setItem(AUDIO_PREFS, JSON.stringify({ volumePct, voicePct, streamMuted, voicesMuted, outputMuted }));
+    } catch {}
   }
 }
 
@@ -763,6 +834,7 @@ function setAutoplayBlockedUi(blocked) {
 
 function stopWatchPartyUi() {
   state.wpActive = false;
+  applyAudioMix();
   sampleVideoFrames();
   guestPad.setBlocked(false);
   state.wpUrl = '';
@@ -818,7 +890,7 @@ function handleWatchPartyMessage(msg) {
     if (dom.wpVideo) {
       dom.wpVideo.classList.remove('hidden');
       dom.wpVideo.playbackRate = 1.0;
-      dom.wpVideo.volume = Math.max(0, Math.min(1, state.volumePct / 100));
+      applyAudioMix();
       dom.wpVideo.src = check.url;
       dom.wpVideo.load();
       const startTime = Number(msg.time);
@@ -1001,6 +1073,7 @@ function enterRoom(rawCode, rawName) {
     onMicStateChanged: (mic) => {
       state.micActive = Boolean(mic?.active);
       state.micMuted = Boolean(mic?.muted);
+      state.micPending = Boolean(mic?.pending);
       state.localSpeaking = Boolean(mic?.speaking);
       renderMicButton();
       renderPeersList();
@@ -1089,7 +1162,7 @@ function enterRoom(rawCode, rawName) {
     },
   });
 
-  client.setStreamVolume(state.volumePct);
+  applyAudioMix();
   client.join({
     roomCode: code,
     displayName,
@@ -1097,6 +1170,10 @@ function enterRoom(rawCode, rawName) {
   });
   // Gesto do usuário no botão "Entrar na Sala" já desbloqueia AudioContext!
   client.unlockAudio().catch(() => {});
+  if (dom.joinMic.checked) {
+    dom.joinMic.checked = false;
+    toggleGuestMic();
+  }
 
   renderPeersList();
   renderRouteBadge();
@@ -1107,6 +1184,7 @@ function enterRoom(rawCode, rawName) {
 }
 
 function leaveRoom() {
+  dom.audioDialog.close();
   dom.videoStats?.close();
   resetVideoStats();
   guestPad.reset();
@@ -1132,7 +1210,8 @@ function leaveRoom() {
   state.rttMs = 0;
   state.hasRemoteVideo = false;
   state.micActive = false;
-  state.micMuted = false;
+  state.micMuted = true;
+  state.micPending = false;
   state.localSpeaking = false;
   state.curtainActive = false;
   state.curtainTitle = '';
@@ -1210,17 +1289,34 @@ function bindEvents() {
     showToast('Você saiu da sala.');
   });
 
-  if (dom.volumeRange) {
-    dom.volumeRange.addEventListener('input', () => {
-      const val = Math.max(0, Math.min(300, Math.round(Number(dom.volumeRange.value) || 0)));
-      state.volumePct = val;
-      if (dom.volumeLabel) dom.volumeLabel.textContent = `${val}%`;
-      client?.setStreamVolume(val);
-      if (dom.wpVideo) {
-        dom.wpVideo.volume = Math.max(0, Math.min(1, val / 100));
-      }
+  dom.audioBtn.addEventListener('click', () => {
+    guestPad.pause();
+    dom.audioDialog.showModal();
+  });
+  dom.audioDialog.addEventListener('click', event => {
+    if (event.target !== dom.audioDialog) return;
+    const rect = dom.audioDialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dom.audioDialog.close();
+  });
+  dom.micBtn.addEventListener('click', toggleGuestMic);
+  dom.micToggle.addEventListener('click', toggleGuestMic);
+  for (const [slider, key] of [[dom.volumeRange, 'volumePct'], [dom.voiceRange, 'voicePct']]) {
+    slider.addEventListener('input', () => {
+      state[key] = Number(slider.value);
+      applyAudioMix(true);
     });
   }
+  for (const [button, key] of [[dom.streamMute, 'streamMuted'], [dom.voiceMute, 'voicesMuted']]) {
+    button.addEventListener('click', () => {
+      state[key] = !state[key];
+      applyAudioMix(true);
+    });
+  }
+  dom.outputMute.addEventListener('change', () => {
+    state.outputMuted = dom.outputMute.checked;
+    applyAudioMix(true);
+  });
 
   if (dom.unlockAudioBtn) {
     dom.unlockAudioBtn.addEventListener('click', async () => {
@@ -1234,20 +1330,7 @@ function bindEvents() {
         dom.wpVideo.play().catch(() => {});
       }
       setAutoplayBlockedUi(false);
-      showToast('Som da sala ativado!');
-    });
-  }
-
-  if (dom.micBtn) {
-    dom.micBtn.addEventListener('click', async () => {
-      if (!client) return;
-      try {
-        await client.toggleMic();
-        renderMicButton();
-        renderPeersList();
-      } catch {
-        showToast('Permissão de microfone negada ou indisponível.', true);
-      }
+      showToast(state.outputMuted ? 'Saída silenciada em Áudio.' : 'Som da sala ativado!');
     });
   }
 
@@ -1445,6 +1528,7 @@ function buildDiagnosticSnapshot() {
     codec: state.codec,
     volumePct: state.volumePct,
     micActive: Boolean(state.micActive),
+    micMuted: state.micMuted,
     laserActive: Boolean(state.laserActive),
     laserReceivedCount: state.laserReceivedCount,
     curtainActive: Boolean(state.curtainActive),
@@ -1468,6 +1552,7 @@ Object.defineProperties(guestDiagnosticProxy, {
   codec: { get: () => state.codec, enumerable: true },
   volumePct: { get: () => state.volumePct, enumerable: true },
   micActive: { get: () => Boolean(state.micActive), enumerable: true },
+  micMuted: { get: () => state.micMuted, enumerable: true },
   laserActive: { get: () => Boolean(state.laserActive), enumerable: true },
   laserReceivedCount: { get: () => state.laserReceivedCount, enumerable: true },
   curtainActive: { get: () => Boolean(state.curtainActive), enumerable: true },
@@ -1484,6 +1569,7 @@ window.__KAMIHUB_GUEST_TEST__ = guestDiagnosticProxy;
 // -------------------- Boot --------------------
 
 syncThemeButtons();
+dom.joinMic.checked = false;
 inspectInitialUrl();
 bindEvents();
 syncAmbientFx();

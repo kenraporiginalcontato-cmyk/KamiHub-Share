@@ -5,6 +5,7 @@
 
 import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js';
 import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=22';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=097';
 import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=096';
 import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=096';
 import {
@@ -476,7 +477,7 @@ class GuestAudioChannel {
     this.boost.release.value = 0.28;
 
     this.gain = ctx.createGain();
-    this.gain.gain.value = 1.0;
+    this.gain.gain.value = 0;
 
     this.limiter = ctx.createDynamicsCompressor();
     this.limiter.threshold.value = -1.5;
@@ -487,7 +488,7 @@ class GuestAudioChannel {
 
     this.boostEnabled = Boolean(boostEnabled);
     this.volumePct = 100;
-    this.muted = false;
+    this.muted = true; // Só abre depois de classificar a faixa e aplicar as preferências.
     this.deafened = false;
 
     this.source.connect(this.input);
@@ -516,7 +517,9 @@ class GuestAudioChannel {
     const now = this.ctx.currentTime;
     try {
       param.cancelScheduledValues(now);
-      if (this.ctx.state === 'running') {
+      if (effective === 0) {
+        param.setValueAtTime(0, now);
+      } else if (this.ctx.state === 'running') {
         param.setValueAtTime(param.value, now);
         param.setTargetAtTime(effective, now, VOLUME_RAMP_SECONDS / 3);
       } else {
@@ -602,6 +605,8 @@ export class GuestWebRtcClient {
     this.audioSink = null;
     this.audioChannels = new Map();
     this.peerVoicePrefs = new Map();
+    this.voiceVolumePct = 100;
+    this.voicesMuted = false;
     this.streamVolumePct = 100;
     this.streamMuted = false;
     this.streamBoostEnabled = false;
@@ -609,7 +614,8 @@ export class GuestWebRtcClient {
     this.autoplayBlocked = false;
 
     this.localVoiceStream = null;
-    this.micMuted = false;
+    this.micMuted = true;
+    this._micRequest = null;
     this.localSpeaking = false;
     this._micSource = null;
     this._micAnalyser = null;
@@ -1016,6 +1022,7 @@ export class GuestWebRtcClient {
           type: 'peer-capabilities',
           capabilities: this.getCapabilities(),
         });
+        this.sendControlToPeer(peer.id, { type: 'voice-muted', muted: this.micMuted });
         if (this.localSpeaking) {
           this.sendControlToPeer(peer.id, {
             type: 'voice-activity',
@@ -1050,6 +1057,7 @@ export class GuestWebRtcClient {
 
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'voice-muted') return receiveMicMute(this, peer, msg);
 
     if (msg.type === 'game-video') {
       if (this._joined && !peer.closed && this.peers.get(peer.id) === peer &&
@@ -1195,7 +1203,7 @@ export class GuestWebRtcClient {
     }
 
     if (msg.type === 'voice-activity') {
-      const next = Boolean(msg.speaking);
+      const next = !peer.remoteMicMuted && Boolean(msg.speaking);
       const changed = Boolean(peer.speaking) !== next;
       peer.speaking = next;
       if (changed) {
@@ -1439,6 +1447,12 @@ export class GuestWebRtcClient {
     }
   }
 
+  setVoiceMix(volumePct, muted) {
+    this.voiceVolumePct = Math.max(0, Math.min(300, Number(volumePct) || 0));
+    this.voicesMuted = Boolean(muted);
+    for (const id of this.peers.keys()) applyVoicePlayback(this, id);
+  }
+
   setPeerVoiceVolume(peerId, pct, muted) {
     const prev = this.peerVoicePrefs.get(peerId) || { volumePct: 100, muted: false };
     const next = {
@@ -1447,11 +1461,7 @@ export class GuestWebRtcClient {
     };
     this.peerVoicePrefs.set(peerId, next);
 
-    const ch = this.audioChannels.get(`${peerId}:voice`);
-    if (ch) {
-      ch.setVolume(next.volumePct);
-      ch.setMuted(next.muted);
-    }
+    applyVoicePlayback(this, peerId);
   }
 
   setDeafened(deafened) {
@@ -1479,6 +1489,7 @@ export class GuestWebRtcClient {
         prevStream.destroy();
       }
       this.audioChannels.set(newKey, entry.ch);
+      entry.ch.setDeafened(this.deafened);
       entry.ch.setVolume(this.streamVolumePct);
       entry.ch.setMuted(this.streamMuted);
       entry.ch.setBoost(this.streamBoostEnabled);
@@ -1488,6 +1499,7 @@ export class GuestWebRtcClient {
         for (const other of peer.audioByTrackId.values()) {
           if (!other.isStreamAudio && other.ch) {
             this.audioChannels.set(voiceKey, other.ch);
+            applyVoicePlayback(this, peer.id);
             break;
           }
         }
@@ -1601,6 +1613,9 @@ export class GuestWebRtcClient {
       if (prev && (!prevEntry || prevEntry.streamId === stream.id || isStreamAudio)) {
         prev.destroy();
         if (prevEntry) peer.audioByTrackId.delete(prevEntry.trackId);
+      } else if (prev) {
+        // O vídeo pode chegar depois. Nenhuma faixa sem controle pode ficar audível.
+        prev.setMuted(true);
       }
 
       try {
@@ -1616,12 +1631,6 @@ export class GuestWebRtcClient {
           ch.setVolume(this.streamVolumePct);
           ch.setMuted(this.streamMuted);
           ch.setBoost(this.streamBoostEnabled);
-        } else {
-          const voicePref = this.peerVoicePrefs.get(peer.id);
-          if (voicePref) {
-            ch.setVolume(voicePref.volumePct);
-            ch.setMuted(voicePref.muted);
-          }
         }
         const entry = {
           trackId: track.id,
@@ -1633,6 +1642,7 @@ export class GuestWebRtcClient {
         };
         peer.audioByTrackId.set(track.id, entry);
         this.audioChannels.set(key, ch);
+        if (!isStreamAudio) applyVoicePlayback(this, peer.id);
 
         if (typeof track.addEventListener === 'function') {
           track.addEventListener('ended', () => {
@@ -1702,7 +1712,42 @@ export class GuestWebRtcClient {
       this.setMicMuted(false);
       return { active: true, muted: this.micMuted };
     }
+    if (this._micRequest) return { active: false, muted: true, pending: true };
+    const request = this._captureGuestMic();
+    this._micRequest = request;
+    this.callbacks.onMicStateChanged?.({ active: false, muted: true, pending: true });
+    let stream;
+    try {
+      stream = await request;
+    } catch (error) {
+      if (request !== this._micRequest) return { active: false, muted: true };
+      this.stopMic();
+      throw error;
+    }
+    // Uma permissão atrasada não pode reabrir a voz após mutar ou sair da sala.
+    if (request !== this._micRequest) {
+      for (const t of stream.getTracks()) t.stop();
+      return { active: false, muted: true };
+    }
+    this._micRequest = null;
+    const tracks = stream.getAudioTracks().filter(t => t.readyState !== 'ended');
+    if (!tracks.length) {
+      this.stopMic();
+      throw new Error('Nenhum microfone disponível.');
+    }
+    for (const track of tracks) {
+      try { track.contentHint = 'speech'; } catch {}
+      track.addEventListener?.('ended', () => {
+        if (this.localVoiceStream === stream) this.stopMic();
+      }, { once: true });
+    }
+    this.localVoiceStream = stream;
+    this.setMicMuted(false);
+    this._startMicMonitor(stream);
+    return { active: true, muted: false };
+  }
 
+  async _captureGuestMic() {
     const getUserMedia =
       this._getUserMediaImpl ||
       (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia
@@ -1713,7 +1758,7 @@ export class GuestWebRtcClient {
       throw new Error('Captura de microfone indisponível neste navegador.');
     }
 
-    const stream = await getUserMedia({
+    return getUserMedia({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
@@ -1721,44 +1766,24 @@ export class GuestWebRtcClient {
       },
       video: false,
     });
-
-    for (const track of stream.getAudioTracks()) {
-      try {
-        track.contentHint = 'speech';
-      } catch {}
-    }
-
-    this.localVoiceStream = stream;
-    this.micMuted = false;
-
-    for (const peer of this.peers.values()) {
-      this._attachVoiceToPeer(peer);
-    }
-
-    this._startMicMonitor(stream);
-    this.callbacks.onMicStateChanged?.({
-      active: true,
-      muted: this.micMuted,
-      speaking: this.localSpeaking,
-    });
-    return { active: true, muted: this.micMuted };
   }
 
   async toggleMic() {
-    if (!this.localVoiceStream) {
-      return this.enableMic();
-    }
-    this.setMicMuted(!this.micMuted);
-    return { active: true, muted: this.micMuted };
+    if (!this._micRequest && this.micMuted) return this.enableMic();
+    this.stopMic();
+    return { active: false, muted: true };
   }
 
   setMicMuted(muted) {
-    this.micMuted = Boolean(muted);
+    if (muted) this._micRequest = null;
+    this.micMuted = Boolean(muted || !this.localVoiceStream);
     if (this.localVoiceStream) {
       for (const track of this.localVoiceStream.getAudioTracks()) {
         track.enabled = !this.micMuted;
       }
     }
+    for (const peer of this.peers.values()) this._attachVoiceToPeer(peer);
+    this.broadcastControl({ type: 'voice-muted', muted: this.micMuted });
     if (this.micMuted && this.localSpeaking) {
       this._setLocalSpeaking(false);
     }
@@ -1771,39 +1796,18 @@ export class GuestWebRtcClient {
   }
 
   stopMic() {
-    this._stopMicMonitor();
-    if (this.localVoiceStream) {
-      for (const peer of this.peers.values()) {
-        if (peer.voiceSender && peer.pc && !peer.closed) {
-          try {
-            peer.pc.removeTrack(peer.voiceSender);
-          } catch {}
-          peer.voiceSender = null;
-        }
-      }
-      for (const track of this.localVoiceStream.getTracks()) {
-        try {
-          track.stop();
-        } catch {}
-      }
-      this.localVoiceStream = null;
+    const stream = this.localVoiceStream;
+    this.localVoiceStream = null;
+    for (const track of stream?.getTracks() ?? []) {
+      track.enabled = false;
+      track.stop();
     }
-    this.micMuted = false;
-    this._setLocalSpeaking(false);
-    this.callbacks.onMicStateChanged?.({ active: false, muted: false, speaking: false });
+    this.setMicMuted(true);
+    this._stopMicMonitor();
   }
 
   _attachVoiceToPeer(peer) {
-    if (!this.localVoiceStream || !peer?.pc || peer.closed) return;
-    const track = this.localVoiceStream.getAudioTracks()[0];
-    if (!track) return;
-    try {
-      if (peer.voiceSender) {
-        peer.voiceSender.replaceTrack(track).catch(() => {});
-      } else {
-        peer.voiceSender = peer.pc.addTrack(track, this.localVoiceStream);
-      }
-    } catch {}
+    return syncVoiceSender(peer, this.localVoiceStream, this.micMuted).catch(() => {});
   }
 
   _startMicMonitor(stream) {

@@ -14,7 +14,13 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v0.9.6`** · 18.9 MB · 2026-12-13 06:08 UTC
+**Versão `v0.9.7`** · 18.9 MB · 2026-12-13 14:38 UTC
+
+### Áudio e microfone
+
+No **Link Web**, você entra com o microfone desligado, a menos que marque **Entrar com o microfone ligado**. Durante a partida, toque em **Mic ligado** para mutar ou em **Mic mudo** para voltar a falar. Em **Áudio**, ajuste o jogo e as vozes dos amigos separadamente. **Silenciar tudo que ouço** só afeta a saída de som. Os volumes ficam salvos neste navegador.
+
+No PC, o mudo interrompe sua voz no KamiHub. Se outro aplicativo estiver reproduzindo a conversa no áudio do sistema, compartilhe a janela do jogo e escolha **Apenas o jogo/janela selecionado** na captura de áudio.
 
 ### Atividade no Discord
 

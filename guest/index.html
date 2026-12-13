@@ -50,7 +50,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles/guest.css?v=19" />
+    <link rel="stylesheet" href="./styles/guest.css?v=20" />
     <link rel="stylesheet" href="./styles/pad.css" />
     <link rel="stylesheet" href="./styles/pad-devices.css" />
   </head>
@@ -119,6 +119,10 @@
             />
           </label>
 
+          <label class="guest-mic-optin">
+            <input id="guest-join-mic" type="checkbox" autocomplete="off" />
+            Entrar com o microfone ligado
+          </label>
           <div class="guest-join-actions">
             <button id="guest-join-btn" type="submit" class="guest-btn guest-btn-primary">
               Entrar na Sala
@@ -204,7 +208,7 @@
       <div class="guest-main">
         <section class="guest-stage-wrap" aria-label="Palco de transmissão">
           <div id="guest-stage" class="guest-stage">
-            <video id="guest-video" class="guest-video" autoplay playsinline></video>
+            <video id="guest-video" class="guest-video" autoplay muted playsinline></video>
             <video id="guest-wp-video" class="guest-wp-video hidden" playsinline></video>
             <div id="guest-wp-caption" class="guest-wp-caption hidden" aria-live="polite"></div>
             <canvas id="guest-laser-canvas" class="guest-laser-canvas" aria-hidden="true"></canvas>
@@ -235,22 +239,45 @@
             </div>
           </div>
 
-          <div class="guest-dock" role="toolbar" aria-label="Controles de áudio, voz e palco">
-            <div class="guest-vol-group">
-              <span class="guest-vol-icon" aria-hidden="true">🔊</span>
-              <input
-                id="guest-volume-range"
-                class="guest-volume-range"
-                type="range"
-                min="0"
-                max="300"
-                step="5"
-                value="100"
-                aria-label="Volume do áudio da sala (0 a 300%)"
-              />
-              <span id="guest-volume-label" class="guest-volume-label">100%</span>
+          <dialog class="guest-audio-dialog" id="guest-audio-dialog" aria-labelledby="guest-audio-title">
+            <form method="dialog">
+              <h2 id="guest-audio-title">Áudio da sala</h2>
+              <button type="submit" class="guest-btn guest-btn-xs" autofocus>Fechar ×</button>
+            </form>
+            <div class="guest-audio-mic">
+              <div>
+                <strong>Meu microfone</strong>
+                <span id="guest-mic-state" role="status">Desligado</span>
+              </div>
+              <button id="guest-mic-toggle" class="guest-btn guest-btn-sm" type="button">Ligar</button>
             </div>
+            <div class="guest-audio-mix">
+              <div class="guest-audio-source">
+                <label for="guest-volume-range">Jogo ou filme</label>
+                <output for="guest-volume-range" id="guest-volume-label">100%</output>
+                <input id="guest-volume-range" type="range" min="0" max="300" step="5" value="100" />
+                <button type="button" id="guest-stream-mute" class="guest-btn guest-btn-sm" aria-pressed="false">Silenciar</button>
+              </div>
+              <div class="guest-audio-source">
+                <label for="guest-voice-range">Vozes dos amigos</label>
+                <output for="guest-voice-range" id="guest-voice-label">100%</output>
+                <input id="guest-voice-range" type="range" min="0" max="300" step="5" value="100" />
+                <button type="button" id="guest-voice-mute" class="guest-btn guest-btn-sm" aria-pressed="false">Silenciar</button>
+              </div>
+            </div>
+            <label class="guest-output-toggle">
+              <input type="checkbox" id="guest-output-mute" />
+              <span>Silenciar tudo que ouço<small>O microfone continua como está.</small></span>
+            </label>
+          </dialog>
 
+          <div class="guest-dock" role="toolbar" aria-label="Controles de áudio, voz e palco">
+            <div class="guest-audio-actions">
+              <button id="guest-audio-btn" class="guest-btn guest-btn-sm" type="button"
+                aria-haspopup="dialog" aria-controls="guest-audio-dialog">Áudio</button>
+              <button id="guest-mic-btn" class="guest-btn guest-btn-sm" type="button"
+                aria-pressed="false" title="Ligar microfone">Mic mudo</button>
+            </div>
             <div class="guest-dock-actions">
               <button
                 id="guest-pad-btn"
@@ -258,16 +285,6 @@
                 class="guest-btn guest-btn-sm"
                 title="Configurar toque, teclado ou controle físico"
               >Controle</button>
-              <button
-                id="guest-mic-btn"
-                type="button"
-                class="guest-btn guest-btn-sm"
-                aria-pressed="false"
-                title="Ativar ou silenciar microfone"
-              >
-                🎤 Voz
-              </button>
-
               <div class="guest-laser-group">
                 <button
                   id="guest-laser-btn"
@@ -403,6 +420,6 @@
     </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=096"></script>
+    <script type="module" src="./src/guest-app.js?v=097"></script>
   </body>
 </html>
