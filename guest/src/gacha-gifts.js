@@ -1,7 +1,14 @@
-import { ITEMS } from './gacha-catalog.js?v=110';
-import { worldCanvas } from './kami_world_assets.js?v=110';
+import { PAYOUTS } from './wardrobe-store.js?v=130';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=130';
+import { ITEMS, RARITIES } from './gacha-catalog.js?v=130';
+import { worldCanvas } from './kami_world_assets.js?v=130';
 
 const catalogue = new Map(ITEMS.map(i=>[i.id,i]));
+// Ao vivo só exibe um prêmio. As rotas de entrega continuam restritas ao inventário clássico.
+const broadcasts=new Map(catalogue);
+const tiers=Object.keys(RARITIES);
+for(const i of [...WEARABLES,...PLUSHIES])broadcasts.set(i.id,{...i,rarity:tiers[i.rarity-1]});
+PAYOUTS.forEach((coins,i)=>broadcasts.set('coin-'+(i+1),{label:'+'+coins+' Kami Coins',rarity:tiers[i]}));
 const sequence = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
 const hex = (s,n) => typeof s==='string' && s.length===n && /^[a-f0-9]+$/.test(s);
 const roomCode = s => typeof s==='string' && /^[A-Z0-9]{6}$/.test(s);
@@ -26,7 +33,7 @@ export function validParcels(v) {
 }
 export function validGiftPacket(p) {
   if(!hex(p?.id,32)) return false;
-  if(p.op==='live')return fields(p,'op','id','item') && catalogue.has(p.item);
+  if(p.op==='live')return fields(p,'op','id','item') && broadcasts.has(p.item);
   if(!sequence(p.seq)||p.seq===0)return false;
   if(p.op==='ack')return fields(p,'op','id','seq');
   return p.op==='give' && fields(p,'op','id','seq','item') && catalogue.has(p.item);
@@ -127,7 +134,7 @@ export function parcelChannel(ctx,{now=Date.now,makeId=unique}={}){
       if(recent.has(who+p.id)||!allow(who,'live'))return false;
       if(recent.size>=64)recent.delete(recent.keys().next().value);
       recent.set(who+p.id,true);
-      ctx.celebrate?.('live',catalogue.get(p.item),name);
+      ctx.celebrate?.('live',broadcasts.get(p.item),name);
       return true;
     }
     const parcels=read();
@@ -157,7 +164,7 @@ export function parcelChannel(ctx,{now=Date.now,makeId=unique}={}){
   }
   return {wrap,receive,sync,recipients,
     pending:who=>!!find(read(),who)?.pending,
-    liveSpin:item=>live()&&catalogue.has(item)&&ctx.send({op:'live',item,id:makeId()}),
+    liveSpin:item=>live()&&broadcasts.has(item)&&ctx.send({op:'live',item,id:makeId()}),
     destroy(){stopped=true;clearTimeout(timer);retries.clear();recent.clear();rates.clear()}};
 }
 
@@ -207,8 +214,11 @@ export function mountGifts(ctx){
     if(kind==='live'){
       const icon=worldCanvas({kind:'capsule',rarity:item.rarity,frame:fixed?3:0},2);
       notice.append(icon);
+      if(fixed&&item.slot)drawItem(icon,item.id);
       if(!fixed)for(const frame of [1,2,3])frames.push(setTimeout(()=>{
-        worldCanvas({kind:'capsule',rarity:item.rarity,frame},2,icon);
+        if(ctx.busy()||document.hidden)return stopFx();
+        if(frame===3&&item.slot)drawItem(icon,item.id);
+        else worldCanvas({kind:'capsule',rarity:item.rarity,frame},2,icon);
       },frame*160));
     }else node(notice,'div','box');
     const text=node(notice,'div','copy');

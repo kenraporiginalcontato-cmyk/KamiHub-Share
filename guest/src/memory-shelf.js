@@ -1,5 +1,8 @@
-import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=110';
-import { worldCanvas } from './kami_world_assets.js?v=110';
+import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=130';
+import { styleLocalPlushie } from './stage-assistant.js?v=130';
+import { PLUSHIES, drawLook } from './wardrobe-art.js?v=130';
+import { RARITIES } from './gacha-catalog.js?v=130';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=130';
 
 const BODIES = {auto:'Escolha da Kami',bunny:'Coelhinho',chibi:'Chibi',animal:'Bichinho',monster:'Monstrinho',robot:'Robô',ghost:'Fantasminha',object:'Objeto vivo'};
 const GENRES = ['Filme','Série','Anime','Jogo','Terror','Aventura','Romance','Comédia','Fantasia','Ficção científica','Co-op'];
@@ -61,6 +64,7 @@ export async function forgeMemory({title,genre,theme,body='auto',desktop=false,s
   if (signal?.aborted) return null;
   recipe ??= localPlushie(title,genre,theme,variation,64);
   if (body!=='auto') recipe = {...recipe,body};
+  if (origin==='local') recipe = styleLocalPlushie(recipe,title);
   return {recipe,origin};
 }
 
@@ -104,7 +108,7 @@ export function shelfCollection(ctx, onArrival, now=Date.now) {
   }
   function reward(session) {
     const last = ctx.session();
-    if (!session?.ended || !last?.ended || !session.id || last.id!==session.id || rewarded.has(session.id)) return;
+    if (!session?.ended || !last?.ended || !(last.durationSec>=60) || !session.id || last.id!==session.id || rewarded.has(session.id)) return;
     rewarded.add(session.id);
     ctx.award('session:'+session.id);
   }
@@ -192,52 +196,95 @@ export function mountShelf(ctx) {
     root.replaceChildren(...parts,status);
     ctx.panel.scrollTop=0;
   }
+  let filter='all';
   function list() {
-    const s=collection.current();
+    const s=collection.current(), w=wardrobe(ctx.profile);
+    const memories=s.items.map(item=>({target:'memory:'+item.id,item,name:item.title,subject:{recipe:item.recipe}}));
+    const myths=ctx.profile.get('gacha').myths.map(m=>({target:'myth:'+m.id,name:m.name,rarity:5,subject:{recipe:m.recipe}}));
+    const bought=PLUSHIES.filter(p=>w.owned.includes(p.id)).map(p=>({
+      target:'plush:'+p.id,name:p.label,rarity:p.rarity,subject:{plush:p.id}
+    }));
+    const all=[...memories,...myths,...bought];
     const head=node('div','ms-head');
-    head.append(node('h3','','Estante de pelúcias'),button('new','+ Gerar pelúcia',()=>generate(),'ms-primary'));
-    const grid=node('div','ms-grid');
+    head.append(node('h3','','Estante de pelúcias'),button('new','+ Gerar pelúcia',generate,'ms-primary'));
     const parts=[head];
+    if(ctx.living?.controls)parts.push(ctx.living.controls);
     for (const {name,item} of collection.inbox.values()) {
       const b=button('',name+' compartilhou “'+item.title+'”',()=>detail(item,{from:name}),'ms-inbox');
       b.prepend(plush(item.recipe));
       parts.push(b);
     }
-    const pages=Math.max(1,Math.ceil(s.items.length/8));
+    const groups={all:['Todas',all],memory:['Memórias',memories],catalog:['Coleção',[...myths,...bought]],
+      stage:['Palco',w.stage.map(t=>all.find(x=>x.target===t)).filter(Boolean)]};
+    if(all.length){
+      const bar=node('div','ms-groups');
+      for(const [id,[name,entries]] of Object.entries(groups)){
+        const tab=button('filter-'+id,name+' '+entries.length+(id==='stage'?'/6':''),()=>{filter=id;page=0;list()});
+        tab.setAttribute('aria-pressed',String(filter===id));
+        bar.append(tab);
+      }
+      parts.push(bar);
+    }
+    const entries=groups[filter][1];
+    const grid=node('div','ms-cabinet');
+    const pages=Math.max(1,Math.ceil(entries.length/8));
     page=Math.min(page,pages-1);
-    if (!s.items.length && !collection.inbox.size) {
-      const intro=node('div','ms-empty');
-      const rabbit=localPlushie('Coelhinho da Lua','Aventura',ctx.getTheme(),3);
-      intro.append(plush(rabbit),node('h4','','Uma lembrança da sua sessão'),
-        node('p','','Escolha um título para criar a primeira pelúcia. Marque até duas favoritas para acompanhar seu mascote.'));
+    if(!entries.length) {
+      const intro=node('section','ms-empty');
+      const examples=node('div','ms-examples');
+      for(const id of ['urso-polar','coelho','dragao'])examples.append(drawLook(node('canvas'),{plush:id}));
+      const copy={
+        all:['Sua coleção começa aqui','Gere uma lembrança com a Kami ou escolha uma pelúcia na loja.'],
+        stage:['Escolha a turma do Palco','Volte em Todas e marque até seis pelúcias com o botão + Palco.'],
+        memory:['Guarde uma lembrança','Use Gerar pelúcia e conte à Kami o que vocês jogaram ou assistiram.'],
+        catalog:['Adote uma pelúcia','Encontre as 30 pelúcias da coleção na loja e na Gachapon.']
+      }[filter];
+      const actions=node('div','ms-actions');
+      actions.append(button('visit','Ver pelúcias',()=>ctx.openTab('shop',{filter:'plush'})),button('machine','Gachapon',()=>ctx.openTab('gacha')));
+      intro.append(examples,node('h4','',copy[0]),node('p','',copy[1]),actions);
       parts.push(intro);
     }
-    for (const item of s.items.slice(page*8,page*8+8)) {
-      const b=button('','',()=>detail(item),'ms-item');
-      const slot=node('span','ms-slot');
-      slot.append(worldCanvas({kind:'shelf',theme:item.recipe.theme}),plush(item.recipe));
-      if (s.favorites.includes(item.id)) slot.append(node('span','ms-star','★'));
-      b.append(slot,node('span','ms-name',item.title));
-      b.title=item.title;
-      grid.append(b);
+    for(const {name,item,subject,target,rarity} of entries.slice(page*8,page*8+8)){
+      const active=w.stage.includes(target);
+      const card=node('article','ms-tile');
+      card.dataset.target=target;
+      card.dataset.rarity=String(rarity||0);
+      const dress=()=>ctx.openTab('pet',{target});
+      const b=button('','',item?()=>detail(item):dress,'ms-item');
+      const badge=node('span','ms-rarity',rarity?Object.values(RARITIES)[rarity-1]:'Memória');
+      if (item && s.favorites.includes(item.id)) b.append(node('span','ms-star','★'));
+      b.append(badge,drawLook(node('canvas'),subject,w.looks[target]),node('span','ms-label',name));
+      b.title=name;
+      const actions=node('div','ms-tools');
+      const stage=button('',active?'✓ Palco':'+ Palco',()=>{
+        if(!toggleStage(ctx.profile,target))return ctx.notify(!active && w.stage.length>=6?'O Palco tem seis lugares. Retire uma pelúcia antes de incluir outra.':'Não foi possível salvar a seleção.');
+        const y=ctx.panel.scrollTop;
+        list();ctx.panel.scrollTop=y;
+      },'ms-stage');
+      stage.setAttribute('aria-pressed',String(active));
+      const wear=button('','Vestir',dress,'ms-dress');
+      wear.setAttribute('aria-label','Vestir '+name);
+      actions.append(wear,stage);
+      card.append(b,actions);
+      grid.append(card);
     }
-    if (grid.children.length) parts.push(grid);
-    if (pages>1) {
+    if(grid.children.length)parts.push(grid);
+    if(pages>1){
       const pager=node('div','ms-actions');
       const prev=button('prev','Anterior',()=>{page--;list()});
       const next=button('next','Próxima',()=>{page++;list()});
-      prev.disabled=!page; next.disabled=page===pages-1;
+      prev.disabled=!page;next.disabled=page===pages-1;
       pager.append(prev,node('span','',(page+1)+' / '+pages),next);
       parts.push(pager);
     }
     show('list',...parts);
   }
-  function generate() {
+  function generate(suggestedTitle) {
     const s=ctx.session();
     const head=node('div','ms-head');
     head.append(button('back','‹ Estante',list),node('h3','','Pelúcia da sessão'));
     const form=node('form','ms-form');
-    const title=input(initialTitle(s?.title||ctx.getTitle()),120,'Nome do filme, série, anime ou jogo');
+    const title=input(initialTitle(typeof suggestedTitle === 'string' ? suggestedTitle : s?.title||ctx.getTitle()),120,'Nome do filme, série, anime ou jogo');
     title.required=true;
     const genre=fillSelect(GENRES.map(g=>[g,g]),s?.kind==='coop'?'Jogo':'Filme');
     const body=fillSelect(Object.entries(BODIES),'auto');
@@ -284,7 +331,8 @@ export function mountShelf(ctx) {
     const head=node('div','ms-head');
     head.append(button('back','‹ Estante',list),node('span','ms-date',new Date(item.date).toLocaleDateString('pt-BR')));
     const preview=node('div','ms-preview');
-    preview.append(plush(item.recipe));
+    const target='memory:'+item.id;
+    preview.append(saved ? drawLook(node('canvas'),{recipe:item.recipe},wardrobe(ctx.profile).looks[target]) : plush(item.recipe));
     const card=node('div','ms-card');
     card.append(node('small','',item.genre+(from?' · De '+from:origin==='ai'?' · Kami AI':origin==='local'?' · Forja local':'')),
       node('h3','',item.title));
@@ -297,7 +345,7 @@ export function mountShelf(ctx) {
       if (!collection.save(item)) {
         status.textContent=collection.current().items.length>=ITEMS?'A estante está cheia. O PNG continua disponível.':'Não consegui salvar. Confira o espaço no dispositivo.';return;
       }
-      page=0;
+      page=0; filter='all';
       detail(item);
       status.textContent='Pelúcia guardada!';
     },'ms-primary'));
@@ -308,7 +356,7 @@ export function mountShelf(ctx) {
         detail(item);
       });
       b.setAttribute('aria-pressed',String(fav));
-      actions.append(b);
+      actions.append(b,button('dress','Vestir',()=>ctx.openTab('pet',{target})));
     }
     if (origin) actions.append(button('vary','Outra versão',e=>make(item,body,session,e.currentTarget)));
     if (from) actions.append(button('decline','Dispensar',()=>{collection.dismiss(item.id);list();}));
@@ -330,7 +378,7 @@ export function mountShelf(ctx) {
     receive:collection.receive,
     sync(){},
     refresh(){},
-    open(options={}){ if (options?.generate) generate(); else list(); },
+    open(options={}){ if (options?.generate) generate(options.title); else {filter='all';page=0;list()} },
     destroy(){disposed=true;task?.abort();collection.inbox.clear();root.remove();}
   };
 }

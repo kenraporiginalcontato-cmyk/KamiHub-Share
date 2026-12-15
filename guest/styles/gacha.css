@@ -65,13 +65,142 @@
   @keyframes gg-pop {0%{transform:scale(.45) rotate(-10deg)} 70%{transform:scale(1.08)} 100%{transform:scale(1)}}
 }
 @container (max-width:560px) {
-  .gg-machines {grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
-  .gg-machines button {grid-column:span 2;padding:6px 3px;font-size:13px}
-  .gg-machines button:nth-child(n+4){grid-column:span 3}
   .gg-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .gg-split {grid-template-columns:100%;gap:9px}
   .gg-content {gap:7px}
   .gg-showcase {min-height:128px}
   .gg-showcase canvas {width:114px}
   .gg-showcase[data-rarity] canvas {width:96px}
+}
+.gg-root { gap:10px; font-size:14px; font-family:'Cascadia Mono',Consolas,monospace }
+.gg-root .gg-mini,.gg-root .gg-coin { image-rendering:pixelated;object-fit:contain;aspect-ratio:1 }
+.gg-machines button { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;padding:4px;gap:5px }
+.gg-machines button .gg-mini { width:34px }
+.gg-machines button small { width:100% }
+.gg-arcade {
+  display:grid; grid-template-columns:minmax(0,42%) minmax(0,1fr); gap:18px;
+  border:2px solid #080716;padding:10px 14px 10px 10px;box-shadow:inset 0 0 0 1px #645075,inset 0 -4px #151126;
+  background:linear-gradient(140deg,#342343,#201932 65%);
+}
+.gg-cabinet {
+  --rim:#251531;
+  display:grid;min-height:256px;border:2px solid #0a0916;
+  box-shadow:0 2px 0 #674866,inset 0 0 0 2px #e57d68,inset 0 0 0 6px #943e57,inset 0 0 0 8px var(--rim);
+  background:repeating-linear-gradient(45deg,#0000 0 16px,#341a401c 16px 32px),radial-gradient(ellipse at 50% 50%,var(--gg-glow),#171431);
+  padding:9px;
+}
+.gg-shelf {
+  display:grid; position:relative; isolation:isolate; overflow:hidden;
+  background:
+    radial-gradient(circle at 18% 46%,#ffd375 0 2px,transparent 2px),
+    radial-gradient(circle at 85% 30%,#fffdd7 0 1px,transparent 2px),
+    radial-gradient(circle at 78% 57%,#bfb5fd 0 2px,transparent 2px),
+    radial-gradient(circle at 10% 24%,#f9adba 0 2px,transparent 2px),
+    repeating-conic-gradient(from 0deg at 50% 60%,#ffb06410 0 12deg,transparent 12deg 24deg);
+}
+.gg-shelf::before,.gg-shelf::after {content:"";position:absolute;inset:0 0 auto;height:10px;z-index:-1}
+.gg-shelf::before {
+  background:radial-gradient(ellipse at 50% 50%,#fff7be 0 18%,#ef9652 19% 30%,#0000 31%) center / 16px 10px repeat-x, #401e42;
+  border-bottom:2px solid #221126;
+}
+.gg-shelf::after {
+  inset:auto 0 0;height:16%; background:
+  repeating-linear-gradient(110deg,transparent 0 34px,#69344b 34px 37px),
+  linear-gradient(#fcbd83 0 3px,#c67755 3px 22%,#ad5751 22% 50%,#672b47 50% 56%,#8e4255 56% 75%,#512746 75%);
+  border-top:3px solid #351735;
+}
+.gg-display {position:relative;display:grid;place-items:center}
+.gg-display canvas {image-rendering:pixelated}
+.gg-device,.gg-capsule {width:min(72%,192px);height:auto;filter:drop-shadow(0 5px #36183882)}
+.gg-display canvas:nth-last-child(-n+2) {position:absolute;width:min(20%,58px);bottom:3%;right:3%}
+.gg-display canvas:last-child {left:3%;bottom:5%}
+.gg-jackpot {
+  position:absolute;top:8%;right:2%;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:26%;text-align:center;
+  color:#fff3b7;background:#571d3d;padding:2px 6px 2px 3px;outline:2px solid #160e2c;
+  box-shadow:inset 0 0 0 1px #ffb481,0 4px #170e2c; font-size:12px;
+}
+.gg-jackpot img { width:20px }
+.gg-console {display:grid;gap:9px;align-content:center;padding-block:6px}
+.gg-banner,.gg-reward {display:flex;align-items:center;gap:6px;justify-content:space-between}
+.gg-reward {font-size:13px;color:var(--gg-mist);flex-wrap:wrap}
+.gg-banner small {color:var(--gg-shine);white-space:nowrap}
+.gg-samples {display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.gg-sample {
+  display:grid;place-items:center;background:linear-gradient(#141125,#342345);border:2px solid #130d23;
+  box-shadow:inset 0 -3px #63467b,0 1px #5d4269;padding:3px;
+}
+.gg-sample canvas {width:min(100%,40px)}
+.gg-sample span {line-height:1.1;font-size:13px;margin-bottom:3px}
+.gg-catalog {border:2px solid #0a0819;background:#241d39;box-shadow:inset 0 0 0 1px #514366;padding:3px 9px 4px}
+.gg-catalog summary {cursor:pointer;line-height:32px;color:var(--gg-shine)}
+.gg-catalog small {float:right;font-size:12px}
+.gg-sheet {display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;padding-bottom:5px}
+.gg-root .gg-sheet button {position:relative;display:grid;place-items:center;padding:2px;box-shadow:inset 0 -2px currentColor;min-height:40px;background:#141126}
+.gg-sheet .gg-mini {width:100%;height:auto}
+.gg-sheet span {position:absolute;top:0;right:0;line-height:16px;width:16px;text-align:center;background:#0d473f;color:#86ffe5}
+.gg-root .gg-sheet button:hover {background:#312e55}
+@container (max-width:780px) {.gg-sheet{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@container (max-width:425px) {
+  .gg-sheet{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .gg-catalog small {float:none;display:block;line-height:1.2;margin-bottom:7px}
+}
+.gg-meter { display:grid;gap:4px;grid-template-columns:repeat(10,minmax(0,1fr));padding:1px 0 3px }
+.gg-meter span { display:grid;place-items:center;height:12px;border:1px solid #0c0921;box-shadow:inset 0 -2px #101028;line-height:10px;font-size:14px;background:#553d64;color:#ffde95 }
+.gg-meter span:nth-child(5) {background:#823dbe;color:#fff}
+.gg-meter span:nth-child(10) {background:#ed9e59;color:#421f4d}
+.gg-meter .gg-filled {background:#4adaad}
+.gg-vouchers {color:#ffec8a}
+.gg-turns {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gg-turns button {display:grid;gap:2px;padding:6px 2px}
+.gg-turns button strong {font:800 18px/1.15 Consolas,monospace}
+.gg-turns button small {color:inherit;font-size:12px}
+.gg-root button.gg-bundle {color:#150e25;background:#77e4cc;box-shadow:inset 0 -3px #38888d,inset 0 2px #c1ffe8}
+.gg-root button:enabled:active {transform:translateY(1px)}
+.gg-root .gg-check {min-height:26px;font-size:13px}
+.gg-root .gg-check input {flex:none}
+.gg-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.gg-rules[open] {flex-basis:100%}
+.gg-rules summary {display:list-item;line-height:30px;min-height:30px}
+.gg-rules p {line-height:1.45;font-family:system-ui,sans-serif}
+.gg-prizes {display:grid;gap:6px;justify-content:center;grid-template-columns:minmax(0,300px)}
+.gg-batch {grid-template-columns:repeat(5,minmax(0,1fr))}
+.gg-prize {display:flex;flex-direction:column;text-align:center;gap:7px;padding:6px;background:var(--gg-base);border:2px solid #08071b}
+.gg-prize {--gg-center:var(--gg-glow)}
+.gg-prize .gg-showcase {
+  --gg-center:inherit;
+  border:7px solid transparent;
+  border-image:url("../assets/wardrobe/prize-frame.png") 11 / 11px;
+  image-rendering:pixelated;
+}
+.gg-prize :is(.gg-mini,.gg-coin) {width:min(88%,180px)}
+.gg-prize :is(h4,small) {color:inherit}
+.gg-prize .gg-primary {margin-top:auto}
+.gg-batch .gg-showcase {min-height:96px}
+.gg-batch h4 {font-size:16px;overflow-wrap:anywhere}
+.gg-log {display:grid;gap:4px}
+.gg-entry {display:grid;grid-template-columns:52px 1fr auto;align-items:center;background:var(--gg-base);padding:5px 10px;gap:8px}
+.gg-entry>span:nth-child(2) {display:grid}
+.gg-entry :is(canvas,img) {width:48px}
+@container (max-width:680px) {
+  .gg-arcade {gap:10px;padding:8px}
+  .gg-machines button {gap:1px;flex-direction:column;align-items:center;font-size:12px;align-content:center}
+  .gg-batch {grid-template-columns:repeat(3,1fr)}
+  .gg-root .gg-console h4 {font-size:18px}
+}
+@container (max-width:560px) {
+  .gg-arcade {grid-template-columns:minmax(0,1fr);gap:6px}
+  .gg-cabinet {min-height:160px}
+  .gg-device,.gg-capsule {width:130px;margin:8px 0 3px}
+  .gg-shelf .gg-jackpot {width:67px;top:12%;right:3%;font-size:11px}
+  .gg-display canvas:nth-last-child(-n+2) {width:42px}
+  .gg-sample canvas {width:min(100%,31px)}
+  .gg-sample span {font-size:12px}
+  .gg-console {padding:0;gap:6px}
+  .gg-machines {gap:2px}
+  .gg-machines button {padding:2px 1px;font-size:11px}
+  .gg-batch {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gg-entry {font-size:12px;grid-template-columns:36px 1fr auto;padding:4px}
+  .gg-entry :is(canvas,img) {width:36px}
+  .gg-footer {display:grid;grid-template-columns:100%}
+  .gg-root .gg-check {min-height:34px}
 }

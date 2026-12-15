@@ -1,0 +1,112 @@
+/* Mesmas fontes e recortes no desktop e no Link Web, inclusive sem rede. */
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("../assets/type/pressstart2p.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "VT323";
+  src: url("../assets/type/vt323.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --kh-frame: url("../assets/interface/frame.png");
+  --kh-hero: url("../assets/interface/hero-frame.png");
+  --kh-gem: url("../assets/interface/filigree.png");
+  --kh-cut: inset 0 2px #fff2, inset 0 -3px #0004, 0 2px var(--contorno);
+  --kh-ink: color-mix(in srgb, var(--noite) 80%, #120f26);
+  --kh-edge: color-mix(in srgb, var(--borda) 72%, #b7a4ee);
+}
+.kh-glyph {
+  flex: none;
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.kh-pair { background-image: url("../assets/interface/pair.png"); }
+.kh-modes { background-image: url("../assets/interface/modes.png"); }
+.kh-games { background-image: url("../assets/interface/games.png"); }
+.kh-cinema { background-image: url("../assets/interface/cinema.png"); }
+.kh-library { background-image: url("../assets/interface/library.png"); }
+.kh-voice { background-image: url("../assets/interface/voice.png"); }
+/* O próprio campo continua focável e recebe o clique, sem controles duplicados. */
+html body input[type="checkbox"] {
+  --kh-off: url("../assets/interface/check-off.png");
+  --kh-on: url("../assets/interface/check-on.png");
+  --kh-width: 20px;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline-block;
+  flex: none;
+  position: static !important;
+  vertical-align: middle;
+  margin: 0;
+  padding: 0 !important;
+  box-sizing: border-box;
+  width: var(--kh-width) !important;
+  min-width: var(--kh-width) !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent var(--kh-off) center / 100% 100% no-repeat !important;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+html body input[type="checkbox"]:is([role="switch"], #room-bell, #auto-accept-pad-toggle,
+    #jail-toggle, #guest-join-mic, #settings-eco-toggle) {
+  --kh-width: 37px;
+  --kh-off: url("../assets/interface/switch-off.png");
+  --kh-on: url("../assets/interface/switch-on.png");
+}
+html body input[type="checkbox"]:checked { background-image: var(--kh-on) !important; }
+html body input[type="checkbox"]:disabled { opacity: .55 !important; cursor: not-allowed; }
+html body input[type="checkbox"][hidden] { display: none !important; }
+html body select:not([multiple]):not([size]):not(.guest-laser-color) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: 28px !important;
+  background-image: url("../assets/interface/chevron.png") !important;
+  background-size: 14px 10px !important;
+  background-position: right 8px center !important;
+  background-repeat: no-repeat !important;
+  image-rendering: pixelated;
+  border-radius: 0;
+  cursor: pointer;
+}
+html body :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffe887) !important;
+  outline-offset: 2px;
+}
+html body :is(.btn, .guest-btn):not(:disabled):not(:active) { box-shadow: var(--kh-cut); }
+html body :is(.btn, .guest-btn):active:not(:disabled) {
+  box-shadow: inset 0 3px #0005;
+  transform: translateY(2px);
+}
+@media (hover: hover) {
+  html body input[type="checkbox"]:not(:disabled):hover { outline: 1px solid var(--ouro); }
+  :is(.btn, .guest-btn):not(:disabled):hover { border-color: var(--kh-edge); }
+}
+@media (forced-colors: active) {
+  html body input[type="checkbox"], html body select { forced-color-adjust: none; }
+}
+
+#social-toolbar .cfx-options { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+#social-toolbar .cfx-option {
+  background: var(--kh-ink);
+  box-shadow: inset 0 0 0 1px var(--borda);
+  padding: 6px 10px;
+  gap: 10px;
+  min-height: 36px;
+  font: 18px/1.05 var(--fonte-texto);
+}
+#social-toolbar .cfx-tool { font: 18px/1.1 var(--fonte-texto); }
+#social-toolbar .cfx-option:has(input:checked) { color: var(--ciano); }
+#social-toolbar .cfx-option:focus-within:not(:has(:focus-visible)) { outline: 0; }
+.guest-join-view, .guest-room-view { -webkit-tap-highlight-color: transparent; }

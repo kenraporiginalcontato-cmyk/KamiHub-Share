@@ -1,0 +1,129 @@
+/* Vitrine de cartuchos • os dois clientes usam a mesma folha e filtros. */
+#kami-games-dialog:has(.game-hub), #party-dialog:has(.game-hub) {
+  --gh-base:color-mix(in srgb, var(--painel,#191733) 52%, #16142c);
+  --gh-light:var(--ouro,#ffdb8a);
+  width:min(1170px,96vw);
+  padding:0;
+  max-height:95dvh;
+  box-sizing:border-box;
+  color:#f8f4ff;
+  background:var(--gh-base);
+  border:2px solid #0b081a;
+  box-shadow:inset 0 0 0 2px #70618a,0 0 0 2px #9a82b0,0 10px 0 #08061580,0 22px 64px #060317b0;
+}
+#kami-games-dialog:has(.game-hub)::backdrop { background:#070617b5 }
+#kami-games-dialog:has(.game-hub) > header {
+  margin:2px;
+  padding:9px 15px;
+  background:linear-gradient(100deg,#5a4383,transparent 85%), repeating-linear-gradient(-45deg,#251f3c 0 5px,#2d2743 5px 9px);
+  border-bottom:2px solid #0c081d;
+}
+#kami-games-dialog:has(.game-hub) > header strong {
+  display:flex;align-items:center;gap:13px;
+  font:800 20px/1.1 'Trebuchet MS',sans-serif;color:var(--gh-light);text-shadow:0 2px #321c3b;
+}
+#kami-games-dialog:has(.game-hub) > header strong::before {
+  content:'';display:block;width:4px;height:4px;margin:0 10px;background:#fff2b7;
+  box-shadow:0 -8px #ffbd59,-4px -4px #ffbd59,0 -4px #fff4c2,4px -4px #ffbd59,-8px 0 #ffbd59,-4px 0 #fff4c2,4px 0 #ffd570,8px 0 #ffbd59,-4px 4px #ffbd59,0 4px #ffd570,4px 4px #f59151,0 8px #f59151;
+}
+#kami-games-dialog:has(.game-hub) #kami-games, #party-dialog:has(.game-hub) #party-content { padding:0;margin:0;display:block }
+#party-dialog:has(.game-hub) #party-footer { display:none }
+.game-hub {
+  padding:12px 15px;
+  font:500 14px/1.2 'Segoe UI',sans-serif;
+  container-type:inline-size;
+  text-align:left;
+}
+.game-hub .gh-filters { display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px }
+.game-hub .gh-filter {
+  display:inline-flex;align-items:center;justify-content:center;flex:auto;
+  min-height:35px;padding:7px;
+  font:700 14px/1.15 'Segoe UI',sans-serif;
+  background:#302846;color:#e5daf8;border:1px solid #63537e;
+  box-shadow:inset 0 -3px #1d1732,0 2px #0c081a;
+  cursor:pointer;
+}
+.game-hub .gh-filter:hover { background:#4e3e6f }
+.game-hub .gh-filter[aria-pressed=true] {
+  background:var(--gh-light);color:#291725;border-color:#ffe8ab;
+  box-shadow:inset 0 -3px #d79045,0 2px #0c081a;
+}
+.game-hub #party-picker.gh-grid {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  max-height:calc(95dvh - 176px);min-height:90px;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-color:#766291 #100e20;padding:3px 3px 5px;
+}
+.game-hub #party-picker.gh-grid .gh-card {
+  --ink:#ffd478;
+  display:grid;grid-template-columns:72px 1fr;
+  align-items:center;gap:11px;position:relative;
+  min-width:0;padding:11px;text-align:left;
+  font:inherit;text-transform:none;letter-spacing:normal;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 12%,#201e35),#24213c 75%);
+  color:#fff;border:1px solid color-mix(in srgb,var(--ink) 35%,#38324c);
+  box-shadow:0 3px #080715,inset 0 -3px #171426,inset 0 1px #ffffff15;
+  cursor:pointer;
+}
+.game-hub #party-picker.gh-grid .gh-card[data-color=jade] {--ink:#85f0b3}
+.game-hub #party-picker.gh-grid .gh-card[data-color=iris] {--ink:#c6a3ff}
+.game-hub #party-picker.gh-grid .gh-card[data-color=rose] {--ink:#ff9cbb}
+.game-hub #party-picker.gh-grid .gh-card[data-color=aqua] {--ink:#85e6ff}
+.game-hub #party-picker.gh-grid .gh-card[hidden] {display:none}
+.game-hub #party-picker.gh-grid .gh-card:hover {
+  border-color:var(--ink);background-color:#48365a;
+  box-shadow:inset 0 0 0 1px var(--ink),0 3px #0d0d20;
+}
+.game-hub #party-picker.gh-grid .gh-card:active {transform:translateY(2px);box-shadow:inset 0 3px #171426}
+.game-hub button:focus-visible {outline:2px solid #fff;outline-offset:1px}
+.game-hub button:disabled {cursor:wait;opacity:.68}
+.gh-tile {
+  display:grid;place-items:center;width:72px;height:72px;
+  background:repeating-linear-gradient(-45deg,transparent 0 4px,#f8f6ff08 4px 7px),
+    linear-gradient(#17132a 30%,color-mix(in srgb,var(--ink) 28%,#17132a));
+  box-shadow:inset 0 0 0 2px #0d0b20,0 2px #ffffff17;
+  clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+}
+.gh-art {
+  display:block;width:100%;height:100%;
+  image-rendering:pixelated;background:url('../assets/jogos/cartuchos.png') no-repeat;
+  background-size:400% 400%;
+}
+.gh-detail {display:grid;grid-template-rows:auto 1fr auto;gap:4px;height:100%;align-content:center}
+.gh-name {font:700 15px/1.12 'Trebuchet MS',sans-serif;color:var(--ink);text-shadow:0 1px #070b1e}
+.gh-copy {color:#e1ddee;font-size:13px;line-height:1.22}
+.gh-tags {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font:700 12px/1.3 'Segoe UI',sans-serif}
+.gh-players {color:#f7f1ff}
+.gh-pc {color:#c3b4dd}
+.gh-reward {display:flex;align-items:center;gap:4px;color:#ffdc86}
+.gh-reward::before {
+  content:'';width:15px;height:15px;background:url('../assets/wardrobe/coin.png') center/contain no-repeat;image-rendering:pixelated;
+}
+.gh-footer {display:flex;align-items:center;gap:12px;margin:9px 3px 0;color:#d5c9ef;font-size:13px}
+.gh-count {font-weight:bold;white-space:nowrap;color:var(--gh-light)}
+@container (max-width:1040px) {
+  .game-hub #party-picker.gh-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:800px) {
+  .game-hub #party-picker.gh-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:550px) {
+  .game-hub #party-picker.gh-grid {max-height:calc(95dvh - 226px);gap:8px}
+  .game-hub #party-picker.gh-grid .gh-card {grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:5px;padding:8px 6px 10px;text-align:center}
+  .gh-tile {justify-self:center}
+  .gh-tags {justify-content:center}
+  #party-dialog .game-hub .gh-filters {display:grid;grid-template-columns:1fr 1fr}
+  .game-hub .gh-filter {font-size:13px;min-height:38px}
+  .gh-footer {font-size:12px;gap:8px}
+}
+@container (max-width:323px) {
+  .game-hub #party-picker.gh-grid {grid-template-columns:1fr}
+  .game-hub #party-picker.gh-grid .gh-card {grid-template-columns:72px 1fr;grid-template-rows:auto;text-align:left;padding:9px}
+  .gh-tags {justify-content:flex-start}
+}
+@media(max-width:620px) { .game-hub {padding:9px} }
+@media(max-height:520px) {
+  .game-hub {padding:5px 10px}
+  .game-hub .gh-filters {margin-bottom:5px}
+  .game-hub #party-picker.gh-grid {max-height:calc(95dvh - 166px)}
+  .game-hub #party-picker.gh-grid .gh-card {padding:7px}
+}

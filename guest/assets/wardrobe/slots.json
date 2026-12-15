@@ -1,0 +1,402 @@
+{
+  "gorro": [
+    "head",
+    "natal",
+    1
+  ],
+  "bruxa": [
+    "head",
+    "terror",
+    2
+  ],
+  "fone": [
+    "head",
+    "arcade",
+    3
+  ],
+  "boina": [
+    "head",
+    "cinema",
+    1
+  ],
+  "lunar": [
+    "head",
+    "aurora",
+    4
+  ],
+  "coroa": [
+    "head",
+    "natal",
+    4
+  ],
+  "cartola": [
+    "head",
+    "terror",
+    3
+  ],
+  "bone": [
+    "head",
+    "arcade",
+    1
+  ],
+  "cowboy": [
+    "head",
+    "cinema",
+    2
+  ],
+  "guirlanda": [
+    "head",
+    "aurora",
+    5
+  ],
+  "neve": [
+    "face",
+    "natal",
+    3
+  ],
+  "redondo": [
+    "face",
+    "terror",
+    1
+  ],
+  "neon": [
+    "face",
+    "arcade",
+    4
+  ],
+  "filme": [
+    "face",
+    "cinema",
+    2
+  ],
+  "monoculo": [
+    "face",
+    "aurora",
+    3
+  ],
+  "bandaid": [
+    "face",
+    "natal",
+    1
+  ],
+  "mascara": [
+    "face",
+    "terror",
+    4
+  ],
+  "escuro": [
+    "face",
+    "arcade",
+    1
+  ],
+  "smoking": [
+    "outfit",
+    "cinema",
+    4
+  ],
+  "kimono": [
+    "outfit",
+    "aurora",
+    4
+  ],
+  "sueter": [
+    "outfit",
+    "natal",
+    2
+  ],
+  "mago": [
+    "outfit",
+    "terror",
+    3
+  ],
+  "jaqueta": [
+    "outfit",
+    "arcade",
+    3
+  ],
+  "colete": [
+    "outfit",
+    "cinema",
+    1
+  ],
+  "pijama": [
+    "outfit",
+    "aurora",
+    2
+  ],
+  "avental": [
+    "outfit",
+    "natal",
+    2
+  ],
+  "gargantilha": [
+    "neck",
+    "terror",
+    2
+  ],
+  "faixa": [
+    "neck",
+    "arcade",
+    2
+  ],
+  "laco": [
+    "neck",
+    "cinema",
+    1
+  ],
+  "pingente": [
+    "neck",
+    "aurora",
+    3
+  ],
+  "sino": [
+    "neck",
+    "natal",
+    1
+  ],
+  "lenco": [
+    "neck",
+    "terror",
+    1
+  ],
+  "listras": [
+    "neck",
+    "arcade",
+    2
+  ],
+  "gola": [
+    "neck",
+    "cinema",
+    1
+  ],
+  "estrela": [
+    "ears",
+    "aurora",
+    1
+  ],
+  "cereja": [
+    "ears",
+    "natal",
+    2
+  ],
+  "lua": [
+    "ears",
+    "terror",
+    2
+  ],
+  "raio": [
+    "ears",
+    "arcade",
+    1
+  ],
+  "argola": [
+    "ears",
+    "cinema",
+    1
+  ],
+  "cristal": [
+    "ears",
+    "aurora",
+    2
+  ],
+  "coracao": [
+    "ears",
+    "natal",
+    1
+  ],
+  "morcego": [
+    "ears",
+    "terror",
+    1
+  ],
+  "controle": [
+    "extra",
+    "arcade",
+    2
+  ],
+  "pipoca": [
+    "extra",
+    "cinema",
+    2
+  ],
+  "varinha": [
+    "extra",
+    "aurora",
+    4
+  ],
+  "asas": [
+    "extra",
+    "natal",
+    5
+  ],
+  "abobora": [
+    "extra",
+    "terror",
+    2
+  ],
+  "lamen": [
+    "extra",
+    "arcade",
+    3
+  ],
+  "cafe": [
+    "extra",
+    "cinema",
+    2
+  ],
+  "aura": [
+    "extra",
+    "aurora",
+    4
+  ],
+  "urso-polar": [
+    "plush",
+    "natal",
+    1
+  ],
+  "aboborinha": [
+    "plush",
+    "terror",
+    1
+  ],
+  "pixel": [
+    "plush",
+    "arcade",
+    1
+  ],
+  "panda": [
+    "plush",
+    "cinema",
+    1
+  ],
+  "baleia": [
+    "plush",
+    "aurora",
+    1
+  ],
+  "raposa-neve": [
+    "plush",
+    "natal",
+    2
+  ],
+  "corvo": [
+    "plush",
+    "terror",
+    2
+  ],
+  "sapo": [
+    "plush",
+    "arcade",
+    2
+  ],
+  "capivara": [
+    "plush",
+    "cinema",
+    2
+  ],
+  "arraia": [
+    "plush",
+    "aurora",
+    2
+  ],
+  "coruja": [
+    "plush",
+    "natal",
+    3
+  ],
+  "vampiro": [
+    "plush",
+    "terror",
+    3
+  ],
+  "lince": [
+    "plush",
+    "arcade",
+    3
+  ],
+  "guaxinim": [
+    "plush",
+    "cinema",
+    3
+  ],
+  "axolote": [
+    "plush",
+    "aurora",
+    3
+  ],
+  "rena": [
+    "plush",
+    "natal",
+    4
+  ],
+  "fantasma": [
+    "plush",
+    "terror",
+    4
+  ],
+  "robo": [
+    "plush",
+    "arcade",
+    4
+  ],
+  "leao": [
+    "plush",
+    "cinema",
+    4
+  ],
+  "unicornio": [
+    "plush",
+    "aurora",
+    4
+  ],
+  "biscoito": [
+    "plush",
+    "natal",
+    3
+  ],
+  "aranha": [
+    "plush",
+    "terror",
+    3
+  ],
+  "cogumelo": [
+    "plush",
+    "arcade",
+    3
+  ],
+  "koala": [
+    "plush",
+    "cinema",
+    3
+  ],
+  "polvo": [
+    "plush",
+    "aurora",
+    3
+  ],
+  "ieti": [
+    "plush",
+    "natal",
+    5
+  ],
+  "gato": [
+    "plush",
+    "terror",
+    5
+  ],
+  "dragao": [
+    "plush",
+    "arcade",
+    5
+  ],
+  "coelho": [
+    "plush",
+    "cinema",
+    5
+  ],
+  "fenix": [
+    "plush",
+    "aurora",
+    5
+  ]
+}

@@ -1,22 +1,24 @@
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=130';
+import { applyKamiDelta } from './kami-stream.js?v=130';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=110';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=110';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=130';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=130';
 import {
   closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
-} from './native-media.js?v=110';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=110';
-import { receiveSocial } from './social-wire.js?v=110';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=110';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=110';
+} from './native-media.js?v=130';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=130';
+import { receiveSocial } from './social-wire.js?v=130';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=130';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=130';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=110';
+} from './mqtt-wss.js?v=130';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -34,25 +36,10 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-const LASER_RATE_LIMIT_PER_SEC = 5;
-
-export const LASER_COLORS = Object.freeze([
-  'amarelo',
-  'azul',
-  'ciano',
-  'rosa',
-  'verde',
-  'vermelho',
-]);
-
-export const LASER_HEX = Object.freeze({
-  amarelo: '#FFD23C',
-  azul: '#3C8CFF',
-  ciano: '#5CE1E6',
-  rosa: '#FF70B8',
-  verde: '#48D964',
-  vermelho: '#FF4F64',
-});
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=130';
+export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=130';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=130';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -125,38 +112,6 @@ function sanitizeTurnServers(rawList) {
     out.push(entry);
   }
   return out;
-}
-
-/**
- * Sanitiza cor do apontador laser contra a whitelist oficial de 6 cores.
- */
-export function sanitizeLaserColor(raw, seed = '') {
-  if (typeof raw === 'string') {
-    const clean = raw.trim().toLowerCase();
-    if (LASER_COLORS.includes(clean)) {
-      return clean;
-    }
-  }
-  if (typeof seed === 'string' && seed.trim().length > 0) {
-    let hash = 2166136261;
-    for (let i = 0; i < seed.length; i += 1) {
-      hash ^= seed.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return LASER_COLORS[Math.abs(hash) % LASER_COLORS.length];
-  }
-  return 'amarelo';
-}
-
-/**
- * Clampa coordenada normalizada para o intervalo fechado `[0, 1]`.
- */
-export function clampNorm(v) {
-  const num = Number(v);
-  if (!Number.isFinite(num)) return 0.5;
-  if (num < 0) return 0;
-  if (num > 1) return 1;
-  return num;
 }
 
 /**
@@ -304,98 +259,6 @@ export function stripSubtitleHtml(raw) {
     .replace(/&gt;/gi, '>')
     .replace(/&amp;/gi, '&')
     .trim();
-}
-
-/**
- * Calcula o retângulo útil de conteúdo do vídeo dentro de `(canvasW, canvasH)`
- * respeitando `contain`, `cover` e `fill` (idêntica a `ui/src/tactical-overlay.js`).
- */
-export function computeVideoContentRect(videoEl, canvasW, canvasH, fitMode = 'contain') {
-  const cw = Number.isFinite(canvasW) ? Math.max(0, canvasW) : 0;
-  const ch = Number.isFinite(canvasH) ? Math.max(0, canvasH) : 0;
-  if (cw <= 0 || ch <= 0) {
-    return { x: 0, y: 0, width: 0, height: 0 };
-  }
-
-  if (fitMode === 'fill') {
-    return { x: 0, y: 0, width: cw, height: ch };
-  }
-
-  const vw = (videoEl && Number(videoEl.videoWidth)) || cw;
-  const vh = (videoEl && Number(videoEl.videoHeight)) || ch;
-  if (vw <= 0 || vh <= 0) {
-    return { x: 0, y: 0, width: cw, height: ch };
-  }
-
-  if (fitMode === 'cover') {
-    const scale = Math.max(cw / vw, ch / vh);
-    const width = vw * scale;
-    const height = vh * scale;
-    const x = (cw - width) / 2;
-    const y = (ch - height) / 2;
-    return { x, y, width, height };
-  }
-
-  const boxRatio = cw / ch;
-  const vidRatio = vw / vh;
-  let width = cw;
-  let height = ch;
-  let x = 0;
-  let y = 0;
-
-  if (vidRatio > boxRatio) {
-    height = cw / vidRatio;
-    y = (ch - height) / 2;
-  } else if (vidRatio < boxRatio) {
-    width = ch * vidRatio;
-    x = (cw - width) / 2;
-  }
-
-  return { x, y, width, height };
-}
-
-/**
- * Mapeia coordenadas normalizadas `[0..1]` para pixels do canvas tático.
- */
-export function mapVideoNormToCanvasPoint(xNorm, yNorm, videoEl, canvasW, canvasH, fitMode = 'contain') {
-  const rect = computeVideoContentRect(videoEl, canvasW, canvasH, fitMode);
-  const nx = clampNorm(xNorm);
-  const ny = clampNorm(yNorm);
-  return {
-    x: rect.x + nx * rect.width,
-    y: rect.y + ny * rect.height,
-  };
-}
-
-/**
- * Converte `(clientX, clientY)` sobre o `<video>` em coordenadas normalizadas `[0..1]`.
- * Retorna `null` fora da área útil do vídeo.
- */
-export function mapClientPointToTacticalNorm(videoEl, clientX, clientY, fitMode = 'contain') {
-  if (!videoEl || typeof videoEl.getBoundingClientRect !== 'function') return null;
-  const box = videoEl.getBoundingClientRect();
-  if (!box || box.width <= 0 || box.height <= 0) return null;
-
-  const localBoxX = clientX - box.left;
-  const localBoxY = clientY - box.top;
-  if (localBoxX < 0 || localBoxY < 0 || localBoxX > box.width || localBoxY > box.height) {
-    return null;
-  }
-
-  const content = computeVideoContentRect(videoEl, box.width, box.height, fitMode);
-  if (content.width <= 0 || content.height <= 0) return null;
-
-  const relX = localBoxX - content.x;
-  const relY = localBoxY - content.y;
-
-  if (fitMode === 'contain' && (relX < 0 || relY < 0 || relX > content.width || relY > content.height)) {
-    return null;
-  }
-
-  return {
-    x: clampNorm(relX / content.width),
-    y: clampNorm(relY / content.height),
-  };
 }
 
 function tuneOpusSdp(sdp) {
@@ -776,6 +639,7 @@ export class GuestWebRtcClient {
 
     if (msg.type === 'hello') {
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
+      rememberPeerAvatar(safeAvatar, msg.avatarSprite);
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
       peer.lastSeen = Date.now();
       if (msg.profile) this._setVideoMode(peer, msg.profile);
@@ -804,6 +668,7 @@ export class GuestWebRtcClient {
         this.turnServers = incomingTurn;
       }
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
+      rememberPeerAvatar(safeAvatar, msg.avatarSprite);
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
       peer.remoteRelay = msg.relayAvailable === true;
       peer.lastSeen = Date.now();
@@ -1107,14 +972,18 @@ export class GuestWebRtcClient {
           this.callbacks.onKamiContext?.(msg.used, msg.limit);
         }
       } else if (msg.type === 'kami-typing') {
-        if (typeof msg.active === 'boolean') this.callbacks.onKamiTyping?.(msg.active);
+        if (typeof msg.active === 'boolean') {
+          peer.kamiDraft = applyKamiDelta(peer.kamiDraft, msg);
+          this.callbacks.onKamiTyping?.(msg.active, peer.kamiDraft);
+        }
       } else if (msg.type === 'kami-posted') {
         const author = typeof msg.author === 'string' ? msg.author.trim().slice(0, 64) : '';
-        const question = typeof msg.question === 'string' ? msg.question.trim().slice(0, 400) : '';
-        if (question) this.callbacks.onKamiMessage?.(author || 'Participante', question);
+        const question = typeof msg.question === 'string' ? msg.question.trim().slice(0, 2000) : '';
+        if (question) this.callbacks.onKamiMessage?.(author || 'Participante', question, questionIdentity(this, msg));
       } else {
-        const answer = typeof msg.text === 'string' ? msg.text.trim().slice(0, 3200) : '';
-        if (answer) (this.callbacks.onKamiMessage || this.callbacks.onChatMessage)?.('Kami AI', answer, peer.id, '');
+        const answer = typeof msg.text === 'string' ? Array.from(msg.text.trim()).slice(0, 8000).join('') : '';
+        if (answer && this.callbacks.onKamiMessage) this.callbacks.onKamiMessage('Kami AI', answer, { kami: true });
+        else if (answer) this.callbacks.onChatMessage?.('Kami AI', answer, peer.id, '');
       }
       return;
     }
@@ -1184,35 +1053,9 @@ export class GuestWebRtcClient {
       return;
     }
 
-    if (msg.type === 'laser-ping') {
-      const x = clampNorm(msg.xNorm ?? msg.x);
-      const y = clampNorm(msg.yNorm ?? msg.y);
-      const normalized = {
-        ...msg,
-        x,
-        y,
-        xNorm: x,
-        yNorm: y,
-        color: sanitizeLaserColor(msg.color, peer.id),
-        author: cleanDisplayName(msg.author || peer.name),
-      };
-      this.callbacks.onLaserPing?.(normalized, peer.id, peer.name);
-      return;
-    }
-
-    if (msg.type === 'draw-stroke') {
-      this.callbacks.onDrawStroke?.(msg, peer.id, peer.name);
-      return;
-    }
-
-    if (msg.type === 'draw-clear') {
-      this.callbacks.onDrawClear?.(msg, peer.id, peer.name);
-      return;
-    }
-
-    if (msg.type === 'tactical-policy') {
-      this.callbacks.onTacticalPolicy?.(msg, peer.id, peer.name);
-      return;
+    if (msg.type === 'laser-ping' || msg.type === 'draw-stroke' ||
+        msg.type === 'draw-clear' || msg.type === 'tactical-policy') {
+      return receiveTactical(this, peer, msg);
     }
 
     if (msg.type === 'voice-activity') {
@@ -2027,7 +1870,7 @@ export class GuestWebRtcClient {
   }
 
   sendKami(text) {
-    const question = typeof text === 'string' ? text.trim().slice(0, 400) : '';
+    const question = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
     return Boolean(this._joined && question && this.roomOwnerPeerId && this.sendControlToPeer(this.roomOwnerPeerId, {
       type: 'kami-question', room: this.roomCode, kind: 'all', question,
     }));
@@ -2052,26 +1895,8 @@ export class GuestWebRtcClient {
     }
     this._laserTimestamps.push(now);
 
-    const cx = clampNorm(nx);
-    const cy = clampNorm(ny);
-    const safeColor = sanitizeLaserColor(color, this.localPeerId);
-    const cleanTarget =
-      typeof targetPeerId === 'string' && targetPeerId.trim()
-        ? targetPeerId.trim().slice(0, 64)
-        : this.focusedRemotePeerId || null;
-
-    const payload = {
-      type: 'laser-ping',
-      x: cx,
-      y: cy,
-      xNorm: cx,
-      yNorm: cy,
-      color: safeColor,
-      author: this.displayName,
-      targetPeerId: cleanTarget,
-      ts: Date.now(),
-    };
-    return this.broadcastControl(payload) > 0;
+    return sendTactical(this, {type:'laser-ping',xNorm:nx,yNorm:ny,
+      color:sanitizeLaserColor(color,this.localPeerId), targetPeerId:targetPeerId || this.focusedRemotePeerId});
   }
 
   /**
@@ -2164,7 +1989,9 @@ export class GuestWebRtcClient {
       connected: p.pc?.connectionState === 'connected' || p.controlDc?.readyState === 'open',
       interrupted: !!p.interrupted,
       relayAvailable: !!(p.remoteRelay || this.turnServers.length),
-      streaming: !!(p.remoteDisplayStreamId || p.remoteVideoTrack),
+      // Na parada nativa a trilha sai antes do último ID de exibição.
+      // O callback de remoção já precisa enxergar a sala ociosa.
+      streaming: !p.streamStopped && !!(p.remoteDisplayStreamId || p.remoteVideoTrack),
       name: p.name,
       avatarId: p.avatarId,
       route: p.route,

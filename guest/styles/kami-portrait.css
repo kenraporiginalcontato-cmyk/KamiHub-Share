@@ -1,0 +1,71 @@
+/* Retratos compartilhados por Desktop e Link Web. Sem timers ou animações. */
+.kami-portrait,
+#kami-status:not(:empty)::before {
+  --kami-ink: image-set(url("../assets/kami/kami-normal-16.png") 1x, url("../assets/kami/kami-normal-32.png") 2x);
+  --kami-ink-dark: image-set(url("../assets/kami/kami-terror-16.png") 1x, url("../assets/kami/kami-terror-32.png") 2x);
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  background: center / contain no-repeat var(--kami-ink);
+}
+.kami-portrait[data-size="32"] {
+  width: 32px;
+  height: 32px;
+  --kami-ink: image-set(url("../assets/kami/kami-normal-32.png") 1x, url("../assets/kami/kami-normal-64.png") 2x);
+  --kami-ink-dark: image-set(url("../assets/kami/kami-terror-32.png") 1x, url("../assets/kami/kami-terror-64.png") 2x);
+}
+.kami-portrait[data-size="64"] {
+  width: 64px;
+  height: 64px;
+  --kami-ink: url("../assets/kami/kami-normal-64.png");
+  --kami-ink-dark: url("../assets/kami/kami-terror-64.png");
+}
+.kami-portrait[data-expression="feliz"] {
+  --kami-ink: image-set(url("../assets/kami/kami-feliz-16.png") 1x, url("../assets/kami/kami-feliz-32.png") 2x);
+}
+.kami-portrait[data-size="32"][data-expression="feliz"] {
+  --kami-ink: image-set(url("../assets/kami/kami-feliz-32.png") 1x, url("../assets/kami/kami-feliz-64.png") 2x);
+}
+.kami-portrait[data-size="64"][data-expression="feliz"] { --kami-ink: url("../assets/kami/kami-feliz-64.png"); }
+.kami-portrait[data-expression="pensando"] {
+  --kami-ink: image-set(url("../assets/kami/kami-pensando-16.png") 1x, url("../assets/kami/kami-pensando-32.png") 2x);
+}
+.kami-portrait[data-expression="pensando"][data-size="32"],
+#tab-kami:has(#kami-room-typing:not(:empty)) .kami-avatar-frame .kami-portrait,
+#guest-kami-panel:has(#guest-kami-typing:not(:empty)) .guest-kami-tools .kami-portrait {
+  --kami-ink: image-set(url("../assets/kami/kami-pensando-32.png") 1x, url("../assets/kami/kami-pensando-64.png") 2x);
+}
+.kami-portrait[data-size="64"][data-expression="pensando"] { --kami-ink: url("../assets/kami/kami-pensando-64.png"); }
+.kami-portrait[data-expression="terror"],
+[data-tema="terror"] .kami-portrait:not([data-expression="pensando"]),
+[data-tema="terror"] #kami-status:not(:empty)::before {
+  background-image: var(--kami-ink-dark);
+}
+
+#kami-status:not(:empty)::before { content: ""; }
+#kami-status:not(:empty)::before, :is(.toast,.guest-toast) > .kami-portrait {
+  margin-inline-end: 6px;
+}
+.kami-progress-speaker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+}
+.kami-progress:not(:empty) {
+  display: block;
+  margin-top: 4px;
+  max-height: min(9em, 22vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--texto, #e8f0ff);
+  line-height: 1.3;
+  font-size: var(--kami-chat-font-size, var(--guest-kami-font-size, 18px));
+}
+#guest-kami-typing:not(:empty) { padding: 6px 4px; }
+

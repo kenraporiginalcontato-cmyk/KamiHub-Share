@@ -44,28 +44,32 @@
         root.dataset.clima = clima;
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="./styles/guest.css?v=110" />
-    <link rel="stylesheet" href="./styles/pad.css?v=110" />
-    <link rel="stylesheet" href="./styles/pad-devices.css?v=110" />
-    <link rel="stylesheet" href="./styles/social-room.css?v=110" />
-    <link rel="stylesheet" href="./styles/native-stats.css?v=110" />
-    <link rel="stylesheet" href="./styles/cinema-fx.css?v=110" />
-    <link rel="stylesheet" href="./styles/session-bingo.css?v=110" />
-    <link rel="stylesheet" href="./styles/studio-room.css?v=110" />
-    <link rel="stylesheet" href="./styles/memory-shelf.css?v=110" />
-    <link rel="stylesheet" href="./styles/room-pet.css?v=110" />
-    <link rel="stylesheet" href="./styles/time-capsule.css?v=110" />
-    <link rel="stylesheet" href="./styles/gacha.css?v=110" />
-    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=110" />
-    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=110" />
-    <link rel="stylesheet" href="./styles/party-room.css?v=110" />
-    <link rel="stylesheet" href="./styles/party-view.css?v=110" />
+    <link rel="preload" href="./assets/type/pressstart2p.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./assets/type/vt323.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="./styles/guest.css?v=130" />
+    <link rel="stylesheet" href="./styles/pad.css?v=130" />
+    <link rel="stylesheet" href="./styles/pad-devices.css?v=130" />
+    <link rel="stylesheet" href="./styles/social-room.css?v=130" />
+    <link rel="stylesheet" href="./styles/native-stats.css?v=130" />
+    <link rel="stylesheet" href="./styles/kami-portrait.css?v=130" />
+    <link rel="stylesheet" href="./styles/cinema-fx.css?v=130" />
+    <link rel="stylesheet" href="./styles/session-bingo.css?v=130" />
+    <link rel="stylesheet" href="./styles/studio-room.css?v=130" />
+    <link rel="stylesheet" href="./styles/memory-shelf.css?v=130" />
+    <link rel="stylesheet" href="./styles/room-pet.css?v=130" />
+    <link rel="stylesheet" href="./styles/wardrobe.css?v=130" />
+    <link rel="stylesheet" href="./styles/time-capsule.css?v=130" />
+    <link rel="stylesheet" href="./styles/gacha.css?v=130" />
+    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=130" />
+    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=130" />
+    <link rel="stylesheet" href="./styles/party-room.css?v=130" />
+    <link rel="stylesheet" href="./styles/party-view.css?v=130" />
+    <link rel="stylesheet" href="./styles/climate-stage.css?v=130" />
+    <link rel="stylesheet" href="./styles/climate-gallery.css?v=130" />
+    <link rel="stylesheet" href="./styles/game-hub.css?v=130" />
+    <link rel="stylesheet" href="./styles/cartridge.css?v=130" />
+    <link rel="stylesheet" href="./styles/guest-shell.css?v=130" />
+    <link rel="stylesheet" href="./styles/live-stage.css?v=130" />
   </head>
   <body>
     <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
@@ -92,11 +96,11 @@
             </svg>
             <h1 id="guest-join-title" class="guest-brand-title">KamiHub</h1>
           </div>
-          <span class="guest-e2e-pill">🔒 KH02 E2E · Navegador</span>
+          <span class="guest-e2e-pill">Sala criptografada</span>
         </div>
 
         <p class="guest-join-subtitle">
-          Assista e converse sem instalar nada. Com a liberação do host, jogue por toque, teclado ou controle.
+          Entre para assistir e conversar. Quando o anfitrião liberar, use o toque ou um controle para jogar.
         </p>
 
         <div id="guest-join-notice" class="guest-join-notice hidden" role="status" aria-live="polite"></div>
@@ -132,6 +136,14 @@
             />
           </label>
 
+          <label class="guest-field" for="guest-avatar">
+            <span class="guest-label">Seu avatar</span>
+            <span class="guest-avatar-picker">
+              <span id="guest-avatar-preview"></span>
+              <select class="guest-input" id="guest-avatar"></select>
+            </span>
+          </label>
+
           <label class="guest-mic-optin">
             <input id="guest-join-mic" type="checkbox" autocomplete="off" />
             Entrar com o microfone ligado
@@ -144,20 +156,20 @@
               id="guest-join-theme-btn"
               type="button"
               class="guest-btn guest-theme-toggle-btn"
-              title="Alternar entre tema Natal e Sexta de Terror"
+              title="Escolher clima"
             >
-              Tema: Natal
+              Climas
             </button>
           </div>
         </form>
 
         <p class="guest-join-privacy">
-          🔒 O código fica apenas no <code>#fragmento</code> da URL — nunca enviado ao servidor ou logs HTTP.
+          Seu microfone começa desligado se você não marcar a opção acima.
         </p>
 
         <div class="guest-join-footer">
           <p class="guest-native-note">
-            Quer transmitir seus jogos e receber os controles dos amigos no PC?
+            Quer hospedar uma partida no Windows?
           </p>
           <a
             id="guest-join-installer-link"
@@ -317,6 +329,8 @@
                 >
                   ✦ Laser
                 </button>
+                <button id="guest-draw-btn" type="button" class="guest-btn guest-btn-sm"
+                  aria-pressed="false" title="Desenhar ao vivo sobre o vídeo">✎ Desenho</button>
                 <select
                   id="guest-laser-color"
                   class="guest-select guest-laser-color"
@@ -363,7 +377,7 @@
           <section class="guest-chat-section" aria-label="Conversas da sala">
             <div class="guest-channel-switch" role="group" aria-label="Escolher conversa">
               <button id="guest-general-tab" type="button" class="guest-btn guest-btn-xs" aria-controls="guest-general-panel" aria-pressed="true">Chat geral</button>
-              <button id="guest-kami-tab" type="button" class="guest-btn guest-btn-xs" aria-controls="guest-kami-panel" aria-pressed="false">Kami AI</button>
+              <button id="guest-kami-tab" type="button" class="guest-btn guest-btn-xs" aria-controls="guest-kami-panel" aria-pressed="false"><span class="kami-portrait" aria-hidden="true"></span> Kami AI</button>
             </div>
             <div id="guest-general-panel" class="guest-channel-panel">
             <div id="guest-chat-log" class="guest-chat-log" role="log" aria-live="polite"></div>
@@ -384,6 +398,7 @@
             </div>
             <div id="guest-kami-panel" class="guest-channel-panel hidden">
               <div class="guest-kami-tools">
+                <span class="kami-portrait" data-size="32" aria-hidden="true"></span>
                 <label for="guest-kami-font">Fonte</label>
                 <input id="guest-kami-font" type="range" min="14" max="26" value="18" step="1" />
                 <output for="guest-kami-font" id="guest-kami-font-value">18 px</output>
@@ -392,7 +407,7 @@
               <div id="guest-kami-log" class="guest-chat-log" role="log" aria-label="Conversa da sala com a Kami" aria-live="polite"></div>
               <div id="guest-kami-typing" role="status" aria-live="polite"></div>
               <form id="guest-kami-form" class="guest-chat-form">
-                <input id="guest-kami-input" class="guest-input guest-chat-input" type="text" maxlength="400" autocomplete="off" placeholder="Converse com a Kami..." aria-label="Mensagem para a Kami" />
+                <input id="guest-kami-input" class="guest-input guest-chat-input" type="text" maxlength="2000" autocomplete="off" placeholder="Converse com a Kami..." aria-label="Mensagem para a Kami" />
                 <button type="submit" class="guest-btn guest-btn-sm guest-btn-primary">Enviar</button>
               </form>
             </div>
@@ -443,6 +458,6 @@
     </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=110"></script>
+    <script type="module" src="./src/guest-app.js?v=130"></script>
   </body>
 </html>

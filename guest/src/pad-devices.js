@@ -3,10 +3,10 @@ import {
   NEUTRAL_GAMEPAD_STATE as neutral, defaultKeyMap, keyLabel, isValidVirtualPadCode,
   normalizeVirtualPadMap, normalizePhysicalMap, computeGamepadStateFromActions,
   remapPhysicalPad, sanitizeGamepadState, pressedPadActions, isNeutralGamepadState,
-} from './pad-mapping.js?v=110';
-import { autoCalibration, controls, normalizeSettings, tunePad, webPadKey } from './pad-calibration.js?v=110';
-import { padArt } from './pad-art.js?v=110';
-import { PRESETS } from './pad-layout.js?v=110';
+} from './pad-mapping.js?v=130';
+import { autoCalibration, controls, normalizeSettings, tunePad, webPadKey } from './pad-calibration.js?v=130';
+import { padArt } from './pad-art.js?v=130';
+import { PRESETS } from './pad-layout.js?v=130';
 
 const STORE_KEY = 'kamihub.guest.devices.v1';
 const STANDARD = ['a','b','x','y','lb','rb',null,null,'back','start','l3','r3',
@@ -55,25 +55,46 @@ function profile(id, saved) {
 }
 
 export function createPadDevices(container, { onState }) {
-  container.innerHTML = [
-    '<div class="kh-inputs">',
-    '<div class="kh-row"><div class="kh-source"><button class="pad-btn" type="button">Teclado</button>',
-    '<button class="pad-btn" type="button">Controle físico</button></div>',
-    '<select class="pad-input kh-group" aria-label="Grupo de comandos"></select></div>',
-    '<div class="kh-hardware"><select class="pad-input" aria-label="Controle conectado"></select>',
-    '<details><summary>Calibração e zona morta</summary>',
-    '<div class="kh-row"><button class="pad-btn kh-auto" type="button">Automático</button>',
-    '<span role="status"></span><progress max="100" hidden></progress></div>',
-    '<div class="kh-sliders"></div><button class="pad-btn kh-default" type="button">Restaurar calibração</button>',
-    '</details></div>',
-    '<div class="kh-instruction" role="status"></div>',
-    '<div class="kh-list"></div>',
-    '<div class="kh-row kh-capture"><select class="pad-input" aria-label="Escolher entrada"></select>',
-    '<button type="button" class="pad-btn kh-unbind">Desativar</button>',
-    '<button type="button" class="pad-btn kh-cancel">Cancelar</button></div>',
-    '<div class="kh-row kh-bottom"><span>Teste local</span><button type="button" class="pad-btn"></button></div>',
-    '<span class="kh-warning" role="alert"></span></div>',
-  ].join('');
+  function add(parent, tag, css = '', text = '') {
+    const node = document.createElement(tag);
+    if (css) node.className = css;
+    if (text) node.textContent = text;
+    if (tag === 'button') node.type = 'button';
+    parent.append(node);
+    return node;
+  }
+  function select(parent, name, css = '') {
+    add(parent, 'select', 'pad-input' + css).setAttribute('aria-label', name);
+  }
+  container.replaceChildren();
+  const root = add(container, 'div', 'kh-inputs');
+  const row = add(root, 'div', 'kh-row');
+  const tabs = add(row, 'div', 'kh-source');
+  add(tabs, 'button', 'pad-btn', 'Teclado');
+  add(tabs, 'button', 'pad-btn', 'Controle físico');
+  select(row, 'Grupo de comandos', ' kh-group');
+  const devices = add(root, 'div', 'kh-hardware');
+  select(devices, 'Controle conectado');
+  const details = add(devices, 'details');
+  add(details, 'summary', '', 'Calibração e zona morta');
+  const calibration = add(details, 'div', 'kh-row');
+  add(calibration, 'button', 'pad-btn kh-auto', 'Automático');
+  add(calibration, 'span').setAttribute('role', 'status');
+  const meter = add(calibration, 'progress');
+  meter.max = 100;
+  meter.hidden = true;
+  add(details, 'div', 'kh-sliders');
+  add(details, 'button', 'pad-btn kh-default', 'Restaurar calibração');
+  add(root, 'div', 'kh-instruction').setAttribute('role', 'status');
+  add(root, 'div', 'kh-list');
+  const mapping = add(root, 'div', 'kh-row kh-capture');
+  select(mapping, 'Escolher entrada');
+  add(mapping, 'button', 'pad-btn kh-unbind', 'Desativar');
+  add(mapping, 'button', 'pad-btn kh-cancel', 'Cancelar');
+  const bottom = add(root, 'div', 'kh-row kh-bottom');
+  add(bottom, 'span', '', 'Teste local');
+  add(bottom, 'button', 'pad-btn');
+  add(root, 'span', 'kh-warning').setAttribute('role', 'alert');
   const $ = selector => container.querySelector(selector);
   const [keysTab, padTab] = container.querySelectorAll('.kh-source button');
   const group = $('.kh-group'), hardware = $('.kh-hardware'), picker = $('select[aria-label="Controle conectado"]');

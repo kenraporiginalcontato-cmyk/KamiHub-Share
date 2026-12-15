@@ -1,14 +1,23 @@
-import { studioStore } from './social-profile.js?v=110';
-import { mountShelf } from './memory-shelf.js?v=110';
-import { mountPet } from './room-pet.js?v=110';
-import { mountCapsule } from './time-capsule.js?v=110';
-import { mountWallet } from './kami-wallet.js?v=110';
-import { ITEMS } from './gacha-catalog.js?v=110';
-import { mountGacha } from './gacha.js?v=110';
-import { mountGifts } from './gacha-gifts.js?v=110';
-import { mountCosmetics } from './gacha-cosmetics.js?v=110';
+import { mountLiveStage } from './live-stage.js?v=130';
+import { studioStore } from './social-profile.js?v=130';
+import { mountShelf } from './memory-shelf.js?v=130';
+import { mountPet } from './room-pet.js?v=130';
+import { mountCapsule } from './time-capsule.js?v=130';
+import { mountWallet } from './kami-wallet.js?v=130';
+import { ITEMS } from './gacha-catalog.js?v=130';
+import { mountGacha } from './gacha.js?v=130';
+import { mountGifts } from './gacha-gifts.js?v=130';
+import { mountCosmetics } from './gacha-cosmetics.js?v=130';
 
-const modules={shelf:['Pelúcias',mountShelf],pet:['Mascote',mountPet],capsule:['Bilhetes',mountCapsule],gacha:['Gachapon',mountGacha]};
+import { mountShop } from './kami-shop.js?v=130';
+
+const modules={
+  shelf:['Pelúcias',mountShelf],
+  pet:['Guarda-roupa',mountPet],
+  shop:['Loja da Kami',mountShop],
+  gacha:['Gachapon',mountGacha],
+  capsule:['Bilhetes',mountCapsule]
+};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
 const safe=(v,n=120)=>[...String(v??'').replace(/[\p{Cc}\p{Cs}<>\u202a-\u202e\u2066-\u2069]/gu,'').trim()].slice(0,n).join('');
 function add(parent,tag,id,label){
@@ -30,17 +39,55 @@ export function mountStudio(ctx){
   const bar=add(dock,'div','studio-controls');
   const launch=add(bar,'button','studio-open','Estúdio');
   const roll=add(bar,'button','studio-roll');
-  const balance=()=>{const n=profile.get('wallet').balance;roll.textContent=n+(n===1?' ficha':' fichas');
-    roll.title='Gachapon · '+n+' fichas';roll.setAttribute('aria-label',roll.title)};
   roll.onclick=()=>openTab('gacha');
-  profile.subscribe(s=>{if(s==='wallet')balance()});
-  balance();
   const quick=add(ctx.toolbar,'button','studio-menu','Estúdio');
   const modal=add(document.body,'dialog','studio-dialog');
   modal.setAttribute('aria-labelledby','studio-title');
   const header=add(modal,'header','studio-header');
   add(header,'strong','studio-title','Estúdio 16-bit');
-  const close=add(header,'button','studio-close','Fechar ×');
+  const account=add(header,'button','studio-balance');
+  const amount=add(account,'span','studio-amount');
+  add(account,'span','studio-unit','Kami Coins');
+  account.title='Como ganhar Kami Coins';
+  const close=add(header,'button','studio-close','×');
+  close.setAttribute('aria-label','Fechar Estúdio');
+  const info=add(modal,'aside','studio-info');
+  info.hidden=true;
+  account.setAttribute('aria-controls',info.id);
+  function showInfo(visible){
+    account.setAttribute('aria-expanded',String(visible));
+    info.hidden=!visible;
+  }
+  showInfo(false);
+  account.onclick=()=>showInfo(info.hidden);
+  const minutes=add(info,'strong');
+  add(info,'span',null,'+1 por minuto ativo com amigos, até 180 por dia. +10 por partida, bingo ou sessão de pelo menos 1 minuto. Vitória vale mais 5. Aguarde 5 s entre partidas premiadas.');
+  const hide=add(info,'button',null,'Entendi');
+  hide.onclick=()=>{showInfo(false);account.focus()};
+  const gain=add(roll,'span','studio-gain');
+  gain.hidden=true;
+  gain.setAttribute('role','status');
+  let previousBalance=null, gainTimer;
+  function balance(){
+    const w=profile.get('wallet');
+    const value=w.balance.toLocaleString('pt-BR');
+    roll.replaceChildren(document.createTextNode(value),gain);
+    if(previousBalance!==null && previousBalance!==w.balance) {
+      clearTimeout(gainTimer);
+      gain.hidden=w.balance<previousBalance;
+      if(!gain.hidden){
+        gain.textContent='+'+(w.balance-previousBalance);
+        gainTimer=setTimeout(()=>{gain.hidden=true},3800);
+      }
+    }
+    previousBalance=w.balance;
+    amount.textContent=value;
+    minutes.textContent='Tempo em sala · '+w.daily+' / 180';
+    account.setAttribute('aria-label',value+' Kami Coins · Como ganhar');
+    roll.title='Gachapon · '+value+' Kami Coins';roll.setAttribute('aria-label',roll.title);
+  }
+  profile.subscribe(s=>{if(s==='wallet')balance()});
+  balance();
   close.onclick=()=>modal.close();
   const nav=add(modal,'nav','studio-tabs');
   nav.setAttribute('aria-label','Coleções e atividades');
@@ -98,6 +145,7 @@ export function mountStudio(ctx){
     if(ctx.isInputCaptured())return ctx.notify('Solte o controle remoto para abrir o Estúdio.');
     ctx.closeToolbar();
     active=key;
+    showInfo(false);
     wrap.hidden=true;
     status.textContent='';
     for(const [name,btn] of tabs){
@@ -138,10 +186,18 @@ export function mountStudio(ctx){
     liveSpin:id=>views.get('gifts')?.liveSpin(id),gift:id=>views.get('gifts')?.open(id),
     equip:id=>views.get('cosmetics')?.equip(id),
     busy:()=>ctx.busy()||!!document.fullscreenElement};
+  shared.living=mountLiveStage(shared);
+  views.set('living',shared.living);
   const credit=mountWallet(shared);
   for(const [topic,[title,mount]] of Object.entries(modules)){
-    const tab=add(nav,'button','studio-tab-'+topic,title);
+    const tab=add(nav,'button','studio-tab-'+topic);
+    const compact={shelf:'Pelúcias',pet:'Roupas',shop:'Loja',gacha:'Giros',capsule:'Bilhetes'};
+    tab.setAttribute('aria-label',title);
+    tab.title=title;
+    add(tab,'span',null,title).className='studio-full';
+    add(tab,'span',null,compact[topic]).className='studio-short';
     const panel=add(modal,'section','studio-'+topic);
+    tab.setAttribute('aria-controls',panel.id);
     panel.setAttribute('aria-label',title);
     panel.className='studio-page';panel.hidden=true;
     tabs.set(topic,tab);panels.set(topic,panel);
@@ -164,11 +220,11 @@ export function mountStudio(ctx){
   modal.addEventListener('keydown',e=>e.stopPropagation());
   document.addEventListener('fullscreenchange',refresh,options);
   return {start,finish,openTab,refresh,profile,
-    rewardMemory(){if(!current && latest?.ended)credit('session:'+latest.id)},
+    rewardMemory(){if(!current && latest?.ended && latest.durationSec>=60)credit('session:'+latest.id)},
     sync:id=>{for(const view of views.values())view.sync?.(id)},
     receive:(peer,topic,payload)=>views.get(topic)?.receive?.(peer,payload),
     destroy(){
-      clearTimeout(tipTimer);
+      clearTimeout(tipTimer);clearTimeout(gainTimer);
       for(const view of views.values())view.destroy?.();
       profile.destroy();
       modal.remove();dock.remove();quick.remove();tip?.remove();

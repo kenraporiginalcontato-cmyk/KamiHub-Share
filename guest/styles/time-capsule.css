@@ -58,3 +58,26 @@
   0%,42% {transform:translateY(-8px);opacity:0}
   100% {transform:none;opacity:1}
 }
+
+/* Papel pautado, lacre de cera e caixa de correio na serra. */
+.tc-wrap {gap:16px;padding:14px;background:repeating-linear-gradient(0deg,#351f31 0 3px,#583145 3px 6px,#452436 6px 46px,#30172c 46px 48px);border:3px solid #0d0b1f}
+.tc-paper,.tc-box{box-shadow:0 5px #21112a,inset 0 0 0 2px #ffebbf; padding:14px 18px}
+.tc-paper{--tc-ink:#412438;--tc-cream:#763244;gap:6px;background:repeating-linear-gradient(115deg,#a04444 0 8px,#f4cea1 8px 16px,#35626f 16px 24px,#f4cea1 24px 32px) 0 0/100% 6px no-repeat,#efc696;border-color:#9c5042}
+.tc-paper :is(input,select,textarea){min-height:36px;background-color:#fff1ce!important;color:#442032!important;color-scheme:light;border:2px solid #ae6a50;box-shadow:inset 0 2px #d9ad85; padding:6px 8px}
+.tc-paper textarea{line-height:22px;min-height:78px;background:repeating-linear-gradient(0deg,#fff1ce 0 21px,#d8b6a0 21px 22px)}
+.tc-paper textarea::placeholder{color:#806053}
+.tc-paper .tc-label{font-weight:750;color:#512237}
+.tc-paper small{color:#653840}
+.tc-paper .tc-detail{font-size:12px}
+.tc-paper .tc-count{margin-top:-4px;font-size:12px}
+.tc-paper :is(select,input,textarea):focus-visible{outline-color:#7d2640!important}
+.tc-paper .tc-seal{display:flex;align-items:center;justify-content:center;padding:4px;gap:8px;font:22px/1 'VT323',monospace}
+.tc-seal::before{content:'';background:url('../assets/studio/capsule.png') center/contain no-repeat;width:32px;height:32px;image-rendering:pixelated}
+.tc-wrap h3{font:normal 27px/1 'VT323',monospace}
+.tc-wrap .tc-box{background:#1c1831;box-shadow:0 5px #21112a,inset 0 0 0 2px #3e344e}
+.tc-stamp{width:100%;aspect-ratio:184/84;image-rendering:pixelated;background:url('../assets/studio/mailbox.png') center/cover;border:2px solid #0e091b;outline:1px solid #bf855c;margin-bottom:16px}
+.tc-empty{margin:0;color:#d8c7e3;line-height:1.4}
+.tc-entry{background:#322644;padding:5px;box-shadow:inset 0 0 0 1px #523c5e}
+.tc-glowing{border-color:#db9966!important}
+.tc-wrap .tc-remove{padding:5px}
+@media(max-width:650px){.tc-wrap{padding:6px}.tc-paper,.tc-box{padding:12px 10px}.tc-paper :is(input,select){min-height:44px}}

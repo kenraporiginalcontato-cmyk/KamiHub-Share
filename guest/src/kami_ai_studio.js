@@ -809,23 +809,23 @@ const AV = {"macros":{
 "fringe":[["e","P",16,8,10.8,5.5],["p","P",[[6,8],[26,8],[25,13],[22,10],[19,12],[16,10],[13,12],[10,10],[7,13]]]]
 },
 "species":{
-"gato":{"colors":{"primary":"#ff9a3c","secondary":"#fff0dc","accent":"#d06a1c","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["t","P",5,12,8,1,13,6],["t","P",27,12,24,1,19,6],["e","P",16,13.5,10.5,9],["sep"],["t","B",7,9,8,4,11,7],["t","B",25,9,24,4,21,7],["x","A",[[15,5],[16,5],[15,6],[16,6],[11,6],[20,6],[11,7],[20,7]]],["e","S",16,18.5,3.5,2],["x","N",[[15,17],[16,17]]],["l","D",2,16,6,17],["l","D",2,19,6,18],["l","D",29,16,25,17],["l","D",29,19,25,18]]},
+"gato":{"colors":{"primary":"#ff9a3c","secondary":"#fff0dc","accent":"#d06a1c","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["t","P",5,12,8,1,13,6],["t","P",27,12,24,1,19,6],["e","P",16,13.5,10.5,9],["sep"],["t","B",7,9,8,4,11,7],["t","B",25,9,24,4,21,7],["x","A",[[15,5],[16,5],[15,6],[16,6],[11,6],[20,6],[11,7],[20,7]]],["e","S",16,18.5,3.5,2],["x","N",[[15,17],[16,17]]],["l","D",2,16,6,17],["l","D",2,19,6,18],["l","D",29,16,25,17],["l","D",29,19,25,18],["x","A",[[12,8],[15,7],[16,7],[19,8],[7,14],[24,14]]],["x","S",[[13,6],[14,6],[8,11],[23,11]]],["x","B",[[8,16],[23,16]]]]},
 "cachorro":{"colors":{"primary":"#d8a060","secondary":"#fff0dc","accent":"#7a4a2a","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["e","P",16,13.5,10.5,9],["sep"],["e","A",6.5,15,3,6.5],["e","A",25.5,15,3,6.5],["sep"],["e","A",20.5,12.5,3,2.5],["sep"],["e","S",16,18.5,5,3.2],["e","D",16,16.6,2,1.2]]},
-"coelho":{"colors":{"primary":"#f4f0ff","secondary":"#ffd8e8","accent":"#ff9ac8","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["e","P",11,6.5,2.6,6],["e","P",21,6.5,2.6,6],["e","P",16,13.5,10.5,9],["e","B",11,6.5,1,4.2],["e","B",21,6.5,1,4.2],["x","N",[[15,17],[16,17]]]]},
-"pinguim":{"nomouth":1,"colors":{"primary":"#2a3a6a","secondary":"#ffffff","accent":"#ff8c2a","eyes":"#1a1020"},"ops":[["e","A",12,29.5,2.5,1.2],["e","A",20,29.5,2.5,1.2],["sep"],["e","P",16,25.5,8,5],["e","P",7.5,24,2,4],["e","P",24.5,24,2,4],["sep"],["e","S",16,26,5,3.8],["sep"],["e","P",16,13.5,10.5,9],["sep"],["e","S",12,15,4.5,4.5],["e","S",20,15,4.5,4.5],["e","S",16,18,6,3.5]],"over":[["t","A",14,17,18,17,16,20]]},
-"raposa":{"colors":{"primary":"#ff8c2a","secondary":"#fff4e8","accent":"#3a2030","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["t","P",5,12,9,1,13,8],["t","P",27,12,23,1,19,8],["e","P",16,13.5,10.5,9],["sep"],["t","A",8,4,9,1,10,4],["t","A",24,4,23,1,22,4],["p","S",[[5,15],[11,15],[16,22],[9,21]]],["p","S",[[27,15],[21,15],[16,22],[23,21]]],["x","D",[[15,20],[16,20]]]]},
-"coruja":{"nomouth":1,"colors":{"primary":"#8a6a4a","secondary":"#f0e0c0","accent":"#ffd23c","eyes":"#1a1020"},"ops":[["use","body"],["sep"],["t","P",5,9,7,2,12,6],["t","P",27,9,25,2,20,6],["e","P",16,13.5,10.5,9],["sep"],["e","S",12,14,4.2,4.2],["e","S",20,14,4.2,4.2],["x","D",[[13,26],[15,27],[16,27],[18,26]]]],"over":[["t","A",15,17,17,17,16,20]]},
-"urso":{"colors":{"primary":"#a0703c","secondary":"#f0d0a8","accent":"#6e4020","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["e","P",7,6.5,3.5,3.5],["e","P",25,6.5,3.5,3.5],["e","P",16,13.5,10.5,9],["sep"],["e","A",7,6.5,1.8,1.8],["e","A",25,6.5,1.8,1.8],["sep"],["e","S",16,18.5,4.5,3],["e","D",16,16.8,1.6,1]]},
+"coelho":{"colors":{"primary":"#f4f0ff","secondary":"#ffd8e8","accent":"#ff9ac8","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["e","P",11,6.5,2.6,6],["e","P",21,6.5,2.6,6],["e","P",16,13.5,10.5,9],["e","B",11,6.5,1,4.2],["e","B",21,6.5,1,4.2],["x","N",[[15,17],[16,17]]],["x","W",[[11,9],[12,8],[13,8]]],["x","S",[[13,10],[15,11],[16,11],[18,10]]],["x","A",[[8,24],[9,23],[22,23],[23,24]]],["x","B",[[9,18],[22,18]]]]},
+"pinguim":{"nomouth":1,"colors":{"primary":"#2a3a6a","secondary":"#ffffff","accent":"#ff8c2a","eyes":"#1a1020"},"ops":[["e","A",12,29.5,2.5,1.2],["e","A",20,29.5,2.5,1.2],["sep"],["e","P",16,25.5,8,5],["e","P",7.5,24,2,4],["e","P",24.5,24,2,4],["sep"],["e","S",16,26,5,3.8],["sep"],["e","P",16,13.5,10.5,9],["sep"],["e","S",12,15,4.5,4.5],["e","S",20,15,4.5,4.5],["e","S",16,18,6,3.5],["x","S",[[15,6],[14,7],[13,7],[14,8]]],["x","A",[[12,30],[20,30]]],["x","B",[[9,16],[10,16],[21,16],[22,16]]],["x","P",[[13,22],[18,22]]],["x","O",[[15,23],[16,23]]],["x","Y",[[15,22],[16,22]]],["x","M",[[15,25],[16,26],[17,25]]]],"over":[["t","A",14,17,18,17,16,20]]},
+"raposa":{"colors":{"primary":"#ff8c2a","secondary":"#fff4e8","accent":"#3a2030","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["t","P",5,12,9,1,13,8],["t","P",27,12,23,1,19,8],["e","P",16,13.5,10.5,9],["sep"],["t","A",8,4,9,1,10,4],["t","A",24,4,23,1,22,4],["p","S",[[5,15],[11,15],[16,22],[9,21]]],["p","S",[[27,15],[21,15],[16,22],[23,21]]],["x","D",[[15,20],[16,20]]],["x","S",[[12,7],[13,8],[15,6],[16,6],[18,8],[19,7],[15,9],[16,9],[7,14],[24,14]]],["x","Y",[[15,7],[16,7]]],["x","P",[[9,16],[22,16]]],["x","N",[[15,19],[16,19]]]]},
+"coruja":{"nomouth":1,"colors":{"primary":"#8a6a4a","secondary":"#f0e0c0","accent":"#ffd23c","eyes":"#1a1020"},"ops":[["use","body"],["sep"],["t","P",5,9,7,2,12,6],["t","P",27,9,25,2,20,6],["e","P",16,13.5,10.5,9],["sep"],["e","S",12,14,4.2,4.2],["e","S",20,14,4.2,4.2],["x","D",[[13,26],[15,27],[16,27],[18,26]]],["x","S",[[13,7],[14,8],[15,9],[16,9],[17,8],[18,7]]],["x","P",[[13,24],[14,25],[15,24],[16,24],[17,25],[18,24],[15,27],[16,27]]],["x","Y",[[13,23],[17,23]]]],"over":[["t","A",15,17,17,17,16,20]]},
+"urso":{"colors":{"primary":"#a0703c","secondary":"#f0d0a8","accent":"#6e4020","eyes":"#2a1a30"},"ops":[["use","body"],["sep"],["e","P",7,6.5,3.5,3.5],["e","P",25,6.5,3.5,3.5],["e","P",16,13.5,10.5,9],["sep"],["e","A",7,6.5,1.8,1.8],["e","A",25,6.5,1.8,1.8],["sep"],["e","S",16,18.5,4.5,3],["e","D",16,16.8,1.6,1],["x","S",[[13,9],[14,10],[15,10],[16,10],[17,10],[18,9],[9,24],[22,24]]],["x","B",[[8,17],[23,17]]],["x","Y",[[6,5],[7,5],[24,5],[25,5]]]]},
 "sapo":{"face":[0,-5],"hatY":1,"colors":{"primary":"#6cd860","secondary":"#e8ffb0","accent":"#3a9a3a","eyes":"#1a1020"},"ops":[["use","body"],["sep"],["e","P",11.5,8.5,4,3.5],["e","P",20.5,8.5,4,3.5],["e","P",16,15,11.5,8],["sep"],["e","S",11.5,9,2.6,2.2],["e","S",20.5,9,2.6,2.2],["x","A",[[8,16],[9,17],[23,16],[22,17],[15,13],[16,13]]]]},
-"axolote":{"colors":{"primary":"#ffa8cc","secondary":"#ffe0ee","accent":"#e05090","eyes":"#1a1020"},"ops":[["use","body"],["sep"],["e","A",4.5,9.5,2.6,1.3],["e","A",3.5,13.5,2.6,1.3],["e","A",4.5,17.5,2.6,1.3],["e","A",27.5,9.5,2.6,1.3],["e","A",28.5,13.5,2.6,1.3],["e","A",27.5,17.5,2.6,1.3],["sep"],["e","P",16,14,10.5,8.2]]},
+"axolote":{"colors":{"primary":"#ffa8cc","secondary":"#ffe0ee","accent":"#e05090","eyes":"#1a1020"},"ops":[["use","body"],["sep"],["e","A",4.5,9.5,2.6,1.3],["e","A",3.5,13.5,2.6,1.3],["e","A",4.5,17.5,2.6,1.3],["e","A",27.5,9.5,2.6,1.3],["e","A",28.5,13.5,2.6,1.3],["e","A",27.5,17.5,2.6,1.3],["sep"],["e","P",16,14,10.5,8.2],["x","W",[[4,9],[3,13],[4,17],[27,9],[28,13],[27,17]]],["x","S",[[11,8],[12,7],[13,7]]],["x","B",[[13,10],[15,9],[16,9],[18,10],[8,15],[9,16],[22,16],[23,15]]]]},
 "alien":{"colors":{"primary":"#8ef08e","secondary":"#c8ffc8","accent":"#5ae8b0","eyes":"#1a1020"},"ops":[["l","P",11,6,8,2],["l","P",20,6,23,2],["e","A",8.5,2.5,1.4,1.4],["e","A",23.5,2.5,1.4,1.4],["sep"],["e","P",16,26,6,4.5],["sep"],["e","S",16,27,3.5,2.5],["sep"],["e","P",16,13,11,9.5]]},
-"robo":{"hatY":1,"colors":{"primary":"#b8c0d0","secondary":"#2a3a5a","accent":"#7ae8ff","eyes":"#7ae8ff"},"ops":[["r","R",14,1,4,2],["r","M",15,3,2,2],["sep"],["r","P",6,5,20,16],["sep"],["r","M",4,10,2,6],["r","M",26,10,2,6],["sep"],["r","S",8,10,16,7],["sep"],["r","P",10,21,12,8],["sep"],["r","S",13,23,6,3],["x","A",[[14,24],[17,24]]],["x","R",[[15,24],[16,24]]]]},
-"fantasma":{"colors":{"primary":"#f4f4ff","secondary":"#c8c8e8","accent":"#ff8cb4","eyes":"#2a2050"},"ops":[["e","P",4.5,18,2,3],["e","P",27.5,18,2,3],["e","P",16,13,10.5,9],["r","P",6,13,20,14],["e","P",8,27,2.5,2.5],["e","P",13,27.5,2.5,2.5],["e","P",19,27.5,2.5,2.5],["e","P",24,27,2.5,2.5]]},
-"morcego":{"colors":{"primary":"#5a4a6a","secondary":"#c8a0c0","accent":"#3a2a4a","eyes":"#ffd23c"},"ops":[["p","A",[[9,21],[2,15],[3,20],[1,22],[4,24],[3,27],[9,27]]],["p","A",[[23,21],[30,15],[29,20],[31,22],[28,24],[29,27],[23,27]]],["sep"],["e","P",16,25.5,6.5,5],["sep"],["e","S",16,26.5,3.5,3],["sep"],["t","P",5,13,6,2,13,7],["t","P",27,13,26,2,19,7],["e","P",16,13.5,10,8.5],["sep"],["t","B",7,10,7,5,11,8],["t","B",25,10,25,5,21,8]]},
+"robo":{"hatY":1,"colors":{"primary":"#b8c0d0","secondary":"#2a3a5a","accent":"#7ae8ff","eyes":"#7ae8ff"},"ops":[["r","R",14,1,4,2],["r","M",15,3,2,2],["sep"],["r","P",6,5,20,16],["sep"],["r","M",4,10,2,6],["r","M",26,10,2,6],["sep"],["r","S",8,10,16,7],["sep"],["r","P",10,21,12,8],["sep"],["r","S",13,23,6,3],["x","A",[[14,24],[17,24]]],["x","R",[[15,24],[16,24]]],["l","M",8,6,14,6],["l","S",18,7,23,7],["x","A",[[8,7],[10,7],[12,7],[19,7],[22,7],[7,18],[24,18]]],["x","W",[[7,6],[8,6],[9,6],[15,1]]],["x","D",[[12,18],[14,18],[16,18],[18,18],[20,18]]],["x","M",[[11,22],[20,22],[11,27],[20,27]]],["x","C",[[9,11],[10,11],[11,11]]]]},
+"fantasma":{"colors":{"primary":"#f4f4ff","secondary":"#c8c8e8","accent":"#ff8cb4","eyes":"#2a2050"},"ops":[["e","P",4.5,18,2,3],["e","P",27.5,18,2,3],["e","P",16,13,10.5,9],["r","P",6,13,20,14],["e","P",8,27,2.5,2.5],["e","P",13,27.5,2.5,2.5],["e","P",19,27.5,2.5,2.5],["e","P",24,27,2.5,2.5],["x","W",[[10,8],[11,7],[12,7],[13,7]]],["x","C",[[7,23],[11,26],[15,24],[20,25],[24,23],[9,22],[14,23],[17,23],[22,22]]],["x","M",[[8,24],[15,25],[23,24]]]]},
+"morcego":{"colors":{"primary":"#5a4a6a","secondary":"#c8a0c0","accent":"#3a2a4a","eyes":"#ffd23c"},"ops":[["p","A",[[9,21],[2,15],[3,20],[1,22],[4,24],[3,27],[9,27]]],["p","A",[[23,21],[30,15],[29,20],[31,22],[28,24],[29,27],[23,27]]],["sep"],["e","P",16,25.5,6.5,5],["sep"],["e","S",16,26.5,3.5,3],["sep"],["t","P",5,13,6,2,13,7],["t","P",27,13,26,2,19,7],["e","P",16,13.5,10,8.5],["sep"],["t","B",7,10,7,5,11,8],["t","B",25,10,25,5,21,8],["l","V",3,18,6,25],["l","V",28,18,25,25],["x","B",[[4,21],[27,21],[9,17],[22,17]]],["x","S",[[13,8],[14,9],[15,9],[16,9],[17,9],[18,8]]],["x","R",[[15,23],[16,23],[16,24]]],["x","Y",[[14,23],[17,23],[15,24]]]]},
 "caveira":{"nomouth":1,"expr":"olhos_brilhando","colors":{"primary":"#f0ecdc","secondary":"#d8d0c0","accent":"#3a3048","eyes":"#e8303a"},"ops":[["e","A",16,26,7.5,5],["sep"],["e","P",16,12.5,10,9],["r","P",11,17,10,6],["sep"],["e","D",12,14,3,3],["e","D",20,14,3,3],["t","D",15,19,17,19,16,17],["x","D",[[13,22],[15,22],[16,22],[18,22]]],["x","S",[[20,6],[21,7],[21,8]]]]},
 "abobora":{"colors":{"primary":"#ff8c2a","secondary":"#c85a10","accent":"#3a9a3a","eyes":"#ffd23c"},"ops":[["e","V",16,26.5,6.5,4.5],["sep"],["r","A",15,3,2,4],["e","A",19.5,4.5,2.5,1.2],["sep"],["e","P",16,14,11,8.5],["sep"],["l","S",11,7,11,21],["l","S",20,7,20,21]]},
-"vampiro":{"expr":"sorriso_vampiro","colors":{"primary":"#2a2030","secondary":"#e8e0f0","accent":"#a01828","eyes":"#e8303a"},"ops":[["p","A",[[5,19],[11,24],[21,24],[27,19],[26,30],[6,30]]],["sep"],["e","P",16,26,7,5],["sep"],["t","W",13,21,19,21,16,27],["sep"],["t","S",4,12,7,14,7,17],["t","S",28,12,25,14,25,17],["e","S",16,14,9.8,8.8],["sep"],["e","P",16,7.5,10,4.5],["r","P",6,7,3,6],["r","P",23,7,3,6],["t","P",12,10,20,10,16,13]]},
-"dragao":{"colors":{"primary":"#5ac86a","secondary":"#f0e0a0","accent":"#ff8c2a","eyes":"#1a1020"},"ops":[["p","A",[[9,21],[1,14],[3,22],[2,25],[9,27]]],["p","A",[[23,21],[31,14],[29,22],[30,25],[23,27]]],["sep"],["use","body"],["sep"],["t","G",8,9,8,1,12,7],["t","G",24,9,24,1,20,7],["sep"],["e","P",16,13.5,10.5,8.5],["e","P",16,18.5,6.5,3.5],["sep"],["t","A",14,5,18,5,16,1],["x","D",[[14,17],[17,17]]],["x","A",[[14,26],[15,26],[16,26],[17,26],[14,28],[15,28],[16,28],[17,28]]]]},
+"vampiro":{"expr":"sorriso_vampiro","colors":{"primary":"#2a2030","secondary":"#e8e0f0","accent":"#a01828","eyes":"#e8303a"},"ops":[["p","A",[[5,19],[11,24],[21,24],[27,19],[26,30],[6,30]]],["sep"],["e","P",16,26,7,5],["sep"],["t","W",13,21,19,21,16,27],["sep"],["t","S",4,12,7,14,7,17],["t","S",28,12,25,14,25,17],["e","S",16,14,9.8,8.8],["sep"],["e","P",16,7.5,10,4.5],["r","P",6,7,3,6],["r","P",23,7,3,6],["t","P",12,10,20,10,16,13],["x","G",[[12,22],[19,22],[13,23],[18,23],[15,25],[16,25]]],["x","R",[[15,23],[16,23],[16,24]]],["x","W",[[15,24]]],["x","N",[[9,17],[22,17]]]]},
+"dragao":{"colors":{"primary":"#5ac86a","secondary":"#f0e0a0","accent":"#ff8c2a","eyes":"#1a1020"},"ops":[["p","A",[[9,21],[1,14],[3,22],[2,25],[9,27]]],["p","A",[[23,21],[31,14],[29,22],[30,25],[23,27]]],["sep"],["use","body"],["sep"],["t","G",8,9,8,1,12,7],["t","G",24,9,24,1,20,7],["sep"],["e","P",16,13.5,10.5,8.5],["e","P",16,18.5,6.5,3.5],["sep"],["t","A",14,5,18,5,16,1],["x","D",[[14,17],[17,17]]],["x","A",[[14,26],[15,26],[16,26],[17,26],[14,28],[15,28],[16,28],[17,28]]],["x","S",[[15,8],[16,8],[14,9],[17,9],[10,10],[21,10],[7,12],[24,12]]],["x","G",[[15,9],[16,9]]],["x","A",[[15,10],[16,10]]],["l","O",4,19,6,25],["l","O",27,19,25,25],["x","Y",[[5,20],[26,20],[15,24],[16,24]]]]},
 "creeper":{"expr":"misterioso","colors":{"primary":"#5ac850","secondary":"#3a9a3a","accent":"#9aef8a","eyes":"#1a1020"},"ops":[["r","S",10,26,5,4],["r","S",17,26,5,4],["sep"],["r","P",11,21,10,7],["sep"],["r","P",6,4,20,18],["sep"],["x","S",[[8,6],[12,8],[20,6],[23,9],[9,17],[22,18],[15,5],[18,19],[7,12],[24,12],[12,23],[19,24],[15,25]]],["x","A",[[10,10],[21,13],[7,20],[17,7],[24,15],[13,20],[19,9]]]]},
 "cavaleiro":{"nomouth":1,"expr":"determinado","colors":{"primary":"#b8c0d0","secondary":"#2a2a3a","accent":"#e8303a","eyes":"#7ae8ff"},"ops":[["e","A",17,3.5,3,2.5],["e","A",20.5,2.5,2,1.5],["sep"],["e","P",16,26,7.5,5],["sep"],["e","P",16,13.5,10,9],["r","P",6,14,20,8],["sep"],["r","S",8,12,16,5],["x","S",[[12,19],[15,19],[16,19],[19,19],[13,20],[18,20]]],["x","A",[[15,26],[16,26],[15,27],[16,27]]]]},
 "mago":{"nomouth":1,"colors":{"primary":"#5a3aa0","secondary":"#ffd0a8","accent":"#f0f0ff","eyes":"#2a1a30"},"ops":[["e","P",16,26,8,5.5],["sep"],["r","G",9,27,14,1],["sep"],["use","hhead"],["sep"],["r","A",10,11,4,1],["r","A",18,11,4,1]],"over":[["p","A",[[7,16],[25,16],[23,24],[16,30],[9,24]]],["r","A",13,17,6,2]]},
@@ -850,12 +850,12 @@ const AV = {"macros":{
 },
 "hats":{
 "nenhum":{"ops":[]},
-"gorro_natal":{"color":"#e8303a","ops":[["p","H",[[6,9],[26,9],[24,4],[17,1],[10,3]]],["p","H",[[17,1],[24,2],[28,6],[24,5]]],["sep"],["e","F",28,7,2,2],["r","F",5,8,22,3]]},
-"chapeu_mago":{"color":"#5a2890","ops":[["e","H",16,7.5,12.5,2.2],["p","H",[[9,7],[23,7],[21,3],[26,1],[17,2]]],["sep"],["r","G",9,6,14,1],["x","G",[[13,4],[18,3],[15,5]]],["x","Y",[[25,1]]]]},
+"gorro_natal":{"color":"#e8303a","ops":[["p","H",[[6,9],[26,9],[24,4],[17,1],[10,3]]],["p","H",[[17,1],[24,2],[28,6],[24,5]]],["sep"],["e","F",28,7,2,2],["r","F",5,8,22,3],["x","W",[[8,9],[9,9],[10,9],[13,9],[14,9],[16,9],[19,9],[22,9],[27,6],[28,5]]],["x","Y",[[10,5],[11,4],[12,4],[13,3]]],["x","T",[[20,6],[20,7],[21,7],[22,6],[23,6],[22,7]]],["x","G",[[21,6]]]]},
+"chapeu_mago":{"color":"#5a2890","ops":[["e","H",16,7.5,12.5,2.2],["p","H",[[9,7],[23,7],[21,3],[26,1],[17,2]]],["sep"],["r","G",9,6,14,1],["x","G",[[13,4],[18,3],[15,5]]],["x","Y",[[25,1]]],["l","V",11,8,21,8],["x","G",[[15,5],[16,5],[15,7],[16,7],[7,7],[23,7],[21,3],[20,4]]],["x","C",[[15,6],[16,6],[24,7]]],["x","D",[[14,6],[17,6]]],["x","Y",[[6,7],[9,6],[10,6],[23,2]]]]},
 "chapeu_creeper":{"color":"#5ac850","ops":[["r","H",7,1,18,7],["r","H",5,7,22,2],["sep"],["r","D",10,2,3,2],["r","D",19,2,3,2],["r","D",14,4,4,2],["r","D",13,5,2,2],["r","D",17,5,2,2],["x","T",[[8,3],[23,4],[11,6],[21,1]]]]},
-"coroa":{"color":"#ffd23c","ops":[["p","H",[[8,8],[24,8],[24,2],[21,5],[18.5,1],[16,4],[13.5,1],[11,5],[8,2]]],["sep"],["x","R",[[15,6],[16,6]]],["x","C",[[10,6],[21,6]]],["x","W",[[9,3],[13,2]]]]},
-"capacete_astronauta":{"color":"#d8d8e8","ops":[["e","Q",16,13.5,13,12],["o","M",16,13.5,13.5,12.5],["sep"],["r","H",7,23,18,3],["x","W",[[7,6],[6,7],[6,8],[8,5],[9,4]]]]},
-"fone_gamer":{"color":"#e8303a","ops":[["p","D",[[5,13],[6,6],[11,2],[21,2],[26,6],[27,13],[25,13],[24,7],[20,4],[12,4],[8,7],[7,13]]],["sep"],["r","H",3,12,5,8],["r","H",24,12,5,8],["sep"],["x","C",[[4,14],[4,15],[27,14],[27,15]]],["l","D",6,19,10,21],["x","R",[[11,21]]]]},
+"coroa":{"color":"#ffd23c","ops":[["p","H",[[8,8],[24,8],[24,2],[21,5],[18.5,1],[16,4],[13.5,1],[11,5],[8,2]]],["sep"],["x","R",[[15,6],[16,6]]],["x","C",[[10,6],[21,6]]],["x","W",[[9,3],[13,2]]],["l","O",10,7,21,7],["x","G",[[14,5],[17,5],[13,6],[18,6]]],["x","R",[[15,5],[16,7]]],["x","Y",[[15,5],[11,6],[20,6]]],["x","N",[[16,6]]]]},
+"capacete_astronauta":{"color":"#d8d8e8","ops":[["e","Q",16,13.5,13,12],["o","M",16,13.5,13.5,12.5],["sep"],["r","H",7,23,18,3],["x","W",[[7,6],[6,7],[6,8],[8,5],[9,4]]],["x","W",[[9,5],[8,6],[7,7],[6,8],[6,9],[9,24],[10,24],[11,24]]],["x","C",[[10,5],[9,6],[8,7],[7,8],[24,20],[25,19],[26,18],[26,17]]],["x","D",[[14,24],[16,24],[18,24],[21,24],[22,24]]],["x","R",[[22,24]]]]},
+"fone_gamer":{"color":"#e8303a","ops":[["p","D",[[5,13],[6,6],[11,2],[21,2],[26,6],[27,13],[25,13],[24,7],[20,4],[12,4],[8,7],[7,13]]],["sep"],["r","H",3,12,5,8],["r","H",24,12,5,8],["sep"],["x","C",[[4,14],[4,15],[27,14],[27,15]]],["l","D",6,19,10,21],["x","R",[[11,21]]],["l","M",11,2,19,2],["x","D",[[4,14],[4,15],[4,16],[4,17],[27,14],[27,15],[27,16],[27,17],[6,16],[25,16]]],["x","W",[[3,13],[4,13],[24,13],[25,13],[12,2],[13,2],[14,2]]],["x","G",[[6,15],[25,15],[11,21]]]]},
 "chifres":{"color":"#e8303a","ops":[["p","H",[[6,9],[10,7],[7,1],[5,4]]],["p","H",[[26,9],[22,7],[25,1],[27,4]]]]},
 "aureola":{"color":"#ffd23c","ops":[["o","H",16,2.5,7,1.8],["x","Y",[[11,1],[20,1]]]]},
 "bandana_ninja":{"color":"#2a2a3a","ops":[["r","H",5,8,22,3],["p","H",[[26,9],[31,7],[30,11]]],["p","H",[[26,10],[30,13],[28,14]]],["sep"],["r","M",14,8,4,3],["x","D",[[15,9],[16,9]]]]},
@@ -866,13 +866,13 @@ const AV = {"macros":{
 },
 "accessories":{
 "nenhum":{},
-"cachecol":{"color":"#e8303a","front":[["r","H",9,20,14,3],["r","H",19,22,3,6],["sep"],["x","W",[[11,21],[14,21],[17,21],[20,23],[20,26]]]]},
+"cachecol":{"color":"#e8303a","front":[["r","H",9,20,14,3],["r","H",19,22,3,6],["sep"],["x","W",[[11,21],[14,21],[17,21],[20,23],[20,26]]],["x","W",[[11,20],[14,20],[17,20],[20,20],[20,21],[19,23],[21,23],[19,26],[21,26]]],["x","H",[[19,28],[21,28]]],["x","G",[[20,22]]]]},
 "capa_vampiro":{"color":"#2a1020","back":[["p","H",[[7,19],[25,19],[30,30],[2,30]]],["sep"],["p","R",[[9,21],[23,21],[27,29],[5,29]]]],"front":[["p","H",[[7,19],[11,24],[13,20]]],["p","H",[[25,19],[21,24],[19,20]]]]},
 "asas_morcego":{"color":"#3a2a4a","back":[["p","H",[[11,21],[2,12],[3,17],[1,19],[4,21],[2,24],[8,26]]],["p","H",[[21,21],[30,12],[29,17],[31,19],[28,21],[30,24],[24,26]]]]},
 "asas_anjo":{"color":"#f8f8ff","back":[["e","H",6,18,5,4],["e","H",4.5,22,4,3],["e","H",6,25,3.5,2.5],["e","H",26,18,5,4],["e","H",27.5,22,4,3],["e","H",26,25,3.5,2.5]]},
 "espada":{"color":"#c8d0e0","front":[["r","H",26,11,2,13],["sep"],["r","G",24,23,6,2],["r","D",26,25,2,3],["x","G",[[26,28],[27,28]]],["l","W",26,11,26,21]]},
 "pipoca":{"color":"#e8303a","front":[["e","Y",13,22,2.2,1.6],["e","Y",16,21,2.2,1.6],["e","Y",19,22,2.2,1.6],["e","Y",15,20,1.6,1.2],["p","H",[[11,23],[21,23],[20,30],[12,30]]],["sep"],["r","W",13,23,2,7],["r","W",17,23,2,7]]},
-"controle_game":{"color":"#8a8aa0","front":[["e","H",11.5,26,3,2.6],["e","H",20.5,26,3,2.6],["r","H",11,24,10,4],["sep"],["x","D",[[10,26],[11,25],[11,26],[11,27],[12,26]]],["x","R",[[21,25]]],["x","C",[[22,26]]],["x","G",[[20,26]]]]},
+"controle_game":{"color":"#8a8aa0","front":[["e","H",11.5,26,3,2.6],["e","H",20.5,26,3,2.6],["r","H",11,24,10,4],["sep"],["x","D",[[10,26],[11,25],[11,26],[11,27],[12,26]]],["x","R",[[21,25]]],["x","C",[[22,26]]],["x","G",[[20,26]]],["x","W",[[14,25],[17,25]]],["x","D",[[14,26],[17,26]]],["x","G",[[20,26]]],["x","C",[[21,27]]]]},
 "coracao":{"color":"#e8303a","front":[["e","H",14,24,2.2,2.2],["e","H",18,24,2.2,2.2],["t","H",12,24.5,20,24.5,16,29],["sep"],["x","W",[[13,23]]]]},
 "aura_fogo":{"fx":"fogo"},
 "aura_gelo":{"fx":"gelo"},
@@ -909,8 +909,8 @@ function shade3(L) {
   const o = L.copy();
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     const c = L.p[y][x]; if (!c) continue;
-    if (!L.get(x, y - 1) || !L.get(x - 1, y)) o.p[y][x] = mix(c, WHITE, 0.32);
-    else if (!L.get(x, y + 1) || !L.get(x + 1, y) || !L.get(x, y + 2)) o.p[y][x] = dk(c, 0.7);
+    if (!L.get(x, y - 1) || !L.get(x - 1, y)) o.p[y][x] = mix(c, SUN, 0.4);
+    else if (!L.get(x, y + 1) || !L.get(x + 1, y) || !L.get(x, y + 2)) o.p[y][x] = mix(c, SHADE, 0.39);
   }
   return o;
 }
@@ -1035,7 +1035,9 @@ function portraitLight(layer) {
     const light = (x + 2 * y) / n;
     if (eq(u, K) || (eq(l, K) && light < 1.5)) out.set(x, y, mix(c, SUN, light < 1 ? 0.34 : 0.16));
     else if (eq(d, K) || eq(r, K)) out.set(x, y, mix(c, SHADE, 0.34));
+    else if (light < .82) out.set(x, y, mix(c, SUN, .24));
     else if (light < 1) out.set(x, y, mix(c, SUN, 0.12));
+    else if (x >= 22 && eq(r, c) && eq(u, c)) out.set(x, y, mix(c, SHADE, .16));
     else if (light > 1.95) out.set(x, y, mix(c, SHADE, 0.21));
     else if (light > 1.72 && eq(u, c) && eq(l, c) && BAYER[y & 1][x & 1] === 0) out.set(x, y, mix(c, SHADE, 0.14));
   }
@@ -1907,6 +1909,27 @@ function styleMargin(r, W, H, style, th) {
   }
 }
 function cyberChamfer(r, W, H, n = 5) { for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) for (const [x, y] of [[i, j], [W - 1 - i, j], [i, H - 1 - j], [W - 1 - i, H - 1 - j]]) r.p[y][x] = null; }
+// Só complementa receitas sem cenário. O tema, o céu e as silhuetas escolhidos pelo usuário têm prioridade.
+const STORY_SCENES = [
+    [["ÓRBITA","GALÁXIA","ESTRELAS","ESPAÇO","LUNAR","COSMOS","NAVE","PLANETA","ORBITA","GALAXIA","ESPACO"],{"sky":["#100925","#372169","#b163bc"],"celestial":{"type":"planetas","x":0.67,"y":0.34},"weather":"estrelas","skyFx":["galaxia"],"silhouettes":["espaco","nave"]}],
+    [["PRAIA","MAR","MARÉ","ILHA","NAVIO","OCEANO","VERÃO","PIRATA"],{"sky":["#281849","#833d69","#ffb45a"],"ground":"#193461","celestial":{"type":"sol_poente","x":0.69,"y":0.55},"weather":"estrelas","skyFx":["nuvens"],"silhouettes":["oceano","passaros"]}],
+    [["ESTRADA","CORRIDA","NEON","ASFALTO","PISTA","VELOCIDADE"],{"sky":["#150d39","#4b256e","#d86a89"],"ground":"#1e1537","celestial":{"type":"lua_cheia","x":0.72,"y":0.32},"weather":"neon_rain","skyFx":["nuvens"],"silhouettes":["cidade_cyber","estrada_farois"]}],
+    [["BOSQUE","FLORESTA","CABANA","VAGA-LUMES","TRILHA","ACAMPAMENTO"],{"sky":["#0b1536","#205577","#79d091"],"ground":"#123440","celestial":{"type":"lua_cheia","x":0.72,"y":0.34},"weather":"vaga_lumes","skyFx":["aurora"],"silhouettes":["montanhas","floresta_pinheiros","cabana_luzes"]}],
+    [["NEVE","NATAL","INVERNO","GELO"],"natal"],
+    [["TERROR","FANTASMA","SOMBRA","VAMPIRO","MANSÃO"],"terror"],
+    [["DRAGÃO","CASTELO","REINO","MAGIA","LENDA","RPG"],"rpg_pergaminho"],
+    [["TEMPLO","SAKURA","CEREJEIRAS","ANIME","QUIOTO","KYOTO"],"anime_pop"],
+    [["MASMORRA","CALABOUÇO","CATACUMBA","SUBSOLO"],{"weather":"vaga_lumes","silhouettes":["masmorra"]}]
+];
+function sceneForPrint(rec, style) {
+  if (style === 'cinema_classico' && !['natal', 'terror'].includes(rec.theme) && rec.tool !== 'curtain') {
+    const words = new Set(cleanText(rec.title || '').split(/[^A-ZÀ-Ü-]+/));
+    const found = STORY_SCENES.find(([tags]) => tags.some(t => words.has(t)));
+    if (found) return typeof found[1] === 'string' ? STYLE_SCENES[found[1]] || DEFAULT_SCENES[found[1]] : found[1];
+  }
+  return STYLE_SCENES[style] || {};
+}
+
 function background2(rec, assets, w, h, th, style, darkImg = 0.3) {
   const img = (assets || {}).backgroundImage;
   if ((rec.background === 'image' || rec.background === 'imagem') && img)
@@ -1914,7 +1937,7 @@ function background2(rec, assets, w, h, th, style, darkImg = 0.3) {
       sampling: 'average', contrast: 1.12, saturation: 1.15, sharpen: 0.4, vignette: 0.5, ditherStrength: 18 }, th);
   let scn = rec.proceduralScene || {};
   if (!scn.silhouettes?.length && !scn.sky?.length) {
-    const defaults = STYLE_SCENES[style] || {};
+    const defaults = sceneForPrint(rec, style);
     scn = { ...defaults, seed: scn.seed ?? 7,
       ...(scn.skyFx?.length ? { skyFx: scn.skyFx } : {}) };
   }
@@ -1941,6 +1964,68 @@ export function rotateShear(r, deg) {
   }
   return trim(o);
 }
+// Brasões esmaltados. A mesma matriz vira impressão monocromática no carimbo postal.
+const CRESTS = {
+  "cinema_classico": ["...11111...",".114434511.","14443444331","13333333331",".141414141.",".142424241.",".142424241.",".142424241.","..1342431..","..1333331..","...11111..."],
+  "natal_ouro": ["1.........1","151.....151","15411.11451",".155515551.","15545154551",".111151111.","...12423...","..14225221.","..12221221.","...121211..","....1.1...."],
+  "terror_gotico": ["...1...1...","1..11.11..1","15.11111.51","15515551551","15114541515","51112221115",".511151115.","..5.111.5..",".....5.....",".....2.....","..........."],
+  "cyber_neon": ["...........","..111.111..",".154555551.","15515555251","15111553551","15515555551","15551115551","1551...1551","151.....151",".1.......1.","..........."],
+  "anime_pop": ["....2.2....","...24242...",".222444222.","24424442442",".244323442.","24443234442",".222323222.","..2442442..",".244424442.","..242.242..","...2...2..."],
+  "rpg_pergaminho": [".....1.....","....151....","....1451...","....1451...","....1451...","..1.1451.1.","..13323131.","...11311...","....131....","....151....",".....1....."]
+};
+function crest(r, style, cx, cy, ink = null) {
+  const motif = CRESTS[style];
+  const enamel = [null, K, hx('dc3149'), hx('f8b638'), SUN,
+    hx(({ natal_ouro: '288965', anime_pop: 'ee94cb', terror_gotico: '9550b1', cyber_neon: '48dfed' })[style] || '70acd4')];
+  motif.forEach((line, j) => {
+    for (let i = 0; i < 11; i++) if (line[i] !== '.' && !(ink && line[i] === '4')) r.set(cx + i - 5, cy + j - 5, ink || enamel[+line[i]]);
+  });
+}
+
+// Frisos de um bilhete antigo, papel perfurado e faixa de leitura óptica.
+function ticketFoil(r, th, style) {
+  const foil = mix(th.ink, th.paper, .38);
+  for (const x of [178, 210]) crest(r, style, x, 24);
+  for (let i = 0; i < 42; i++) {
+    if (i % 7 !== 2) {
+      r.set(173 + i, 36, foil);
+      r.set(173 + i, 70, foil);
+    }
+    if ('1011010011010000111010011'[i % 25] === '1') r.rect(173 + i, 98, 1, i % 4 ? 4 : 6, foil);
+  }
+  for (let y = 13; y <= 99; y += 7) {
+    r.rect(163, y, 3, 4, foil);
+    r.rect(163, y + 1, 2, 3, th.paper);
+  }
+}
+
+// É permitido ocupar os lados do passe só se couberem ao lado do código.
+function posterFoil(r, th, style, ph, heading, code) {
+  const { w, h } = r;
+  const gutter = Math.floor((w - textW(heading, 2)) / 2);
+  const gold = mix(th.gold, SUN, .28);
+  for (const side of [-1, 1]) {
+    const edge = side === 1 ? 0 : w - 1, at = x => edge + side * x;
+    if (gutter >= 23) {
+      crest(r, style, at(13), 12);
+      for (const y of [10, 13]) for (let x = 21; x < gutter - 3; x++) r.set(at(x), y, y === 10 ? gold : th.gold);
+    }
+    for (let i = 5; i <= 22; i++) {
+      for (const y of [27 + i, h - ph - i]) {
+        r.set(at(5), y, i < 10 ? gold : th.gold);
+        if (i % 4 === 1) r.set(at(7), y, gold);
+      }
+    }
+    if (code && textW(code, 2) + 60 > w) continue;
+    for (let i = 0; i < 3; i++) {
+      const x = 8 + 4 * i;
+      for (let j = -i; j <= i; j++) r.set(at(x + Math.abs(j)), h - 13 + j, th.gold);
+    }
+    if (!code || textW(code, 2) + 78 < w) crest(r, style, at(26), h - 13);
+  }
+  if (!code) textC(r, w / 2, h - 17, 'KAMIHUB', gold);
+}
+
 export function renderStamp(rec) {
   const th = themeOf(rec), col = rec.color ? hx(rec.color) : th.stamp, sc = parseInt(rec.scale || 1, 10) || 1;
   const s = cleanText(rec.text || 'KAMIHUB', 28) || 'KAMIHUB', lines = wrap(s, 14, 2);
@@ -1951,7 +2036,19 @@ export function renderStamp(rec) {
   for (let i = 4; i < w - 4; i++) if (i % 2 === 0) { r.set(i, 3, col); r.set(i, h - 4, col); }
   for (let j = 4; j < h - 4; j++) if (j % 2 === 0) { r.set(3, j, col); r.set(w - 4, j, col); }
   lines.forEach((l, k) => textC(r, w / 2, padd - sc + k * 9 * sc, l, col, sc));
-  for (const sx of [7, w - 8]) { const sy = Math.floor(h / 2); for (const [dx, dy] of [[0, -2], [0, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [0, 1], [-1, 2], [1, 2]]) r.set(sx + dx, sy + dy, col); }
+  for (const sx of [7, w - 8]) {
+    const sy = Math.floor(h / 2);
+    for (let dy = -4; dy <= 4; dy++) {
+      const dx = Math.floor((4 - Math.abs(dy)) * .75);
+      r.set(sx - dx, sy + dy, col);
+      r.set(sx + dx, sy + dy, col);
+    }
+    r.set(sx, sy, mix(col, SUN, .38));
+    if (sc >= 2) {
+      r.rect(sx, sy - 8, 1, 3, col);
+      r.rect(sx, sy + 6, 1, 3, col);
+    }
+  }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!r.p[y][x]) continue;
     // A patina acompanha o aro. A área das letras nunca perde tinta.
@@ -1981,6 +2078,7 @@ export function renderTicket(rec, assets = null) {
   const style = frameStyle(rec), th = theme2(rec, style), W = 224, H = 112, SX = 168, AX = 11, AY = 9, AW = SX - 18, AH = H - 18;
   const r = new Raster(W, H); r.rect(0, 0, W, H, th.paper);
   styleMargin(r, W, H, style, th);
+  ticketFoil(r, th, style);
   const art = background2(rec, assets, AW, AH, th, style);
   styleArtFx(art, style, th);
   r.paste(art, AX, AY); r.frame(AX - 1, AY - 1, AW + 2, AH + 2, K);
@@ -2040,13 +2138,20 @@ export function renderPostcard(rec, assets = null) {
   let y = AY + 3;
   for (const l of tl) { textS(r, AX + 6, y, l, th.text, 2); y += 18; }
   const pm = withA(th.ink, 170);
+  crest(r, style, 168, 28, th.ink);
+  crest(r, style, 204, 132);
+  for (let x = 130; x < 152; x++) {
+    const y = 28 - Math.floor((x - 130) / 4);
+    r.set(x, y, pm);
+    if (x % 4 === 1) r.set(x + 1, y - 2, pm);
+  }
   for (let a = 0; a < 360; a += 4) for (const rr of [12, 10]) { const x = R(168 + rr * Math.cos(RAD(a))), yy = R(28 + rr * Math.sin(RAD(a))); if (x < 184) r.set(x, yy, pm); }
   for (let k = 0; k < 3; k++) for (let x = 130; x < 180; x++) r.set(x, 46 + k * 4 + R(1.5 * Math.sin(x / 3)), pm);
   const sel = new Raster(30, 36); sel.rect(0, 0, 30, 36, style !== 'terror_gotico' && style !== 'cyber_neon' ? hx('fffbf0') : hx('e8dcc0'));
   for (let i = 1; i < 36; i += 3) { carve(sel, 0, i + 0.5, 1.2); carve(sel, 30, i + 0.5, 1.2); }
   for (let i = 1; i < 30; i += 3) { carve(sel, i + 0.5, 0, 1.2); carve(sel, i + 0.5, 36, 1.2); }
   const ps = rec.proceduralScene || {};
-  sel.paste(renderScene(ps.silhouettes && ps.silhouettes.length ? ps : STYLE_SCENES[style] || null, 24, 24, th), 3, 3); sel.frame(3, 3, 24, 24, K);
+  sel.paste(renderScene(ps.silhouettes?.length || ps.sky?.length ? ps : sceneForPrint(rec, style), 24, 24, th), 3, 3); sel.frame(3, 3, 24, 24, K);
   textC(sel, 15, 26, 'KH', th.band, 1);
   r.paste(outline(sel), 186, 10);
   y = 64;
@@ -2073,12 +2178,14 @@ export function renderInvitePoster(rec, assets = null) {
   const [W, H] = rec.format === 'quadrado' ? [160, 160] : [135, 240];
   const r = background2(rec, assets, W, H, th, style, 0.3);
   styleArtFx(r, style, th);
-  const ph = H > W ? 66 : 48;
+  const ph = H > W || (rec.date ? 1 : 0) + (rec.lines || []).length > 2 ? 66 : 48;
   for (let y = H - ph - 4; y < H - ph; y++) for (let x = 0; x < W; x++) if ((x + y) % 2 === 0 || y >= H - ph - 2) r.set(x, y, mix(r.get(x, y), th.dark, 0.5));
   r.rect(0, H - ph, W, ph, th.dark); r.rect(0, H - ph, W, 1, th.band); r.rect(0, H - ph + 1, W, 1, K);
   r.frame(0, 0, W, H, K); r.frame(1, 1, W - 2, H - 2, th.band, 2); r.frame(3, 3, W - 6, H - 6, K);
   r.rect(4, 4, W - 8, 17, th.band); r.rect(4, 4, W - 8, 1, mix(th.band, WHITE, 0.4)); r.rect(4, 21, W - 8, 1, K);
-  textC(r, W / 2, 5, wrap(rec.header || 'CONVITE', Math.floor((W - 14) / 8), 1)[0], WHITE, 2, true);
+  const heading = wrap(rec.header || 'CONVITE', Math.floor((W - 14) / 8), 1)[0];
+  posterFoil(r, th, style, ph, heading, rec.code);
+  textC(r, W / 2, 5, heading, WHITE, 2, true);
   if (style === 'natal_ouro') { for (let x = 4; x < W - 4; x++) for (let yy = 22; yy < 22 + R(1.5 + 1.5 * Math.sin(x / 3)); yy++) r.set(x, yy, WHITE); }
   else if (style === 'terror_gotico') { for (let x = 7; x < W - 6; x += 7) { const ln = 2 + ((x * 7) % 6); r.rect(x, 22, 1, ln, hx('a01828')); r.set(x, 22 + ln, hx('e8303a')); } }
   else if (style === 'cyber_neon') r.rect(4, 22, W - 8, 1, th.accent2);
@@ -2097,6 +2204,7 @@ export function renderInvitePoster(rec, assets = null) {
   let tl, tsc;
   if ([...title].length * 12 - 3 <= W - 16) { tl = [title]; tsc = 3; } else { tl = wrap(title, Math.floor((W - 14) / 8), 3); tsc = 2; }
   const sl = wrap(rec.subtitle || '', Math.floor((W - 14) / 4), 3);
+  if (tl.length * 9 * tsc + sl.length * 9 + 36 > H - ph) { tsc = 1; tl = wrap(title, Math.floor((W - 14) / 4), 3); }
   const bw = Math.max(...tl.map((l) => textW(l, tsc)), ...sl.map((l) => textW(l))) + 10, bh = tl.length * 9 * tsc + sl.length * 9 + 6;
   textBox(r, R(W / 2 - bw / 2), 30, bw, bh, th.dark);
   let y = 33;

@@ -1,5 +1,5 @@
 // O vídeo e suas trilhas continuam intactos. As coordenadas na rede são da fonte, antes do crop.
-import { renderWorld } from './kami_world_assets.js?v=110';
+import { renderWorld } from './kami_world_assets.js?v=130';
 
 const filters = ['clean', 'crt', 'film'];
 const filterNames = ['Limpo', 'CRT', '35 mm'];
@@ -311,7 +311,7 @@ export function mountCinemaFx(ctx) {
     const ids = new Set(members.map(m=>m.id));
     for (const [id,seat] of seats) if (!ids.has(id)) {seat.el.remove();seats.delete(id);}
     const theme = ctx.getTheme();
-    for (const {id,name,speaking} of members) {
+    for (const {id,name,speaking,avatarId} of members) {
       let seat = seats.get(id);
       if (!seat) {
         const el = node(people,'div','cfx-seat');
@@ -321,9 +321,15 @@ export function mountCinemaFx(ctx) {
       }
       const reaction = (!hide.checked && gestures.get(id)?.reaction) || (speaking?'speaking':'none');
       const color = colors.get(id);
-      const key = JSON.stringify([theme,reaction,name,speaking,color]);
+      const key = JSON.stringify([theme,reaction,name,speaking,color,avatarId]);
       if (key === seat.key) continue;
       seat.key = key;
+      if (ctx.createAvatarElement && (!seat.portrait || seat.avatarId !== avatarId)) {
+        seat.portrait?.remove();
+        seat.avatarId = avatarId;
+        seat.portrait = ctx.createAvatarElement(avatarId, 18);
+        seat.el.append(seat.portrait);
+      }
       seat.el.dataset.reaction = reaction;
       seat.el.classList.toggle('cfx-speaking',!!speaking);
       seat.label.textContent = String(name).slice(0,18);

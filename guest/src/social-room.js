@@ -1,9 +1,10 @@
-import { sendSocial } from './social-wire.js?v=110';
-import { mountCinemaFx } from './cinema-fx.js?v=110';
-import { mountBingo } from './session-bingo.js?v=110';
-import { mountStudio } from './studio-room.js?v=110';
-import { mountParty } from './party-room.js?v=110';
-import { getStudioStamp } from './gacha-cosmetics.js?v=110';
+import { createAvatarElement } from './profile-avatar.js?v=130';
+import { sendSocial } from './social-wire.js?v=130';
+import { mountCinemaFx } from './cinema-fx.js?v=130';
+import { mountBingo } from './session-bingo.js?v=130';
+import { mountStudio } from './studio-room.js?v=130';
+import { mountParty } from './party-room.js?v=130';
+import { getStudioStamp } from './gacha-cosmetics.js?v=130';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -48,7 +49,9 @@ export function mountSocialRoom(config) {
   close.textContent = '×';
   heading.append(close);
   toolbar.append(heading);
-  toggle.after(toolbar);
+  const rail = config.desktop && document.getElementById('activity-rail');
+  if (rail) rail.append(toolbar);
+  else toggle.after(toolbar);
   toggle.hidden = false;
   const instances = new Map();
 
@@ -58,6 +61,11 @@ export function mountSocialRoom(config) {
   }
   function place() {
     if (toolbar.hidden) return;
+    if (rail) {
+      const target = document.body.classList.contains('is-stage-fullscreen') ? side : rail;
+      if (toolbar.parentElement !== target) target.append(toolbar);
+      return;
+    }
     const anchor = toggle.parentElement.getBoundingClientRect();
     const bounds = config.stage.parentElement.getBoundingClientRect();
     const width = Math.min(348, bounds.width - 20, innerWidth - 28);
@@ -75,7 +83,7 @@ export function mountSocialRoom(config) {
   }, { signal });
   close.addEventListener('click', () => { closeToolbar(); toggle.focus(); }, { signal });
   document.addEventListener('pointerdown', e => {
-    if (!toolbar.hidden && !toggle.parentElement.contains(e.target)) closeToolbar();
+    if (!toolbar.hidden && !toggle.parentElement.contains(e.target) && !toolbar.contains(e.target)) closeToolbar();
   }, { signal, capture: true });
   document.addEventListener('keydown', e => {
     if (!toolbar.hidden && e.key === 'Escape') {
@@ -85,6 +93,11 @@ export function mountSocialRoom(config) {
       toggle.focus();
     }
   }, { signal, capture: true });
+  if (rail) {
+    const layout = new MutationObserver(place);
+    layout.observe(document.body, {attributeFilter:['class']});
+    signal.addEventListener('abort', () => layout.disconnect(), {once:true});
+  }
   window.addEventListener('resize', place, { signal });
   document.addEventListener('fullscreenchange', place, { signal });
 
@@ -102,7 +115,7 @@ export function mountSocialRoom(config) {
   }
 
   const ctx = {
-    ...config, toolbar, side, closeToolbar, signal, getStudioStamp,
+    ...config, toolbar, side, closeToolbar, signal, getStudioStamp, createAvatarElement,
     getParticipants: () => live() ? participants(client) : [],
     getTheme: () => document.documentElement.dataset.tema === 'terror' ? 'terror' : 'natal',
     award: key => {

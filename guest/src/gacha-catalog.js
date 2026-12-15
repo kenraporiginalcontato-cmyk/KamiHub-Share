@@ -1,4 +1,4 @@
-import { validatePlushie } from './kami_plushie_forge.js?v=110';
+import { validatePlushie } from './kami_plushie_forge.js?v=130';
 
 export const MACHINES = Object.freeze({
   natal: 'Lareira & Natal',
@@ -56,38 +56,6 @@ export function validGacha(v){
 export const collectionSize=(g,machine)=>ITEMS.filter(item=>item.machine===machine && g.counts[item.id]>0).length;
 export const duplicates=g=>Object.values(g.counts).reduce((n,count)=>n+count-1,0);
 export const fridayBonus=(machine,date)=>machine==='terror' && date.getDay()===5;
-
-export function roll(g,machine,random,date){
-  if (!Object.hasOwn(MACHINES,machine) || !number(g.spins+1)) return null;
-  const spin=g.spins+1;
-  // Pisos de raridade, sem reiniciar o contador em trocas de máquina.
-  const cuts=fridayBonus(machine,date) ? [.35,.65,.85,.95,1] : [.45,.75,.90,.98,1];
-  const sample=random();
-  const tier=cuts.findIndex(ceiling=>sample<ceiling);
-  if (tier<0 || sample<0) return null;
-  const index=Math.max(tier,spin%10===0 ? 3 : spin%5===0 ? 2 : 0);
-  const rarity=Object.keys(RARITIES)[index];
-  const pool=ITEMS.filter(item=>item.machine===machine&&item.rarity===rarity);
-  const remaining=pool.filter(item=>!g.counts[item.id]);
-  const choose=remaining.length ? remaining : pool;
-  return choose[Math.floor(random()*choose.length)] || null;
-}
-
-// As fichas e o prêmio entram no mesmo commit do perfil. Uma falha na gravação
-// não consome a ficha nem gera uma abertura para os demais participantes.
-export function spin(profile,machine,random,date,createMyth){
-  const g=profile.get('gacha'), wallet=profile.get('wallet');
-  if (!Number.isSafeInteger(wallet.balance) || wallet.balance<1) return null;
-  const item=roll(g,machine,random,date);
-  if (!item) return null;
-  const extra=item.rarity==='mythic' && g.myths.length<200 ? createMyth() : null;
-  if(extra) g.myths.unshift(extra);
-  g.spins++;
-  const duplicate=!!g.counts[item.id];
-  g.counts[item.id]=(g.counts[item.id]||0)+1;
-  if(!validGacha(g) || !profile.commit({gacha:g,wallet:{...wallet,balance:wallet.balance-1}})) return null;
-  return {item,extra,duplicate,trophy:!duplicate&&collectionSize(g,machine)===10};
-}
 
 // O Vale-Estrela só existe durante esta transação. A prévia deixa o jogador
 // escolher exatamente quais três cópias deseja trocar, em qualquer máquina.

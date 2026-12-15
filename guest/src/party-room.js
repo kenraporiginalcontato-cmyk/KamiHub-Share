@@ -1,21 +1,13 @@
-import { createParty } from './party-engine.js?v=110';
-import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=110';
-import { mountPartyView } from './party-view.js?v=110';
-import { worldCanvas } from './kami_world_assets.js?v=110';
-import { createRetroTts } from './retro-tts.js?v=110';
-import { partyScene,exportArt } from './party-art.js?v=110';
+import { createParty } from './party-engine.js?v=130';
+import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=130';
+import { mountPartyView } from './party-view.js?v=130';
+import { worldCanvas } from './kami_world_assets.js?v=130';
+import { createRetroTts } from './retro-tts.js?v=130';
+import { partyScene,exportArt } from './party-art.js?v=130';
 
-export const GAMES={
-  telefone:['Telefone Pixel','Frase, desenho e uma conclusão improvável.','bubble'],
-  infiltrado:['Infiltrado da Kami','Dê pistas sem entregar o segredo.','envelope'],
-  tribunal:['Tribunal Absurdo','Sobreviva com três objetos e um plano.','d20'],
-  rpg:['RPG Vivo','Escolha uma classe e escreva a aventura.','d20'],
-  blefe:['Sinopse Falsa','Invente uma história que convença a sala.','popcorn'],
-  guess:['Pôster misterioso','Cinco pistas para reconhecer o cenário.','shelf'],
-  sintonia:['Sintonia da Dupla','Descubram o quanto vocês combinam.','seat'],
-  quiz:['Quiz cultural','Responda antes do tempo e faça combos.','kami'],
-  gartic:['Desenho 32×32','Desenhe ou dê palpites com a turma.','capsule'],
-};
+import { mountGameHub, PARTY_GAMES as GAMES } from './game-hub.js?v=130';
+
+export { GAMES };
 const gameThemes=['Filmes de terror','Animes','Jogos clássicos','Sexta de Terror','Nosso backlog'];
 const universes=['Terror na Mansão','Fantasia Medieval','Cyber-Noir','Anime Shonen','Natal Assombrado'];
 const fresh=()=>crypto.randomUUID().replaceAll('-','');
@@ -53,6 +45,7 @@ export function mountParty(ctx){
   const owner=()=>host()?self:client.roomOwnerPeerId;
   const names=()=>ctx.getParticipants().filter(p=>token(p.id)).map(({id,name})=>({id,name:clean(name,24)||'Jogador'}));
   const peers=new Set(), accepted=new Map(), revisions=new Map(), finished=new Set();
+  let playedId=null;
   const available=()=>!!invite||names().some(p=>p.id!==self&&peers.has(p.id));
   let invite=null,match=null,active=false,latest=null,dialogView=null,animation,gameTimer,saveTimer,
       requestAbort,wireSeq=0,received=0,rendered='',spoken='',lastInviteAt=0,frame=0,expression='neutral',
@@ -62,7 +55,7 @@ export function mountParty(ctx){
   dialog.setAttribute('aria-labelledby','party-title');
   const heading=add(dialog,'header','party-head'), face=add(heading,'canvas','party-face');
   const title=add(heading,'div','party-caption');
-  add(title,'small','','JOGOS DA KAMI   2.0');
+  const series=add(title,'small','','Jogos da Kami');
   const subtitle=add(title,'strong','party-title','Escolha a partida');
   const tts=button(heading,'party-voice','Voz',()=>{
     if(!voice.getState().supported)return ctx.notify('Voz indisponível neste navegador.');
@@ -75,8 +68,8 @@ export function mountParty(ctx){
   const panel=add(dialog,'div','party-content'), footer=add(dialog,'footer','party-footer');
   const hint=add(footer,'div','party-hint');hint.setAttribute('role','status');
   const leave=button(footer,'party-leave','Sair da partida',()=>stop(true));
-  const entry=button(ctx.toolbar,'party-open','Jogos da Kami',open);
-  const call=button(ctx.stage,'party-invite','',open);
+  const entry=ctx.desktop ? null : button(ctx.toolbar,'party-open','Jogos da Kami',()=>open());
+  const call=button(ctx.stage,'party-invite','',()=>open());
   call.hidden=true;
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   dialog.addEventListener('close',()=>{clearTimeout(animation);voice.setEnabled(false);voiceEnabled=false;
@@ -93,27 +86,20 @@ export function mountParty(ctx){
     animation=setTimeout(()=>{frame++;portrait()},frame%4===0?1750:220);
   }
   function choose(){
-    panel.replaceChildren();panel.scrollTop=0;expression='neutral';portrait();
-    subtitle.textContent='Escolha a partida';
-    const lead=add(panel,'p','party-lead',host()?'Convide a turma da sala. Cada um joga na própria tela.':'O anfitrião escolhe a partida. Seu convite chega aqui.');
-    const games=add(panel,'div','party-picker');
-    for(const [mode,[name,copy,kind]] of Object.entries(GAMES)){
-      const b=button(games,'','',()=>configure(mode),'kr-card');
-      b.dataset.mode=mode;b.disabled=!host();
-      const icon={kind,theme:ctx.getTheme()};
-      if(kind==='d20')icon.value=mode==='tribunal'?1:20;
-      if(kind==='seat')icon.reaction='heart';
-      if(kind==='capsule')icon.rarity='mythic';
-      b.append(worldCanvas(icon));
-      const t=add(b,'div');
-      add(t,'strong','',name);add(t,'small','',copy);
-      add(t,'span','',mode==='infiltrado'?'3–4 jogadores':mode==='sintonia'?'2 ou 4 jogadores':'2–4 jogadores');
+    if(ctx.desktop) {
+      dialog.close();
+      if(!ctx.busy()) document.getElementById('kami-games-open')?.click();
+      return;
     }
-    hint.textContent=host()?'Joguem com o Link Web ou pelo Desktop.':'Aguardando convite do anfitrião.';
+    panel.replaceChildren();panel.scrollTop=0;expression='neutral';portrait();
+    series.hidden=true;subtitle.textContent='Jogos da Kami';
+    mountGameHub(panel,{desktop:false,host:host(),onSelect:game=>configure(game.mode)});
+    hint.textContent='Aguardando convite do anfitrião.';
     leave.hidden=true;
   }
   function configure(mode){
     panel.replaceChildren();panel.scrollTop=0;
+    series.hidden=false;leave.hidden=true;
     subtitle.textContent=GAMES[mode][0];hint.textContent=GAMES[mode][1];
     const form=add(panel,'div','party-settings');
     button(form,'party-back','‹ Jogos',choose);
@@ -144,6 +130,7 @@ export function mountParty(ctx){
   function lobby(){
     if(!invite)return;
     panel.replaceChildren();panel.scrollTop=0;
+    series.hidden=false;
     subtitle.textContent=GAMES[invite.mode][0];expression='thinking';portrait();
     const row=add(panel,'div','party-lobby');
     add(row,'h3','',invite.theme||'Tema surpresa');
@@ -222,8 +209,10 @@ export function mountParty(ctx){
   }
   function act(action){
     if(!latest||latest.done||!invite||!active||ctx.busy()||!validPartyAction(action))return false;
-    if(host())return !!match?.act(self,action);
-    return ctx.send({op:'act',id:invite.id,turn:latest.turn,seq:++wireSeq,action},owner());
+    const accepted=host()?!!match?.act(self,action):
+      ctx.send({op:'act',id:invite.id,turn:latest.turn,seq:++wireSeq,action},owner());
+    if(accepted && action.op!=='next')playedId=invite.id;
+    return accepted;
   }
   function show(v){
     if(!invite||v.me!==self||v.mode!==invite.mode||host()!==v.host||v.turn<(latest?.turn||0))return;
@@ -237,7 +226,7 @@ export function mountParty(ctx){
     if(v.done&&!finished.has(invite.id)){
       if(finished.size>=128)finished.delete(finished.values().next().value);
       finished.add(invite.id);clearInterval(gameTimer);
-      window.dispatchEvent(new CustomEvent('kami-game-end',{detail:{id:invite.id,bonus:v.winners.includes(self)}}));
+      if(playedId===invite.id)window.dispatchEvent(new CustomEvent('kami-game-end',{detail:{id:invite.id,bonus:v.winners.includes(self)}}));
     }
     if(!dialogView){
       panel.replaceChildren();
@@ -245,7 +234,7 @@ export function mountParty(ctx){
         exportArt,isEco:ctx.isEco,getTheme:ctx.getTheme,notify:text=>{hint.textContent=text}});
       ctx.partyMode?.(v.mode);
     }
-    hint.textContent=v.done?'Partida concluída · +'+(v.winners.includes(self)?'2 fichas':'1 ficha'):
+    hint.textContent=v.done?'Partida concluída · '+(playedId!==invite.id?'Sem participação':v.winners.includes(self)?'Vitória!':'Veja seu saldo no Estúdio'):
       v.round+' / '+v.total+'   ·   '+v.players.length+' jogadores';
     subtitle.textContent=GAMES[v.mode][0];leave.hidden=false;
     leave.textContent=v.done?'Voltar aos jogos':host()?'Encerrar partida':'Sair da partida';
@@ -272,6 +261,8 @@ export function mountParty(ctx){
       lastInviteAt=performance.now();
       reset();invite=p;
       if(dialog.open)lobby();
+      else if(ctx.desktop && document.getElementById('kami-games-dialog')?.open &&
+        document.getElementById('kami-games')?.querySelector('.game-hub')) open();
       refresh();return true;
     }
     if(!invite||p.id!==invite.id)return false;
@@ -299,17 +290,19 @@ export function mountParty(ctx){
     }
     return false;
   }
-  function open(){
+  function open(mode){
     if(ctx.busy())return ctx.notify('Os jogos ficam disponíveis na sala de espera.');
     ctx.closeToolbar();ctx.stopClassic?.();
     if(!dialog.open)dialog.showModal();
     if(active&&latest){dialogView?.update(latest);ctx.partyMode?.(latest.mode)}
-    else if(invite)lobby();else choose();
+    else if(invite)lobby();
+    else if(host()&&MODES.includes(mode))configure(mode);
+    else choose();
     portrait();refresh();
   }
   function refresh(){
     if(stopped)return;
-    entry.hidden=ctx.busy();
+    if(entry)entry.hidden=ctx.busy();
     if(ctx.busy()){
       if(invite||dialog.open)stop(true);
       call.hidden=true;
@@ -337,7 +330,7 @@ export function mountParty(ctx){
     requestAbort?.abort();match?.destroy();dialogView?.destroy();
     if(active)ctx.partyMode?.(null);
     match=null;dialogView=null;active=false;participating=false;consent=false;
-    invite=null;latest=null;received=0;launch=null;dirty=false;spoken='';invitedNames=[];
+    playedId=null;invite=null;latest=null;received=0;launch=null;dirty=false;spoken='';invitedNames=[];
     revisions.clear();accepted.clear();call.hidden=true;
   }
   function stop(broadcast=true){
@@ -350,7 +343,7 @@ export function mountParty(ctx){
   }
   document.addEventListener('visibilitychange',portrait,{signal:ctx.signal});
   for(const id of client.peers.keys())sync(id);
-  return {receive,open,stop,sync,available,refresh,destroy(){
-    stopped=true;reset();voice.destroy();dialog.remove();entry.remove();call.remove();
+  return {receive,open,stop,sync,available,inProgress:()=>Boolean(invite),refresh,destroy(){
+    stopped=true;reset();voice.destroy();dialog.remove();entry?.remove();call.remove();
   }};
 }

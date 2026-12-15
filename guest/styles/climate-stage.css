@@ -1,0 +1,84 @@
+/* Somente o palco em repouso. Não há filtros sobre a superfície do vídeo. */
+html[data-diorama] .fx,
+html[data-diorama] .guest-bg-fx > :not(.climate-deck),
+html[data-diorama] :is(.ice, .corner-bauble, .word-drip, .hearth-glow),
+html[data-weather-paused="true"] :is(.fx, .guest-bg-fx, .climate-deck),
+html[data-decoration="clean"] :is(.fx, .guest-bg-fx, .climate-deck, .ice, .corner-bauble, .word-drip) {
+  display: none !important;
+}
+html[data-diorama] #stage-container {
+  background: var(--noite);
+  isolation: isolate;
+}
+html[data-diorama] #stage-idle-card,
+html[data-diorama] #guest-join-view .guest-join-card,
+html[data-diorama] #guest-room-view .guest-waiting-card {
+  background: color-mix(in srgb, var(--painel) 96%, transparent);
+  border-color: var(--contorno);
+  outline-color: var(--borda);
+  box-shadow: 4px 5px var(--contorno), inset 0 2px var(--borda);
+}
+html[data-diorama] #guest-room-view .guest-waiting-overlay { background: transparent; }
+html[data-diorama] #guest-room-view .guest-waiting-card { width: min(405px, 92%); }
+html[data-diorama] #day-picker-btn .day-dot { background: var(--ciano); }
+.climate-deck {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  image-rendering: pixelated;
+  background: var(--noite) center / 100% 100% no-repeat;
+}
+.climate-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.climate-strip {
+  position: absolute;
+  background-size: 400% 100%;
+  background-position: 0% 0%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: climate-sprite 1.65s steps(1, end) infinite;
+}
+@keyframes climate-sprite {
+  25% { background-position-x: 33.333333%; }
+  50% { background-position-x: 66.666667%; }
+  75% { background-position-x: 100%; }
+}
+.climate-top { inset: 0 0 auto; width: 100%; aspect-ratio: 320/42; }
+.climate-left, .climate-right { bottom: 0; width: 22.5%; aspect-ratio: 72/64; }
+.climate-left { left: 0; animation-duration: 1.36s; }
+.climate-right { right: 0; animation-duration: 1.9s; }
+[data-decoration="subtle"] .climate-strip { animation: none; }
+[data-decoration="subtle"] :is(.climate-left, .climate-right) { width: 15%; }
+[data-decoration="subtle"] .climate-deck { opacity: .64; }
+[data-decoration="subtle"] .climate-particles { opacity: .7; }
+@media (prefers-reduced-motion: reduce) {
+  .climate-strip { animation: none; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .guest-bg-fx .climate-deck, .guest-stage .climate-deck { background-size: cover; }
+  html[data-diorama] #guest-room-view .guest-waiting-overlay {
+    align-items: end;
+    padding-bottom: min(16vh, 30%);
+  }
+  .guest-bg-fx :is(.climate-left, .climate-right) { width: 32%; }
+}
+
+
+
+@media (min-width: 1320px) {
+  #stage-container:has(> .climate-deck):not(:has(#qpc-hud:not(.hidden))) .social-access {
+    top: 18%;
+  }
+}
+html[data-diorama="terror"] :is(#hero-start-btn, #guest-join-btn, #session-toggle-btn, #copy-room-btn):not(:hover) {
+  color: var(--sobre-ouro);
+}
+

@@ -1,6 +1,6 @@
-import { worldCanvas } from './kami_world_assets.js?v=110';
-import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=110';
-import { keysForRoom, negotiate, randomId, seal, unseal, validPacket, hexSize, ciphertext, exact } from './room-identity.js?v=110';
+import { worldCanvas } from './kami_world_assets.js?v=130';
+import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=130';
+import { keysForRoom, negotiate, randomId, seal, unseal, validPacket, hexSize, ciphertext, exact } from './room-identity.js?v=130';
 
 const RULES = {
   next:'Próxima vez juntos na sala',
@@ -346,7 +346,7 @@ export function mountCapsule(ctx){
   const recipient=control(form,'Para quem?', 'select','recipient');
   recipient.required=true;
   const text=control(form,'Seu recado','textarea','text');
-  text.required=true;text.rows=4;text.placeholder='Uma história só de vocês…';text.maxLength=800;
+  text.required=true;text.rows=3;text.placeholder='Uma história só de vocês…';text.maxLength=800;
   const count=add(form,'small','count','0 / 400');
   text.oninput=()=>{
     text.value=[...text.value.replace(/[\r\n]+/g,' ')].slice(0,400).join('');
@@ -363,6 +363,8 @@ export function mountCapsule(ctx){
   seal.id='tc-seal';seal.type='submit';
   add(form,'small','detail','Guardado neste aparelho. Para entregar, os dois precisam voltar à sala nos mesmos navegadores. O backup não inclui bilhetes.');
   const box=add(wrap,'div','box');
+  const stamp=add(box,'div','stamp');
+  stamp.setAttribute('aria-hidden','true');
   add(box,'h3',null,'Cápsula do tempo');
   const list=add(box,'div','list');
   const reader=add(box,'div','reader');
@@ -426,7 +428,7 @@ export function mountCapsule(ctx){
     else worldCanvas({kind:'envelope',theme:ctx.getTheme(),frame:3},2,sprite);
     add(reader,'strong','sender','De '+row.name);
     const message=add(reader,'p','message',result.text);
-    if(!reduced)message.classList.add('tc-opened');
+    if(!reduced&&!ctx.busy?.())message.classList.add('tc-opened');
     art(reader,result.attachment);
     button(reader,'back','Voltar aos bilhetes',closeReader).focus({preventScroll:true});
     reader.scrollIntoView({block:'nearest'});

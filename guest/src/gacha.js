@@ -1,7 +1,9 @@
 import { ITEMS, MACHINES, TYPES, RARITIES, duplicates, collectionSize, equip, fridayBonus,
-  spin, trade, validMyth, findItem } from './gacha-catalog.js?v=110';
-import { renderWorld, worldCanvas } from './kami_world_assets.js?v=110';
-import { localPlushie, renderPlushie } from './kami_plushie_forge.js?v=110';
+  trade, validMyth, findItem } from './gacha-catalog.js?v=130';
+import { PAYOUTS, REFUNDS, rarityOdds, spin, spinPrice, wardrobe, shopItem, toggleStage, wear } from './wardrobe-store.js?v=130';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=130';
+import { renderWorld, worldCanvas } from './kami_world_assets.js?v=130';
+import { localPlushie, renderPlushie } from './kami_plushie_forge.js?v=130';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const code=m=>m.id.slice(0,6).toUpperCase();
@@ -88,70 +90,218 @@ export function mountGacha(ctx) {
   const tokens=()=>profile.get('wallet').balance;
   const theme=()=>machine==='terror'?'terror':'natal';
   const reduced=()=>document.hidden||ctx.busy()||ctx.isEco()||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ranks=Object.keys(RARITIES);
+  const priceLabel=price=>[
+    price?.tickets?price.tickets+(price.tickets===1?' vale':' vales'):'',
+    price?.cost?price.cost+' Kami Coins':''
+  ].filter(Boolean).join(' + ');
   function updateBalance(){
-    const balance=root.querySelector('#gg-balance');
-    if(balance)balance.textContent='● '+tokens()+(tokens()===1?' ficha':' fichas');
-    const b=root.querySelector('#gg-spin');
-    if(b)b.disabled=drawing||tokens()<1;
+    const w=wardrobe(profile);
+    for(const [id,count] of [['spin',1],['spin-five',5]]){
+      const b=root.querySelector('#gg-'+id);
+      if(!b)continue;
+      const cost=spinPrice(w,count);
+      b.disabled=drawing||tokens()<cost.cost;
+      b.querySelector('small').textContent=priceLabel(cost);
+      b.title=tokens()<cost.cost?'Faltam '+(cost.cost-tokens())+' Kami Coins':'';
+    }
+    const vouchers=root.querySelector('#gg-tickets');
+    if(vouchers)vouchers.textContent=w.tickets?w.tickets+(w.tickets===1?' vale de giro':' vales de giro'):'';
   }
   function show(next,...contents){
     clearTimeout(timer); drawing=false;
     mode=next;
     root.dataset.machine=machine;
-    const head=node('div','head');
-    if(mode!=='home')head.append(btn('back','‹ Voltar',mode==='trade'?()=>detail(selected):home));
-    else head.append(node('h3','','Gachapon'));
-    const value=node('strong','balance');value.id='gg-balance';
-    head.append(value);
-    root.replaceChildren(head,...contents);
+    if(mode!=='home'){
+      const head=node('div','head');
+      head.append(btn('back','‹ Voltar',mode==='trade'?()=>detail(selected):home),node('strong','',MACHINES[machine]));
+      contents.unshift(head);
+    }
+    root.replaceChildren(...contents);
     ctx.panel.scrollTop=0;
     updateBalance();
   }
+  function miniature(id){
+    if(!id){
+      const img=node('img','coin');
+      img.src=new URL('../assets/wardrobe/coin.png',import.meta.url);
+      img.alt='';
+      return img;
+    }
+    const c=node('canvas','mini');
+    drawItem(c,id);
+    return c;
+  }
   function machines(render){
-    const grid=node('div','machines');
-    const g=state();
-    for(const [key,label] of Object.entries(MACHINES)){
-      const total=collectionSize(g,key);
-      const m=btn('machine-'+key,label,()=>{machine=key;render()});
-      m.append(node('small','',total===10?'★ Troféu':total+' / 10'));
+    const grid=node('div','machines'),g=state();
+    const labels={natal:'Natal',terror:'Terror',arcade:'Fliperama',cinema:'Cinema',aurora:'Aurora'};
+    for(const [key,label] of Object.entries(labels)){
+      const m=btn('machine-'+key,'',()=>{machine=key;render()});
+      m.title=MACHINES[key];
+      m.append(miniature(PLUSHIES.find(item=>item.machine===key).id),node('span','',label));
+      if(render===vitrine){
+        const total=collectionSize(g,key);
+        m.append(node('small','',total===10?'★ Troféu':total+' / 10'));
+      }
       m.setAttribute('aria-pressed',String(machine===key));
       grid.append(m);
     }
     return grid;
   }
+  function history(){
+    const records=wardrobe(profile).history;
+    if(!records.length)return;
+    const line=node('div','log');
+    for(const p of records){
+      const item=shopItem(p.id);
+      const row=node('div','entry');
+      row.dataset.rarity=ranks[p.rarity-1];
+      const desc=node('span');
+      desc.append(node('strong','',item?.label||'Pacote de moedas'),
+        node('small','',MACHINES[p.machine]+' · '+new Date(p.date).toLocaleDateString('pt-BR')));
+      row.append(miniature(p.id),desc,node('span','',p.coins?'+'+p.coins+' Kami Coins':RARITIES[row.dataset.rarity]));
+      line.append(row);
+    }
+    show('history',node('h4','','Últimos prêmios'),line);
+  }
+  function reveal(results){
+    const grid=node('div','prizes');
+    grid.classList.toggle('gg-batch',results.length>1);
+    for(const [i,p] of results.entries()){
+      const item=shopItem(p.id),rank=ranks[p.rarity-1];
+      const card=node('div','prize');
+      card.dataset.rarity=rank;
+      const mat=node('div','showcase');
+      if(!reduced())mat.classList.add('gg-opened');
+      mat.append(miniature(p.id));
+      const title=node('h4','',item?.label||(p.rarity===5?'Jackpot!':'Pacote de moedas'));
+      if(i===0)title.id='gg-prize';
+      title.dataset.id=p.id||'coin-'+p.rarity;
+      card.append(mat,node('small','',RARITIES[rank]),title);
+      if(p.coins)card.append(node('strong','balance',(item?'Repetido · ':'')+'+'+p.coins+' Kami Coins'));
+      if(p.extra)card.append(btn('','+ Pelúcia mítica',myths));
+      if(item?.slot==='plush'){
+        const target='plush:'+item.id;
+        const action=btn('','Colocar no Palco!',()=>{
+          if(wardrobe(profile).stage.includes(target))return;
+          if(!toggleStage(profile,target))return ctx.notify('Já tem seis pelúcias no Palco? Abra a estante para trocar uma.');
+          check();
+        },'primary');
+        function check(){
+          const on=wardrobe(profile).stage.includes(target);
+          action.textContent=on?'✓ No Palco':'Colocar no Palco!';
+          action.disabled=on;
+        }
+        check();
+        card.append(action);
+      }else if(item){
+        const action=btn(i===0?'wear':'','Vestir agora!',()=>{
+          const target='pet:'+profile.get('pet').species;
+          if(!wear(profile,target,item.slot,item.id))return ctx.notify('Não foi possível salvar o look. Tente de novo.');
+          ctx.openTab('pet',{target,item:item.id});
+        },'primary');
+        card.append(action);
+      }
+      grid.append(card);
+    }
+    const buttons=node('div','actions');
+    buttons.append(btn('again','Voltar à máquina',home,'primary'),btn('history','Últimos prêmios',history),btn('vitrine','Coleção clássica',vitrine));
+    show('prizes',grid,buttons);
+  }
   function home(){
-    const g=state(), next=g.spins+1;
-    const split=node('div','split'), mat=node('div','showcase'), card=node('div','content');
+    const g=state(),next=g.spins+1,w=wardrobe(profile);
+    const split=node('div','arcade'),mat=node('div','cabinet'),card=node('div','console');
     const device=machineSprite(machine);
-    mat.append(device);
-    const special=fridayBonus(machine,new Date());
-    const floor=next%10===0?'Lendário garantido ou superior':next%5===0?'Épico garantido ou superior':
+    device.className='gg-device';
+    const shelf=node('div','shelf');
+    const stock=[...PLUSHIES,...WEARABLES].filter(i=>i.machine===machine);
+    const collected=stock.filter(i=>w.owned.includes(i.id)).length;
+    const preview=node('div','samples');
+    const today=new Date(),special=fridayBonus(machine,today);
+    const odds=rarityOdds(machine,today,g.spins);
+    for(const [i,rank] of ranks.entries()){
+      const sample=node('div','sample');
+      sample.dataset.rarity=rank;
+      sample.title=RARITIES[rank]+' · chance no próximo giro de '+odds[i]+'%';
+      sample.append(worldCanvas({kind:'capsule',theme:theme(),rarity:rank,frame:0}),node('span','',odds[i]+'%'));
+      preview.append(sample);
+    }
+    const prizes=node('details','catalog');
+    prizes.open=ctx.panel.clientWidth>=720;
+    const lines=node('div','sheet');
+    for(const item of stock){
+      const unlocked=w.owned.includes(item.id);
+      const link=btn('','',()=>ctx.openTab('shop',{item:item.id}));
+      link.title=item.label+' · '+RARITIES[ranks[item.rarity-1]]+(unlocked?' · Já é seu':' · Ver na loja');
+      link.setAttribute('aria-label',link.title);
+      link.dataset.rarity=ranks[item.rarity-1];
+      link.append(miniature(item.id));
+      if(unlocked)link.append(node('span','','✓'));
+      lines.append(link);
+    }
+    const summary=node('summary','','Prêmios da máquina');
+    summary.append(node('small','','Toque para ver na loja'));
+    prizes.append(summary,lines);
+    const jackpot=node('span','jackpot','Jackpot  +'+PAYOUTS.at(-1));
+    jackpot.prepend(miniature(null));
+    const display=node('div','display');
+    display.append(device,jackpot,worldCanvas({kind:'capsule',theme:theme(),rarity:'epic',frame:0}),
+      worldCanvas({kind:'capsule',theme:theme(),rarity:'legendary',frame:0}));
+    shelf.append(display);
+    mat.append(shelf);
+    const banner=node('div','banner');
+    banner.append(node('h4','',MACHINES[machine]),node('small','',collected+' / '+stock.length));
+    const floor=next%10===0?'Próximo giro · Lendário ou melhor':next%5===0?'Próximo giro · Épico ou melhor':
       'Épico ou melhor em '+(5-g.spins%5)+' giros';
-    card.append(node('h4','',MACHINES[machine]),node('span','',floor));
+    const meter=node('div','meter');
+    meter.setAttribute('aria-label',g.spins%10+' de dez giros');
+    for(let i=1;i<=10;i++)meter.append(node('span',i<=g.spins%10?'filled':'empty',i%5===0?'★':''));
+    const badge=node('small','vouchers');badge.id='gg-tickets';
+    const reward=node('div','reward');
+    reward.append(node('strong','',floor),badge);
+    card.append(banner,preview,reward,meter);
     if(special)card.append(node('strong','balance','Sexta! Chance mítica de 5%'));
-    const label=node('label','check'), check=node('input');
+    const label=node('label','check'),check=node('input');
     check.type='checkbox';check.id='gg-live';check.checked=live;
     check.onchange=()=>{live=check.checked};
     label.append(check,document.createTextNode('Girar ao vivo na sala'));
     const online=node('input');
     online.type='checkbox';online.id='gg-myth-ai';
-    card.append(label);
+    const controls=node('div','turns');
+    for(const count of [1,5]){
+      const turn=btn(count===1?'spin':'spin-five','',()=>start(count),count===1?'primary':'bundle');
+      turn.append(node('strong','',count===1?'1 giro':'5 giros'),node('small'));
+      controls.append(turn);
+    }
+    card.append(controls,label);
     if(ctx.desktop&&profile.get('shelf')?.items?.length){
       const consent=node('label','check');
-      consent.append(online,document.createTextNode('Se sair Mítico, enviar título e tipo da última pelúcia ao provedor de IA'));
+      consent.append(online,document.createTextNode('Mítico com IA · enviar título e tipo da última pelúcia'));
       card.append(consent);
     }
-    const roll=btn('spin','Girar · 1 ficha',()=>{
+    function start(count){
       if(drawing||destroyed)return;
+      const date=new Date();
+      if(fridayBonus(machine,date)!==special||state().spins!==g.spins){
+        home();
+        ctx.notify('As chances de giro mudaram. Confira antes de girar.');
+        return;
+      }
       const s=ctx.session();
       // Somente nomes de memórias salvas localmente. Nunca encaminhar um título de janela capturada.
       const memory=profile.get('shelf')?.items?.[0];
-      const title=memory?.title||MACHINES[machine], genre=memory?.genre||(s?.kind==='coop'?'Jogo':'Cinema');
-      const result=spin(profile,machine,random,new Date(),()=>original(title,genre,theme()));
-      if(!result){ctx.notify('Não foi possível girar. Confira seu saldo e espaço disponível.');return}
-      drawing=true;updateBalance();
-      const {item,extra,trophy,duplicate}=result;
-      if(live)ctx.liveSpin(item.id);
+      const title=memory?.title||MACHINES[machine],genre=memory?.genre||(s?.kind==='coop'?'Jogo':'Cinema');
+      const results=spin(profile,machine,random,date,()=>original(title,genre,theme()),count);
+      if(!results){ctx.notify('Não foi possível girar. Confira seu saldo e o espaço disponível.');return}
+      drawing=true;
+      updateBalance();
+      // Uma só celebração para o melhor resultado de cada lote.
+      const best=results.reduce((a,b)=>a.rarity>=b.rarity?a:b);
+      if(live){
+        try{ctx.liveSpin(best.id||'coin-'+best.rarity)}
+        catch{ctx.notify('Prêmio salvo. Não foi possível mostrar o giro à sala.')}
+      }
+      const extra=best.extra;
       if(extra&&online.checked&&ctx.desktop&&memory){
         const controller=new AbortController();
         const abort=()=>controller.abort();
@@ -161,32 +311,42 @@ export function mountGacha(ctx) {
           if(changed&&!destroyed&&mode==='myths')myths();
         }).finally(()=>{clearTimeout(end);ctx.signal.removeEventListener('abort',abort)});
       }
-      const reveal=()=>detail(item.id,{trophy,duplicate,extra,won:true});
-      if(reduced())return reveal();
+      if(reduced())return reveal(results);
+      for(const b of root.querySelectorAll('button'))b.disabled=true;
       let frame=0;
       function animate(){
         if(destroyed)return;
-        if(ctx.panel.hidden||reduced()||++frame>4){reveal();return}
-        machineSprite(machine,frame%4,device);
-        timer=setTimeout(animate,125);
+        if(ctx.panel.hidden){drawing=false;return}
+        if(reduced()||++frame>8){reveal(results);return}
+        if(frame<=4)machineSprite(machine,frame%4,device);
+        else{
+          const capsule=worldCanvas({kind:'capsule',theme:theme(),rarity:ranks[best.rarity-1],frame:frame-5});
+          capsule.className='gg-capsule';
+          (frame===5?device:display.querySelector('.gg-capsule')).replaceWith(capsule);
+        }
+        timer=setTimeout(animate,95);
       }
       animate();
-    },'primary');
-    card.append(roll);
+    }
     const actions=node('div','actions');
-    actions.append(btn('vitrine','Vitrine · '+duplicates(g)+' repetidos',vitrine));
+    const legacy=duplicates(g);
+    actions.append(btn('vitrine','Coleção clássica'+(legacy?' · '+legacy+' extras':''),vitrine));
     if(g.myths.length)actions.append(btn('myths','Míticos · '+g.myths.length,myths));
-    card.append(actions);
+    const recent=btn('history','Últimos prêmios',history);
+    recent.disabled=!w.history.length;
+    actions.append(recent);
     const rules=node('details','rules');
-    rules.append(node('summary','','Chances e recompensas'),
-      node('p','',special?'Comum 35% · Raro 30% · Épico 20% · Lendário 10% · Mítico 5%':
-        'Comum 45% · Raro 30% · Épico 15% · Lendário 8% · Mítico 2%'),
-      node('p','','Cada 5º giro garante Épico ou melhor. A cada 10 giros, no mínimo Lendário. O contador vale em todas as máquinas. Dentro da raridade sorteada, primeiro vêm os itens que faltam.'),
-      node('p','','Aos 10 itens, você recebe um troféu. Troque três repetidos por um item que falta ou envie uma cópia de presente.'),
-      node('p','','Ganhe fichas com amigos, bingo, jogos e lembranças. Na cápsula mítica a Kami usa título e tipo da última pelúcia salva para criar uma miniatura única. O álbum comporta até 200 miniaturas.'));
-    card.append(rules);
+    rules.append(node('summary','','Chances e garantias'),
+      node('p','','Chances básicas · '+rarityOdds(machine,today).map((n,i)=>RARITIES[ranks[i]]+' '+n+'%').join(' · ')),
+      node('p','','As cápsulas indicam as chances do próximo giro. A cada 5 giros, pelo menos um Épico. No décimo, Lendário ou melhor. O contador vale para todas as máquinas. Sexta de Terror tem chances maiores às sextas.'),
+      node('p','','Em cada raridade, 85% de chance de pelúcia ou acessório e 15% de pacote de moedas. Quem já completou aquela raridade ganha reembolso por repetido.'),
+      node('p','','Do Comum ao Mítico, os pacotes valem '+PAYOUTS.join(' / ')+' Kami Coins e os repetidos devolvem '+REFUNDS.join(' / ')+'. Vales de giro são usados primeiro.'),
+      node('p','','Míticos também rendem uma miniatura única até o limite de 200. Nos 5 giros, só a melhor cápsula aparece ao vivo.'),
+      node('p','','Com amigos na sala, ganhe 1 Kami Coin por minuto ativo, até 180 por dia. Partidas, sessões e bingo valem 10. Destaques ganham mais 5.'));
+    const footer=node('div','footer');
+    footer.append(rules,actions);
     split.append(mat,card);
-    show('home',machines(home),split);
+    show('home',machines(home),split,prizes,footer);
   }
   function myths(){
     const grid=node('div','album');
@@ -274,7 +434,7 @@ export function mountGacha(ctx) {
   }
   const unsubscribe=profile.subscribe(section=>{
     if(destroyed||ctx.panel.hidden)return;
-    if(section==='wallet') updateBalance();
+    if(section==='wallet'||section==='wardrobe') updateBalance();
     if(section==='gacha'&&!drawing)queueMicrotask(()=>{
       if(destroyed||ctx.panel.hidden||drawing)return;
       if(mode==='vitrine')vitrine();
@@ -283,7 +443,10 @@ export function mountGacha(ctx) {
   });
   return {
     open:home,
-    refresh(){if(ctx.panel.hidden&&drawing){clearTimeout(timer);drawing=false}},
+    refresh(){
+      if(ctx.panel.hidden&&drawing){clearTimeout(timer);drawing=false}
+      if(!ctx.panel.hidden&&reduced())root.querySelectorAll('.gg-opened').forEach(el=>el.classList.remove('gg-opened'));
+    },
     destroy(){destroyed=true;unsubscribe();clearTimeout(timer);root.remove()},
   };
 }

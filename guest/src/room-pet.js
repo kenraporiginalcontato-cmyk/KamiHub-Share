@@ -1,10 +1,11 @@
-import { worldCanvas } from './kami_world_assets.js?v=110';
-import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=110';
+import { drawLook, PLUSHIES } from './wardrobe-art.js?v=130';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=130';
+import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=130';
+import { validatePlushie } from './kami_plushie_forge.js?v=130';
 
-const species = { bunny:'Coelhinho',penguin:'Pinguim',cat:'Gatinho',fox:'Raposinha',bat:'Morceguinho' };
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };
 const stages = ['Filhote','Companheiro','Guardião','Estrela da sala'];
-const auto = ['none','bow','hat','crown'];
+
 const actions = { pet:'happy',snack:'eating',toy:'happy' };
 const counters = ['films','coopSeconds','fridays','games','plushies'];
 const exact = (v,keys) => v && typeof v === 'object' && !Array.isArray(v) &&
@@ -15,7 +16,7 @@ const inc = (n,by=1) => Math.min(1e9,n+by);
 const dateKey = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 
 export function emptyPet() {
-  return {species:'bunny',accessory:'auto',films:0,coopSeconds:0,fridays:0,games:0,plushies:0,seen:[],lastFriday:''};
+  return {species:'bunny',accessory:'none',films:0,coopSeconds:0,fridays:0,games:0,plushies:0,seen:[],lastFriday:''};
 }
 
 export function validPet(p) {
@@ -54,18 +55,19 @@ export function petProgress(p,type,value,today=new Date()) {
 
 export function validPetMessage(p) {
   if (p?.op==='play') return !!exact(p,['op','action']) && has(actions,p.action);
-  return p?.op==='look' && !!exact(p,['op','species','accessory','stage']) &&
+  return p?.op==='look' && !!exact(p,['op','species','accessory','stage',...(Object.hasOwn(p,'look')?['look']:[])]) &&
+    (!Object.hasOwn(p,'look') || validLook(p.look)) &&
     has(species,p.species) && has(gear,p.accessory) && p.accessory!=='auto' &&
     Number.isInteger(p.stage) && p.stage>=1 && p.stage<=4;
 }
 
-export function petLook(p,terror,items=[]) {
+// Sem brinde automático de evolução. Preserva apenas prêmios legados já adquiridos.
+export function petLook(p,terror,items=[],look={}) {
   const stage=petStage(p).level;
-  const unlocked = auto.slice(0,stage).includes(p.accessory) ||
-    (terror && p.accessory==='lantern') ||
-    items.some(i=>!i.consumable && i.accessory===p.accessory);
-  const accessory = unlocked ? p.accessory : terror ? 'lantern' : auto[stage-1];
-  return {op:'look',species:p.species,accessory,stage};
+  const accessory=items.some(i=>!i.consumable && i.accessory===p.accessory) ? p.accessory : 'none';
+  const result={op:'look',species:p.species,accessory,stage};
+  if(validLook(look) && Object.keys(look).length) result.look={...look};
+  return result;
 }
 
 // Uma ação visual nunca altera o inventário remoto, nem conta para a evolução.
@@ -102,11 +104,9 @@ function options(select,entries,initial) {
   for (const [value,label] of entries) el(select,'option','',label).value=value;
   select.value=initial;
 }
-function plushCanvas(recipe,title) {
+function plushCanvas(recipe,title,look) {
   const out=document.createElement('canvas');
-  const {w,h,data}=renderPlushie(recipe);
-  out.width=w;out.height=h;
-  out.getContext('2d').putImageData(new ImageData(data,w,h),0,0);
+  drawLook(out,{recipe},look);
   out.setAttribute('aria-label',title);
   out.title=title;
   return out;
@@ -115,6 +115,7 @@ function plushCanvas(recipe,title) {
 export function mountPet(ctx) {
   const gate=petGate(ctx);
   const root=el(ctx.panel,'div','panel');
+  root.classList.add('wd-panel');
   const nook=el(ctx.corner,'div','room','','pet-room');
   const lobby=el(nook,'button','lobby','','pet-lobby');
   const roomPal=el(lobby,'canvas','sprite','','pet-room-pal');
@@ -125,7 +126,10 @@ export function mountPet(ctx) {
   el(details,'small','','Mascote da sala');
   const roomName=el(details,'strong');
   details.title='Abrir o cantinho do mascote';
-  const scene=el(root,'div','scene');
+  const stage=el(root,'section','stage');
+  const form=el(stage,'div','form');
+  const speciesSelect=el(el(form,'label','','Vestir'),'select','','','pet-species');
+  const scene=el(stage,'div','scene');
   const stars=el(scene,'div','stars');
   const sceneFavorites=el(scene,'div','favorites');
   const main=el(scene,'button','main');
@@ -138,13 +142,14 @@ export function mountPet(ctx) {
   heart.setAttribute('aria-hidden','true');
   const sparkle=el(main,'span','sparkle','✦');
   sparkle.setAttribute('aria-hidden','true');
-  const info=el(root,'div','info');
+  const plush=el(scene,'canvas','guest','','wd-plush');
+  const changing=el(scene,'span','trial','Prévia');
+  const stageButton=el(stage,'button','select');
+  const info=el(stage,'div','info');
   const identity=el(info,'div','identity');
   const title=el(identity,'strong');
   const status=el(identity,'span');
-  const form=el(info,'div','form');
-  const speciesSelect=el(el(form,'label','','Companheiro'),'select','','','pet-species');
-  const accessorySelect=el(el(form,'label','','Acessório'),'select','','','pet-accessory');
+  const accessorySelect=el(el(info,'label','legacy','Edição antiga'),'select','','','pet-accessory');
   const controls=el(info,'div','actions');
   const cuddle=el(controls,'button','','♥ Carinho','pet-cuddle');
   const snack=el(controls,'button','','Petisco','pet-snack');
@@ -153,8 +158,11 @@ export function mountPet(ctx) {
   const progress=el(info,'div','progress');
   const milestones=el(progress,'div','milestones');
   const rail=el(progress,'div','rail');
+  rail.setAttribute('role','progressbar');
+  rail.setAttribute('aria-label','Evolução do mascote');
+  rail.setAttribute('aria-valuemax','7');
   const caption=el(progress,'small');
-  const shelf=el(info,'button','shelf');
+  const shelf=el(stage,'button','shelf');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const events=new AbortController(),signal=events.signal;
   const on=(target,type,fn)=>target.addEventListener(type,fn,{signal});
@@ -162,9 +170,21 @@ export function mountPet(ctx) {
   let p=ctx.profile.get('pet'),theme,personal,remote;
   let timer=0,frame=0,lastPlay=-Infinity,play=null,until=0,destroyed=false;
   let lastSent='',lookTimer=0,lastPaint='',shelfId='',inventoryId='';
+  let companion,previewLook={},requested='';
+  const rack=mountRack(ctx,root,(look,trial)=>{
+    previewLook=look;
+    changing.hidden=!trial;
+    if(companion.subject.species) refresh();
+    else drawLook(plush,companion.subject,look);
+  });
   const readItems=()=>ctx.petItems?.() || [];
   const terror=()=>ctx.getTheme()==='terror'||new Date().getDay()===5;
-  const paused=()=>document.hidden || ctx.busy() || !!document.fullscreenElement;
+  const preview=document.getElementById('source-dialog');
+  const paused=()=>document.hidden || ctx.busy() || !!document.fullscreenElement ||
+    document.documentElement.dataset.weatherPaused==='true' || !!preview?.open;
+  const pauseObserver=new MutationObserver(refresh);
+  pauseObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-weather-paused']});
+  if(preview)pauseObserver.observe(preview,{attributes:true,attributeFilter:['open']});
   const still=()=>ctx.isEco() || motion.matches;
   const selected=()=>ctx.isHost() || !remote || remote.id!==ctx.getClient()?.roomOwnerPeerId ?
     personal : remote.look;
@@ -175,31 +195,43 @@ export function mountPet(ctx) {
     if (target) ctx.send(personal,target);
     else if (lastSent!==key && ctx.send(personal)) lastSent=key;
   }
-  function showFavorites() {
+  function showFavorites(inventory=wardrobe(ctx.profile)) {
     const {items,favorites}=ctx.profile.get('shelf');
     const picks=favorites.slice(0,2).map(id=>items.find(i=>i.id===id)).filter(i=>i && validatePlushie(i.recipe));
-    const next=JSON.stringify(picks.map(i=>[i.id,i.recipe]));
+    const next=JSON.stringify(picks.map(i=>[i.id,i.recipe,inventory.looks['memory:'+i.id]]));
     if (shelfId!==next) {
       shelfId=next;
       for (const wrap of [sceneFavorites,roomFavorites]) {
-        wrap.replaceChildren(...picks.map(i=>plushCanvas(i.recipe,i.title)));
+        wrap.replaceChildren(...picks.map(i=>plushCanvas(i.recipe,i.title,inventory.looks['memory:'+i.id])));
       }
-      shelf.textContent=picks.length ? 'Editar favoritos · '+picks.length+'/2' : 'Escolher até 2 pelúcias na estante';
+      shelf.textContent=picks.length ? 'Editar favoritos · '+picks.length+'/2' : 'Favoritar até 2 memórias na estante';
     }
-    advance('shelf',items.length);
+    const plushCount=PLUSHIES.filter(p=>inventory.owned.includes(p.id)).length;
+    advance('shelf',items.length+plushCount+ctx.profile.get('gacha').myths.length);
   }
-  function configure() {
+  function configure(opts) {
     p=ctx.profile.get('pet');
     const items=readItems();
     const night=terror();
     theme=night?'terror':'natal';
     root.dataset.theme=nook.dataset.theme=theme;
-    personal=petLook(p,night,items);
+    climate(root,theme);
+    const inventory=wardrobe(ctx.profile);
+    const choices=companions(ctx.profile,inventory);
+    companion=chooseCompanion(speciesSelect,choices,requested || choices.active,true);
+    const pet=!!companion.subject.species;
+    if(pet)requested='';
+    personal=petLook(p,night,items,inventory.looks[choices.active]);
     const {level,milestones:score}=petStage(p);
-    const acquired=Object.entries(gear).filter(([key])=>key==='auto'||auto.slice(0,level).includes(key)||
-      (night && key==='lantern') || items.some(i=>!i.consumable && i.accessory===key));
-    options(speciesSelect,Object.entries(species),p.species);
-    options(accessorySelect,acquired,acquired.some(([k])=>k===p.accessory)?p.accessory:'auto');
+    const acquired=Object.entries(gear).filter(([key])=>key==='none' ||
+      items.some(i=>!i.consumable && i.accessory===key));
+    options(accessorySelect,acquired,personal.accessory);
+    accessorySelect.parentElement.hidden=acquired.length<=1;
+    plush.hidden=pet;
+    if(!pet)plush.setAttribute('aria-label',companion.name);
+    stageButton.hidden=pet;
+    for(const elem of [main,stars,speech,sceneFavorites,info])elem.hidden=!pet;
+    stageButton.textContent=inventory.stage.includes(companion.target)?'Tirar do Palco':'Colocar no Palco';
     title.textContent=species[p.species];
     status.textContent=stages[level-1]+' · '+level+'/4';
     stars.textContent='★'.repeat(level);
@@ -207,21 +239,24 @@ export function mountPet(ctx) {
     milestones.textContent=[metric(p.films,'filme'),
         Math.floor(p.coopSeconds/3600)+' h '+Math.floor(p.coopSeconds%3600/60)+' min de co-op',
         metric(p.games,'partida'),metric(p.fridays,'sexta'),metric(p.plushies,'pelúcia')].join(' · ');
+    rail.setAttribute('aria-valuenow',String(Math.min(score,7)));
+    rail.setAttribute('aria-valuetext',status.textContent+' · '+milestones.textContent);
     rail.replaceChildren();
     for(let i=0;i<7;i++) el(rail,'span').dataset.on=String(i<score);
     const remaining=[1,3,7][level-1]-score;
     caption.textContent=level===4?'Todos os estágios alcançados!':
-      'Mais '+metric(remaining,'marco')+' para ganhar '+gear[auto[level]];
-    const inventory=items.filter(i=>i.consumable);
-    if (inventoryId!==JSON.stringify(inventory)) {
-      inventoryId=JSON.stringify(inventory);
+      'Mais '+metric(remaining,'marco')+' para '+stages[level];
+    const supplies=items.filter(i=>i.consumable);
+    if (inventoryId!==JSON.stringify(supplies)) {
+      inventoryId=JSON.stringify(supplies);
       loot.replaceChildren();
-      for (const item of inventory.slice(0,24)) {
+      for (const item of supplies.slice(0,24)) {
         const use=el(loot,'button','',item.label);
         use.onclick=()=>interact(item.action==='toy'?'toy':'snack',item.id);
       }
-      loot.hidden=!inventory.length;
+      loot.hidden=!supplies.length;
     }
+    rack.update(companion.target,inventory,opts);
     if (ctx.isHost()) {
       clearTimeout(lookTimer);
       lookTimer=setTimeout(()=>announceLook(),175);
@@ -239,12 +274,12 @@ export function mountPet(ctx) {
     if (next!==current) set(next);
   }
   function paint(canvas,look,action,step) {
-    const key=[look.species,look.accessory,theme,action,step].join('/');
+    const key=[look.species,look.accessory,JSON.stringify(look.look),theme,action,step].join('/');
     if (canvas.dataset.last===key) return;
     canvas.dataset.last=key;
     canvas.dataset.action=action;
     canvas.dataset.species=look.species;
-    worldCanvas({kind:'pet',theme,species:look.species,action,accessory:look.accessory,frame:step},1,canvas);
+    drawLook(canvas,{theme,species:look.species,action,gear:look.accessory,frame:step},look.look);
   }
   function refresh() {
     if (destroyed || !personal) return;
@@ -264,7 +299,7 @@ export function mountPet(ctx) {
       play=null;until=0;
       if (scene.dataset.play!=='') scene.dataset.play=nook.dataset.play='';
       if (speech.textContent!=='Em pausa durante a sessão') speech.textContent='Em pausa durante a sessão';
-      paint(pal,personal,'sleeping',0);
+      if (!main.hidden) paint(pal,{...personal,look:previewLook},'sleeping',0);
       return;
     }
     const now=performance.now();
@@ -284,9 +319,9 @@ export function mountPet(ctx) {
     if (scene.dataset.play!==(play?.action || '')) {
       scene.dataset.play=nook.dataset.play=play?.action || '';
     }
-    if (visible.has(scene) || !pal.dataset.last || play) paint(pal,personal,action,step);
+    if (!main.hidden && (visible.has(scene) || !pal.dataset.last || play || still())) paint(pal,{...personal,look:previewLook},action,step);
     if (visible.has(nook) || !roomPal.dataset.last || play) paint(roomPal,look,action,step);
-    if (!visible.size || (still() && !play)) {
+    if ((!visible.has(nook) && (!visible.has(scene) || main.hidden)) || (still() && !play)) {
       clearTimeout(timer);timer=0;
     } else if (!timer) {
       timer=setTimeout(()=>{
@@ -326,7 +361,16 @@ export function mountPet(ctx) {
   on(snack,'click',()=>interact('snack'));
   on(toy,'click',()=>interact('toy'));
   on(shelf,'click',()=>ctx.openTab('shelf'));
-  on(speciesSelect,'change',()=>set({...p,species:speciesSelect.value}));
+  function selectTarget(opts={}) {
+    requested=opts.target || '';
+    const id=typeof requested==='string' && requested.startsWith('pet:')?requested.slice(4):'';
+    if(has(species,id) && p.species!==id)set({...p,species:id});
+    configure(opts);
+  }
+  on(speciesSelect,'change',()=>selectTarget({target:has(species,speciesSelect.value)?'pet:'+speciesSelect.value:speciesSelect.value}));
+  on(stageButton,'click',()=>{
+    if(!toggleStage(ctx.profile,companion.target))ctx.notify('O Palco comporta até 6 pelúcias. Confira a seleção.');
+  });
   on(accessorySelect,'change',()=>set({...p,accessory:accessorySelect.value}));
   on(window,'kami-session-end',e=>advance('session',e.detail));
   on(window,'kami-game-end',e=>advance('game',e.detail));
@@ -334,15 +378,15 @@ export function mountPet(ctx) {
   on(document,'fullscreenchange',refresh);
   on(motion,'change',refresh);
   const unsubscribe=ctx.profile.subscribe(section=>{
-    if(section==='pet'||section==='gacha'||section==='wallet') configure();
-    if(section==='shelf') showFavorites();
+    if(section==='shelf'||section==='wardrobe'||section==='gacha')showFavorites();
+    if(['pet','gacha','shelf','wardrobe'].includes(section))configure();
   });
   configure();
   showFavorites();
 
   return {
     refresh,
-    open(){configure();},
+    open:selectTarget,
     sync(id){announceLook(id);},
     receive(peer,payload) {
       if (destroyed || !gate.allow(peer,payload)) return false;
@@ -360,6 +404,7 @@ export function mountPet(ctx) {
       clearTimeout(lookTimer);
       events.abort();
       observer.disconnect();
+      pauseObserver.disconnect();
       unsubscribe?.();
       root.remove();
       nook.remove();

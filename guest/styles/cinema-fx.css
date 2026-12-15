@@ -104,7 +104,12 @@ body.is-stage-fullscreen #stage-container:has(.cfx-row:not([hidden])) #subtitle-
 .guest-stage:has(.cfx-row:not([hidden])) .guest-wp-caption {bottom:64px}
 .pad-playing .cfx-row {display:none}
 .cfx-people {display:flex;min-width:0}
-.cfx-seat {width:46px;min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr)}
+.cfx-seat > .avatar-sprite {
+  position:absolute; bottom:0; right:0;
+  image-rendering:pixelated; background:var(--cfx-ink);
+  border:1px solid var(--cfx-accent);
+}
+.cfx-seat {position:relative;width:46px;min-width:0;display:grid;justify-items:center;grid-template-columns:minmax(0,1fr)}
 .cfx-seat span {
   font-size:12px;
   line-height:1.25;
@@ -115,7 +120,7 @@ body.is-stage-fullscreen #stage-container:has(.cfx-row:not([hidden])) #subtitle-
   white-space:nowrap;
   background:#06051acb;
 }
-.cfx-seat canvas {width:42px;max-width:100%;align-self:end;image-rendering:pixelated}
+.cfx-seat canvas:not(.avatar-sprite) {width:42px;max-width:100%;align-self:end;image-rendering:pixelated}
 .cfx-seat.cfx-speaking span {background:var(--cfx-accent);color:var(--cfx-ink)}
 .cfx-target {
   position:absolute;

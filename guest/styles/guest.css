@@ -1034,7 +1034,14 @@ a:focus-visible {
   font-size: 16px;
 }
 
-#guest-laser-btn:not(.is-active) + .guest-laser-color {
+.guest-stage-wrap.is-stage-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.guest-laser-group:not(:has(.is-active)) .guest-laser-color {
   display: none;
 }
 
@@ -1129,6 +1136,30 @@ a:focus-visible {
   border-color: var(--verde);
   box-shadow: inset 3px 0 0 var(--verde);
 }
+
+.guest-avatar-picker {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+#guest-avatar-preview {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  background: #17132a;
+  border: 2px solid #090818;
+  box-shadow: inset 0 -3px #382549;
+}
+.guest-avatar-picker .avatar-sprite,
+.guest-peer-name .avatar-sprite,
+.guest-chat-author .avatar-sprite {
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.guest-chat-author .avatar-sprite,
+.guest-chat-author .kami-portrait,
+.guest-peer-name .avatar-sprite { margin-right: 5px; }
 
 .guest-peer-name {
   min-width: 0;
@@ -1840,6 +1871,24 @@ body:has(.guest-stage.pad-playing) .guest-toast:not(.is-danger) {
   .guest-dock-actions .guest-btn-sm {
     padding: 6px;
     font-size: clamp(8px, 2.5vw, 10px);
+  }
+
+  /* A amostra ocupa um único alvo de toque e mantém "Tela cheia" na linha.
+     As opções do seletor nativo continuam exibindo o nome de cada cor. */
+  .guest-laser-group .guest-laser-color {
+    appearance: none;
+    width: 44px;
+    min-width: 44px;
+    border: 3px solid var(--contorno);
+    padding: 0;
+    background: var(--laser-color, #ffd23c);
+    box-shadow: inset 0 0 0 8px var(--painel);
+    color: transparent;
+    cursor: pointer;
+  }
+  .guest-laser-color option {
+    color: var(--texto);
+    background: var(--painel);
   }
 
   #guest-fullscreen-btn {
