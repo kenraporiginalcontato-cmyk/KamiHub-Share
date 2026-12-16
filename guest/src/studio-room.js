@@ -1,15 +1,15 @@
-import { mountLiveStage } from './live-stage.js?v=132';
-import { studioStore } from './social-profile.js?v=132';
-import { mountShelf } from './memory-shelf.js?v=132';
-import { mountPet } from './room-pet.js?v=132';
-import { mountCapsule } from './time-capsule.js?v=132';
-import { mountWallet } from './kami-wallet.js?v=132';
-import { ITEMS } from './gacha-catalog.js?v=132';
-import { mountGacha } from './gacha.js?v=132';
-import { mountGifts } from './gacha-gifts.js?v=132';
-import { mountCosmetics } from './gacha-cosmetics.js?v=132';
+import { mountLiveStage } from './live-stage.js?v=133';
+import { studioStore } from './social-profile.js?v=133';
+import { mountShelf } from './memory-shelf.js?v=133';
+import { mountPet } from './room-pet.js?v=133';
+import { mountCapsule } from './time-capsule.js?v=133';
+import { mountWallet } from './kami-wallet.js?v=133';
+import { ITEMS } from './gacha-catalog.js?v=133';
+import { mountGacha } from './gacha.js?v=133';
+import { mountGifts } from './gacha-gifts.js?v=133';
+import { mountCosmetics } from './gacha-cosmetics.js?v=133';
 
-import { mountShop } from './kami-shop.js?v=132';
+import { mountShop } from './kami-shop.js?v=133';
 
 const modules={
   shelf:['Pelúcias',mountShelf],

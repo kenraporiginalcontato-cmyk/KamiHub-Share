@@ -1,10 +1,10 @@
-import { createAvatarElement } from './profile-avatar.js?v=132';
-import { sendSocial } from './social-wire.js?v=132';
-import { mountCinemaFx } from './cinema-fx.js?v=132';
-import { mountBingo } from './session-bingo.js?v=132';
-import { mountStudio } from './studio-room.js?v=132';
-import { mountParty } from './party-room.js?v=132';
-import { getStudioStamp } from './gacha-cosmetics.js?v=132';
+import { createAvatarElement } from './profile-avatar.js?v=133';
+import { sendSocial } from './social-wire.js?v=133';
+import { mountCinemaFx } from './cinema-fx.js?v=133';
+import { mountBingo } from './session-bingo.js?v=133';
+import { mountStudio } from './studio-room.js?v=133';
+import { mountParty } from './party-room.js?v=133';
+import { getStudioStamp } from './gacha-cosmetics.js?v=133';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 

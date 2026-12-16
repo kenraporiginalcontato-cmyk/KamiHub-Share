@@ -8,7 +8,7 @@
 
 Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHub. Abra **Sistema → Verificar atualização → Atualizar em 1 Clique**. Para a versão 0.1.0, use o instalador acima.
 
-## Novidades da v1.3.2
+## Novidades da v1.3.3
 
 Na primeira abertura, veja as novidades ilustradas. Para consultar uma imagem ou uma dica depois, abra **Sistema → Ver Novidades da Versão**. Escolha um assunto e clique na imagem para ampliar.
 
@@ -18,7 +18,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.3.2`** · 18.1 MB · 2026-12-16 01:51 UTC
+**Versão `v1.3.3`** · 18.1 MB · 2026-12-16 03:02 UTC
 
 ### Áudio e microfone
 

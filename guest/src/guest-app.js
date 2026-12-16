@@ -1,10 +1,10 @@
-import { createTacticalOverlay, bindTacticalPointer, LASER_HEX } from './tactical-overlay.js?v=132';
-import { sendTactical } from './tactical-control.js?v=132';
-import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=132';
-import { localRenderDelay } from './video-receiver.js?v=132';
-import { createNativeStatsPanel } from './native-stats.js?v=132';
-import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=132';
-import { drawTip } from './gacha-cosmetics.js?v=132';
+import { createTacticalOverlay, bindTacticalPointer, LASER_HEX } from './tactical-overlay.js?v=133';
+import { sendTactical } from './tactical-control.js?v=133';
+import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=133';
+import { localRenderDelay } from './video-receiver.js?v=133';
+import { createNativeStatsPanel } from './native-stats.js?v=133';
+import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=133';
+import { drawTip } from './gacha-cosmetics.js?v=133';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -14,11 +14,11 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js?v=132';
+} from './kh02-protocol.js?v=133';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=132';
+} from './mqtt-wss.js?v=133';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
@@ -26,13 +26,13 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=132';
-import { mountSocialRoom } from './social-room.js?v=132';
-import { bindGuestPad } from './guest-pad.js?v=132';
+} from './guest-webrtc.js?v=133';
+import { mountSocialRoom } from './social-room.js?v=133';
+import { bindGuestPad } from './guest-pad.js?v=133';
 
-import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=132';
-import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=132';
-import { createClimateGallery } from './climate-gallery.js?v=132';
+import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=133';
+import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=133';
+import { createClimateGallery } from './climate-gallery.js?v=133';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';

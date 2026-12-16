@@ -1,6 +1,6 @@
 // O apontador é social. Só usa o control original da sala, nunca o HID ou
 // o canal homônimo de soltura do transporte de vídeo nativo.
-import { LASER_COLORS } from './tactical-overlay.js?v=132';
+import { LASER_COLORS } from './tactical-overlay.js?v=133';
 
 const inbound = new WeakMap();
 const validNorm = n => Number.isFinite(n) && n >= 0 && n <= 1;
