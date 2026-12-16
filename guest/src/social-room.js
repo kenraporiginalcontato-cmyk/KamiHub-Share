@@ -1,10 +1,10 @@
-import { createAvatarElement } from './profile-avatar.js?v=130';
-import { sendSocial } from './social-wire.js?v=130';
-import { mountCinemaFx } from './cinema-fx.js?v=130';
-import { mountBingo } from './session-bingo.js?v=130';
-import { mountStudio } from './studio-room.js?v=130';
-import { mountParty } from './party-room.js?v=130';
-import { getStudioStamp } from './gacha-cosmetics.js?v=130';
+import { createAvatarElement } from './profile-avatar.js?v=131';
+import { sendSocial } from './social-wire.js?v=131';
+import { mountCinemaFx } from './cinema-fx.js?v=131';
+import { mountBingo } from './session-bingo.js?v=131';
+import { mountStudio } from './studio-room.js?v=131';
+import { mountParty } from './party-room.js?v=131';
+import { getStudioStamp } from './gacha-cosmetics.js?v=131';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -49,7 +49,7 @@ export function mountSocialRoom(config) {
   close.textContent = '×';
   heading.append(close);
   toolbar.append(heading);
-  const rail = config.desktop && document.getElementById('activity-rail');
+  const rail = config.desktop ? document.getElementById('activity-rail') : null;
   if (rail) rail.append(toolbar);
   else toggle.after(toolbar);
   toggle.hidden = false;
@@ -140,6 +140,26 @@ export function mountSocialRoom(config) {
       if(live())studio.refresh();
     }
   });
+  const bingo = document.getElementById('kb-panel');
+  const column = rail?.closest('.col-right');
+  const wrap = side.closest('.guest-stage-wrap');
+  const syncPanels = () => {
+    const active = !toolbar.hidden && toolbar.parentElement === rail;
+    const open = Array.from(side.children).some(el => !el.hidden);
+    const set = (el,key,value) => {
+      if (el && el.dataset[key] !== String(value)) el.dataset[key] = String(value);
+    };
+    set(rail,'active',active);
+    set(column,'activityOpen',active);
+    set(side,'active',open);
+    set(wrap,'sideOpen',open);
+    set(document.body,'bingoOpen',!!bingo && !bingo.hidden);
+    set(document.body,'socialOpen',!!rail && open);
+  };
+  const panels = new MutationObserver(syncPanels);
+  panels.observe(side,{childList:true});
+  for (const el of new Set([toolbar, ...side.children])) panels.observe(el,{attributeFilter:['hidden']});
+  syncPanels();
   const observer = new MutationObserver(refresh);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
   document.addEventListener('visibilitychange', refresh, { signal });
@@ -173,7 +193,10 @@ export function mountSocialRoom(config) {
       for (const view of instances.values()) view.destroy?.();
       instances.clear();
       toolbar.remove();
+      panels.disconnect();
       side.replaceChildren();
+      if (bingo) bingo.hidden = true;
+      syncPanels();
     },
   };
 }

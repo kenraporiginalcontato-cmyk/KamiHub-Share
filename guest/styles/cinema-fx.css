@@ -96,12 +96,12 @@
   max-width:calc(100% - 12px);
   border-bottom:3px solid var(--cfx-ink);
 }
-#stage-container:has(#watchparty-bar:not(.hidden)) .cfx-row {bottom:54px}
+#stage-container[data-watch-bar="true"] .cfx-row {bottom:54px}
 body.is-stage-fullscreen:not(.fs-controls-hidden) #stage-container .cfx-row {bottom:64px}
-body.is-stage-fullscreen:not(.fs-controls-hidden) #stage-container:has(#watchparty-bar:not(.hidden)) .cfx-row {bottom:112px}
-#stage-container:has(.cfx-row:not([hidden])) #subtitle-overlay {bottom:118px}
-body.is-stage-fullscreen #stage-container:has(.cfx-row:not([hidden])) #subtitle-overlay {bottom:176px}
-.guest-stage:has(.cfx-row:not([hidden])) .guest-wp-caption {bottom:64px}
+body.is-stage-fullscreen:not(.fs-controls-hidden) #stage-container[data-watch-bar="true"] .cfx-row {bottom:112px}
+#stage-container[data-seated="true"] #subtitle-overlay {bottom:118px}
+body.is-stage-fullscreen #stage-container[data-seated="true"] #subtitle-overlay {bottom:176px}
+.guest-stage[data-seated="true"] .guest-wp-caption {bottom:64px}
 .pad-playing .cfx-row {display:none}
 .cfx-people {display:flex;min-width:0}
 .cfx-seat > .avatar-sprite {

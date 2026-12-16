@@ -40,27 +40,30 @@ html[data-diorama] #day-picker-btn .day-dot { background: var(--ciano); }
 }
 .climate-strip {
   position: absolute;
-  background-size: 400% 100%;
-  background-position: 0% 0%;
-  background-repeat: no-repeat;
+  overflow: hidden;
+  background-size: 0 0;
   image-rendering: pixelated;
-  animation: climate-sprite 1.65s steps(1, end) infinite;
 }
-@keyframes climate-sprite {
-  25% { background-position-x: 33.333333%; }
-  50% { background-position-x: 66.666667%; }
-  75% { background-position-x: 100%; }
+.climate-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 400%;
+  background-image: inherit;
+  background-size: 100% 100%;
+  animation: climate-sprite var(--strip-period, 1.65s) steps(4, end) infinite;
 }
+@keyframes climate-sprite { to { transform: translateX(-100%); } }
 .climate-top { inset: 0 0 auto; width: 100%; aspect-ratio: 320/42; }
 .climate-left, .climate-right { bottom: 0; width: 22.5%; aspect-ratio: 72/64; }
-.climate-left { left: 0; animation-duration: 1.36s; }
-.climate-right { right: 0; animation-duration: 1.9s; }
-[data-decoration="subtle"] .climate-strip { animation: none; }
+.climate-left { left: 0; --strip-period: 1.36s; }
+.climate-right { right: 0; --strip-period: 1.9s; }
+[data-decoration="subtle"] .climate-strip::before { animation: none; }
 [data-decoration="subtle"] :is(.climate-left, .climate-right) { width: 15%; }
 [data-decoration="subtle"] .climate-deck { opacity: .64; }
 [data-decoration="subtle"] .climate-particles { opacity: .7; }
 @media (prefers-reduced-motion: reduce) {
-  .climate-strip { animation: none; }
+  .climate-strip::before { animation: none; }
 }
 @media (max-aspect-ratio: 1/1) {
   .guest-bg-fx .climate-deck, .guest-stage .climate-deck { background-size: cover; }
@@ -74,7 +77,7 @@ html[data-diorama] #day-picker-btn .day-dot { background: var(--ciano); }
 
 
 @media (min-width: 1320px) {
-  #stage-container:has(> .climate-deck):not(:has(#qpc-hud:not(.hidden))) .social-access {
+  #stage-container:has(> .climate-deck):not([data-qpc-hud="true"]) .social-access {
     top: 18%;
   }
 }

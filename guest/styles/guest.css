@@ -1316,7 +1316,7 @@ a:focus-visible {
   text-align: center;
 }
 
-body:has(.guest-stage.pad-playing) .guest-toast:not(.is-danger) {
+body.pad-playing .guest-toast:not(.is-danger) {
   display: none;
 }
 

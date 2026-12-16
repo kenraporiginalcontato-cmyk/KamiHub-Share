@@ -20,13 +20,13 @@
   align-content: start;
   scrollbar-width: thin;
 }
-#social-side:not(:has(> :not([hidden]))), #social-toolbar[hidden], #social-toggle[hidden] {
+#social-side:not([data-active="true"]), #social-toolbar[hidden], #social-toggle[hidden] {
   display: none;
 }
 #social-side > [hidden] { display: none; }
 #social-side > :not([hidden]) { max-width: 100%; }
 .social-layout #social-side { align-content: center; }
-body:has(.social-layout #kb-panel:not([hidden]), .social-layout #social-toolbar:not([hidden])) .toast {
+body[data-social-open="true"] .toast {
   top: auto;
   bottom: 16px;
   left: auto;
@@ -39,12 +39,12 @@ body:has(.social-layout #kb-panel:not([hidden]), .social-layout #social-toolbar:
   body:not(.is-stage-fullscreen) .social-layout { flex-direction: column; }
   body:not(.is-stage-fullscreen) .social-layout #social-side { flex: 0 0 auto; max-height: min(44dvh, 350px); }
 }
-.guest-stage-wrap:has(#social-side > :not([hidden])) {
+.guest-stage-wrap[data-side-open="true"] {
   grid-template-columns: minmax(0,1fr) min(320px,43%);
 }
-.guest-stage-wrap:has(#social-side > :not([hidden])) .guest-dock { grid-column: 1 / -1; }
+.guest-stage-wrap[data-side-open="true"] .guest-dock { grid-column: 1 / -1; }
 @media (max-width: 700px) and (orientation: portrait) {
-  .guest-stage-wrap:has(#social-side > :not([hidden])) {
+  .guest-stage-wrap[data-side-open="true"] {
     grid-template-columns: minmax(0,1fr);
     grid-template-rows: minmax(0,1fr) auto auto;
   }
@@ -53,10 +53,10 @@ body:has(.social-layout #kb-panel:not([hidden]), .social-layout #social-toolbar:
 
 .social-access { position: relative; z-index: 16; }
 #stage-container .social-access { position: absolute; right: 12px; top: 12px; }
-#stage-container:has(#qpc-hud:not(.hidden)) .social-access { right: 304px; }
-#stage-container:has(#qpc-hud:not(.hidden)) .live-pill { max-width: calc(100% - 410px); }
-#stage-container:has(#minigames-panel:not(.hidden)) .social-access,
-#stage-container:has(.is-rewind-open) .social-access { display: none; }
+#stage-container[data-qpc-hud="true"] .social-access { right: 304px; }
+#stage-container[data-qpc-hud="true"] .live-pill { max-width: calc(100% - 410px); }
+#stage-container[data-minigames="true"] .social-access,
+#stage-container[data-rewind="true"] .social-access { display: none; }
 body.is-stage-fullscreen.fs-controls-hidden .social-access:not(:focus-within):not(:has(#social-toggle[aria-expanded="true"])) {
   opacity: 0;
   pointer-events: none;

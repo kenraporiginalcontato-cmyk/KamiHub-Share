@@ -1,4 +1,4 @@
-import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=130';
+import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=131';
 
 // Os canais desta conexão terminam no daemon. A ACL recebida da sala só habilita
 // a interface. O epoch aceito no fio vem exclusivamente do control nativo.
@@ -27,11 +27,30 @@ export function setNativeHidMode(peer, message) {
   peer.nativeHid = direct;
 }
 
+// Reaproveita getStats da sessão. Alguns decoders só pedem PLI depois
+// de vários segundos sem conseguir reconstruir um quadro de referência.
+export function checkNativeDecode(rx, report, now) {
+  if (!rx || !open(rx.control) || rx.suspended) return;
+  for (const row of report.values()) {
+    if (row.type !== 'inbound-rtp' || row.kind !== 'video' || !Number.isFinite(row.framesDecoded)) continue;
+    const prev = rx.decode;
+    rx.decode = { ssrc: row.ssrc, frames: row.framesDecoded, bytes: row.bytesReceived,
+      nack: row.nackCount, lost: row.packetsLost, time: now };
+    if (!prev || row.ssrc !== prev.ssrc || now-prev.time < 450 || now-prev.time > 2500 ||
+        row.bytesReceived <= prev.bytes || row.framesDecoded < prev.frames ||
+        row.framesDecoded - prev.frames > 2 ||
+        !(row.nackCount > prev.nack || row.packetsLost > prev.lost) ||
+        now - (rx.lastRefresh ?? -Infinity) < 900 || rx.control.bufferedAmount > 4096) return;
+    if (write(rx.control, '{"type":"video-refresh"}')) rx.lastRefresh = now;
+    return;
+  }
+}
+
 export function nativeHidReady(peer) {
   const rx = peer?.nativeRx;
   return usesNativeHid(peer) && peer.nativeStream === true && !peer.closed && !peer.interrupted &&
     !peer.streamStopped && open(peer.controlDc) && rx?.enabled === true && positive(rx.epoch) &&
-    open(rx.hid) && open(rx.control) && !['failed','closed','disconnected'].includes(rx.pc.connectionState);
+    open(rx.hid) && open(rx.control) && !rx.suspended && !['failed','closed','disconnected'].includes(rx.pc.connectionState);
 }
 
 function write(dc, data) {
@@ -75,7 +94,7 @@ export function sendNativePad(peer, raw, { unplugged = false } = {}) {
   if (!neutral && (peer.curtain || peer.remoteProfile === 'cinema' || !padGrantKey(peer))) return false;
   if (!nativeHidReady(peer)) {
     // Uma única foto durante a negociação. Soltar antes da autorização a cancela.
-    if (rx && rx.enabled !== false && !rx.wasReady) {
+    if (rx && rx.enabled !== false && !rx.suspended && !rx.wasReady) {
       peer.pendingNativePad = neutral ? null : { state, grant: padGrantKey(peer) };
     }
     return false;
@@ -131,6 +150,31 @@ export function sendNativeInput(peer, event, inputSeq, releasing = false) {
   const sent = write(hid, JSON.stringify({ op: 'input', event, inputSeq, pad_epoch }));
   const confirmed = release && write(control, JSON.stringify({ type: 'input-release', inputSeq, event, pad_epoch }));
   return sent || confirmed;
+}
+
+// Uma oscilação ICE não encerra a sessão. Solturas usam a mesma sequência
+// dos comandos normais. Nunca reenvie o último estado pressionado na volta.
+function suspendInput(peer, rx) {
+  rx.suspended = true;
+  if (rx.enabled && positive(rx.epoch)) {
+    const state = NEUTRAL_GAMEPAD_STATE;
+    const seq = (peer.virtualPadTxSeq || 0) + 1;
+    if (positive(seq) && peer.padTx?.epoch === rx.epoch) {
+      peer.virtualPadTxSeq = seq;
+      write(rx.hid, padPacket(rx, state, seq, false));
+      write(rx.control, JSON.stringify({
+        type: 'virtual-pad-state', seq, state, pad_epoch: rx.epoch, unplugged: false,
+      }));
+    }
+    for (const held of peer.heldInputs?.values() || []) {
+      const key = held.KeyScan ? 'KeyScan' : 'MouseButton';
+      const event = { [key]: { ...held[key], pressed: false } };
+      const inputSeq = peer.inputTxSeq = (peer.inputTxSeq || 0) + 1;
+      write(rx.hid, JSON.stringify({ op:'input', event, inputSeq, pad_epoch:rx.epoch }));
+      write(rx.control, JSON.stringify({ type:'input-release', event, inputSeq, pad_epoch:rx.epoch }));
+    }
+  }
+  resetNativeInput(peer);
 }
 
 function refreshNativeInput(mesh, peer) {
@@ -253,14 +297,22 @@ async function acceptOffer(mesh, peer, msg, tuneOpus) {
       mesh._handleRemoteTrack(peer, ev, true);
     };
     pc.onconnectionstatechange = () => {
-      clearTimeout(rx.timer);
-      if (pc.connectionState === 'failed') retry();
-      if (pc.connectionState === 'disconnected') {
-        if (usesNativeHid(peer)) {
-          resetNativeInput(peer);
-          return retry();
+      if (!current()) return;
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') return retry();
+      if (pc.connectionState === 'connected') {
+        clearTimeout(rx.timer);
+        rx.timer = null;
+        if (rx.suspended) {
+          rx.suspended = false;
+          refreshNativeInput(mesh, peer);
         }
-        rx.timer = setTimeout(retry, 5500);
+      } else if (pc.connectionState === 'disconnected' && !rx.timer) {
+        const direct = usesNativeHid(peer);
+        if (direct) {
+          suspendInput(peer, rx);
+          mesh._refreshPadGrant?.();
+        }
+        rx.timer = setTimeout(retry, direct ? 1800 : 5500);
       }
     };
     await pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp });

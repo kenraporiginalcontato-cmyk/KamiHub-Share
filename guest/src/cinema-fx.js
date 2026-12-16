@@ -1,5 +1,5 @@
 // O vídeo e suas trilhas continuam intactos. As coordenadas na rede são da fonte, antes do crop.
-import { renderWorld } from './kami_world_assets.js?v=130';
+import { renderWorld } from './kami_world_assets.js?v=131';
 
 const filters = ['clean', 'crt', 'film'];
 const filterNames = ['Limpo', 'CRT', '35 mm'];
@@ -303,7 +303,8 @@ export function mountCinemaFx(ctx) {
     chirp();
   }
   function drawSeats() {
-    row.hidden = !seated;
+    if (row.hidden !== !seated) row.hidden = !seated;
+    if (stage.dataset.seated !== String(seated)) stage.dataset.seated = String(seated);
     actions.hidden = !seated || hide.checked;
     if (!seated) {people.replaceChildren();seats.clear();return;}
     const members = ctx.getParticipants().slice(0,8);
@@ -400,6 +401,7 @@ export function mountCinemaFx(ctx) {
     },
     destroy() {
       destroyed = true;
+      delete stage.dataset.seated;
       observer.disconnect();
       video?.removeEventListener('resize',layout);
       motion.removeEventListener('change',refresh);

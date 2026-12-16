@@ -1,7 +1,7 @@
-import { drawLook, PLUSHIES } from './wardrobe-art.js?v=130';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=130';
-import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=130';
-import { validatePlushie } from './kami_plushie_forge.js?v=130';
+import { drawLook, PLUSHIES } from './wardrobe-art.js?v=131';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=131';
+import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=131';
+import { validatePlushie } from './kami_plushie_forge.js?v=131';
 
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };
 const stages = ['Filhote','Companheiro','Guardião','Estrela da sala'];
@@ -277,8 +277,8 @@ export function mountPet(ctx) {
     const key=[look.species,look.accessory,JSON.stringify(look.look),theme,action,step].join('/');
     if (canvas.dataset.last===key) return;
     canvas.dataset.last=key;
-    canvas.dataset.action=action;
-    canvas.dataset.species=look.species;
+    if (canvas.dataset.action!==action) canvas.dataset.action=action;
+    if (canvas.dataset.species!==look.species) canvas.dataset.species=look.species;
     drawLook(canvas,{theme,species:look.species,action,gear:look.accessory,frame:step},look.look);
   }
   function refresh() {
@@ -312,7 +312,7 @@ export function mountPet(ctx) {
     const trail=play && personal.stage>1 ? '✦'.repeat(personal.stage-1) : '';
     if (sparkle.textContent!==trail) sparkle.textContent=trail;
     if (trail) sparkle.style.translate='0 '+(-step*3)+'px';
-    sparkle.hidden=!trail;
+    if (sparkle.hidden!==!trail) sparkle.hidden=!trail;
     const text=play ? play.name+({pet:' fez carinho ♥',snack:' deu um petisco',toy:' trouxe um brinquedo'})[play.action] :
       {scared:'Ouviu isso?',idle:'Um carinho?',sleeping:'Zzz…'}[ambient];
     if(speech.textContent!==text) speech.textContent=text;

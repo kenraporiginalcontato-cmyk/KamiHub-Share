@@ -1,24 +1,24 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=130';
-import { applyKamiDelta } from './kami-stream.js?v=130';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=131';
+import { applyKamiDelta } from './kami-stream.js?v=131';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=130';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=130';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=131';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=131';
 import {
-  closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
-} from './native-media.js?v=130';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=130';
-import { receiveSocial } from './social-wire.js?v=130';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=130';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=130';
+  checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
+} from './native-media.js?v=131';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=131';
+import { receiveSocial } from './social-wire.js?v=131';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=131';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=131';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=130';
+} from './mqtt-wss.js?v=131';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,10 +36,10 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=130';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=131';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=130';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=130';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=131';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=131';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -1940,13 +1940,17 @@ export class GuestWebRtcClient {
     peer.statsPending = true;
     const previous = peer.previousVideoStats;
     try {
-      const report = await (peer.nativeRx?.pc || peer.pc).getStats();
+      const rx = peer.nativeRx;
+      const report = await (rx?.pc || peer.pc).getStats();
       // Uma interrupção ou mudança de trilha durante o await invalida o relatório.
       if (peer.closed || peer.interrupted || this.peers.get(peer.id) !== peer ||
           previous !== peer.previousVideoStats) return;
       const track = this.remoteStreamsByPeer.get(peer.id)?.track;
       const { stats, current, sampled } = readReceiverStats(report, previous, track);
       const now = this._now();
+      if (rx && rx === peer.nativeRx && !peer.curtain && !peer.streamStopped && !globalThis.document?.hidden) {
+        checkNativeDecode(rx, report, now);
+      }
       stats.focused = peer.id === this.focusedRemotePeerId;
       stats.videoActive = Boolean(track && track.readyState !== 'ended' && !peer.streamStopped);
       stats.gameVideoEnabled = this._gameVideoActive(peer);
