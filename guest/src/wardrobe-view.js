@@ -1,7 +1,7 @@
 // Provador compartilhado. Experimentar uma peça nunca altera o perfil nem envia o visual.
-import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=131';
-import { wardrobe, wear } from './wardrobe-store.js?v=131';
-import { climateById, climateAsset } from './climates.js?v=131';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=132';
+import { wardrobe, wear } from './wardrobe-store.js?v=132';
+import { climateById, climateAsset } from './climates.js?v=132';
 
 export const species={ bunny:'Coelhinho',penguin:'Pinguim',cat:'Gatinho',fox:'Raposinha',bat:'Morceguinho' };
 export const slots={head:'Cabeça',face:'Óculos',outfit:'Roupas',neck:'Pescoço',ears:'Brincos',extra:'Extras'};

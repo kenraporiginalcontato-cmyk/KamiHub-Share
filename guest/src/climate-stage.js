@@ -1,4 +1,4 @@
-import { climateAsset, climateById } from './climates.js?v=131';
+import { climateAsset, climateById } from './climates.js?v=132';
 
 // Paleta comum ao aplicativo e à página do convidado. Uma base escura mantida
 // entre os doze cenários permite usar a cor de luz até em textos pequenos.

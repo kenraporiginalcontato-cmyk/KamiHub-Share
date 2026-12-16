@@ -1,4 +1,4 @@
-import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=131';
+import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=132';
 
 // Os canais desta conexão terminam no daemon. A ACL recebida da sala só habilita
 // a interface. O epoch aceito no fio vem exclusivamente do control nativo.
@@ -44,6 +44,70 @@ export function checkNativeDecode(rx, report, now) {
     if (write(rx.control, '{"type":"video-refresh"}')) rx.lastRefresh = now;
     return;
   }
+}
+
+// O relatório geral é de 1 Hz. Só consultar contadores extras se a fonte
+// entregue pelo receptor realmente parar. Nenhum timer por quadro ou fila
+// de relatórios. Comandos não transitam por aqui.
+export function checkVideoStall(rx, row, now) {
+  const prev = rx.stall;
+  rx.stall = null;
+  if (!row || row.type !== 'inbound-rtp' || row.kind !== 'video' ||
+      !Number.isFinite(row.framesDecoded) || !Number.isFinite(row.bytesReceived) ||
+      !open(rx.control) || rx.suspended) return false;
+  rx.stall = { ssrc:row.ssrc, frames:row.framesDecoded, bytes:row.bytesReceived,
+    nack:row.nackCount, lost:row.packetsLost, time:now };
+  if (!prev || prev.ssrc !== row.ssrc || now-prev.time < 42 || now-prev.time > 250 ||
+      prev.frames !== row.framesDecoded || row.bytesReceived <= prev.bytes ||
+      !(row.nackCount > prev.nack || row.packetsLost > prev.lost) ||
+      now - (rx.lastRefresh ?? -Infinity) < 680 || rx.control.bufferedAmount > 4096) return false;
+  if (!write(rx.control, '{"type":"video-refresh"}')) return false;
+  rx.lastRefresh = now;
+  return true;
+}
+
+function watchDecoder(mesh, peer, rx, receiver, current) {
+  if (!receiver?.getSynchronizationSources || !receiver.getStats) return;
+  const active = () => current() && !peer.interrupted && !peer.curtain && !peer.streamStopped && !rx.suspended &&
+    !globalThis.document?.hidden && open(rx.control) && rx.pc.connectionState === 'connected';
+  let latest, repeats = 0;
+  const tick = async () => {
+    if (!current()) return;
+    let wait = 46;
+    try {
+      if (!active()) {
+        latest = rx.stall = null;
+        repeats = 0;
+        wait = 300;
+        return;
+      }
+      const source = receiver.getSynchronizationSources()[0];
+      if (!source || source.timestamp !== latest) {
+        latest = source?.timestamp;
+        rx.stall = null;
+        repeats = 0;
+        return;
+      }
+      // O quadro entregue não avançou. Confirmar pela mesma SSRC que
+      // chegaram pacotes e o decoder não avançou apesar das retransmissões.
+      repeats++;
+      if (repeats > 6) wait = 180;
+      const stats = await receiver.getStats();
+      if (!active() || receiver.getSynchronizationSources()[0]?.timestamp !== latest) return;
+      for (const row of stats.values()) {
+        if (row.type === 'inbound-rtp' && row.kind === 'video' && row.ssrc === source.source) {
+          checkVideoStall(rx, row, mesh._now());
+          break;
+        }
+      }
+    } catch {
+      // Navegador sem implementação funcional. O relatório normal continua ativo.
+      wait = 1000;
+    } finally {
+      if (current()) rx.watch = setTimeout(tick, wait);
+    }
+  };
+  rx.watch = setTimeout(tick, 100);
 }
 
 export function nativeHidReady(peer) {
@@ -217,6 +281,7 @@ export function closeNativeReceiver(mesh, peer) {
   const rx = peer.nativeRx;
   if (!rx) return;
   peer.nativeRx = null;
+  clearTimeout(rx.watch);
   clearTimeout(rx.timer);
   rx.pc.ontrack = rx.pc.onicecandidate = rx.pc.onconnectionstatechange = rx.pc.ondatachannel = null;
   for (const dc of [rx.control, rx.hid]) {
@@ -295,6 +360,7 @@ async function acceptOffer(mesh, peer, msg, tuneOpus) {
       rx.tracks.push(ev);
       // Mesmo sem msid, ou se o áudio chegar primeiro, nunca o trate como voz.
       mesh._handleRemoteTrack(peer, ev, true);
+      if (ev.track.kind === 'video') watchDecoder(mesh, peer, rx, ev.receiver, current);
     };
     pc.onconnectionstatechange = () => {
       if (!current()) return;
