@@ -64,6 +64,10 @@ export function mountStudio(ctx){
   account.onclick=()=>showInfo(info.hidden);
   const minutes=add(info,'strong');
   add(info,'span',null,'+1 por minuto ativo com amigos, até 180 por dia. +10 por partida, bingo ou sessão de pelo menos 1 minuto. Vitória vale mais 5. Aguarde 5 s entre partidas premiadas.');
+  if (ctx.openProfile) {
+    const backup=add(info,'button','studio-profile','Backup do perfil');
+    backup.onclick=()=>{showInfo(false);modal.close();ctx.openProfile();};
+  }
   const hide=add(info,'button',null,'Entendi');
   hide.onclick=()=>{showInfo(false);account.focus()};
   const gain=add(roll,'span','studio-gain');

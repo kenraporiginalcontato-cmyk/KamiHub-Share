@@ -30,6 +30,8 @@ import {
 } from './guest-webrtc.js?v=140';
 import { mountSocialRoom } from './social-room.js?v=140';
 import { bindGuestPad } from './guest-pad.js?v=140';
+import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=140';
+import { mountGuestCinema } from './guest-cinema.js?v=140';
 
 import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=140';
 import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=140';
@@ -175,8 +177,42 @@ let videoPeerId = null;
 let latestStats = null;
 const enginePanel = createNativeStatsPanel(document.getElementById('guest-engine-panel'));
 let stopFrameSamples = null;
+let kamiBoxOpen = false;
+let androidUi, boxVideo = false;
+let androidRoom = null;
+let cinema;
+if (location.origin === 'https://appassets.androidplatform.net' && window === window.top &&
+    location.pathname === '/guest/index.html' && typeof window.KamiAndroid?.postMessage === 'function') {
+  // onPageFinished pode ocorrer enquanto o módulo local ainda está carregando.
+  // Guardar apenas o primeiro contato nativo. A ponte faz a validação completa.
+  let hello;
+  const early = event => {
+    if (event.isTrusted && event.source === null && typeof event.data === 'string' &&
+        /^kh2\|[a-f0-9]{32}\|hello$/.test(event.data)) hello = event;
+  };
+  window.addEventListener('message', early);
+  try {
+    const { bindAndroidRoom } = await import('./android-room.js?v=140');
+    androidRoom = bindAndroidRoom({
+      stage: dom.stage,
+      flags: () => ({
+        mic: state.micActive && !state.micMuted && !state.micPending,
+        video: state.hasRemoteVideo,
+        watch: state.wpActive,
+        box: kamiBoxOpen && !boxVideo,
+      }),
+      onMic: setAndroidMic,
+      onLeave: leaveRoom,
+      onPad: down => guestPad.androidButtonB(down),
+      hello,
+    });
+  } finally {
+    window.removeEventListener('message', early);
+  }
+}
 const guestPad = bindGuestPad({
   stage: dom.stage,
+  onAndroidRumble: androidRoom?.rumble,
   button: document.getElementById('guest-pad-btn'),
   getClient: () => client,
   notify: showToast,
@@ -226,7 +262,6 @@ function guestAgenda() {
 
 let agenda = guestAgenda();
 let gamesOpen = false;
-let kamiBoxOpen = false;
 let videoPlaying = false;
 let unfocused = false;
 const renderClimate = createClimateStage();
@@ -249,8 +284,12 @@ function refreshGuestDay() {
 }
 
 function syncAmbientFx() {
+  cinema?.guard();
+  androidRoom?.sync();
+  androidUi?.sync();
   const room = state.view === 'room';
-  const paused = Boolean(document.hidden || document.fullscreenElement || gamesOpen || kamiBoxOpen || videoPlaying || unfocused ||
+  const paused = Boolean(androidUi?.pauseDecor() || document.hidden || document.fullscreenElement || gamesOpen || kamiBoxOpen || videoPlaying || unfocused ||
+    document.getElementById('profile-dialog')?.open || document.getElementById('guest-cinema')?.open ||
     (room && (state.hasRemoteVideo || state.wpActive || dom.stage.classList.contains('pad-playing') ||
       dom.stageWrap.classList.contains('is-stage-expanded'))));
   const root = document.documentElement;
@@ -688,6 +727,26 @@ async function toggleGuestMic() {
   }
 }
 
+// Notificações pedem um estado explícito. Repetir "mutar" nunca inverte
+// o microfone, e stopMic cancela até uma permissão ainda pendente.
+async function setAndroidMic(enabled) {
+  const current = client;
+  if (!current || state.view !== 'room') return;
+  if (!enabled) {
+    if (state.micActive || state.micPending) current.stopMic();
+    return;
+  }
+  if (state.micPending || (state.micActive && !state.micMuted)) return;
+  try {
+    await current.enableMic();
+  } catch {
+    if (client === current) {
+      dom.micState.textContent = 'Sem acesso ao microfone';
+      showToast('Microfone indisponível. Confira a permissão do KamiHub no Android.', true);
+    }
+  }
+}
+
 function applyMovieAudio() {
   if (!dom.wpVideo) return;
   dom.wpVideo.muted = state.outputMuted || state.streamMuted || state.volumePct === 0;
@@ -745,9 +804,10 @@ function setAutoplayBlockedUi(blocked) {
   renderStageOverlays();
 }
 
-// -------------------- Watch-Party (URL direta sincronizada) --------------------
+// -------------------- Watch-Party (URL ou cópia local) --------------------
 
 function stopWatchPartyUi() {
+  cinema.reset();
   if (state.wpActive) clearLaserOverlay();
   state.wpActive = false;
   applyAudioMix();
@@ -785,15 +845,8 @@ function handleWatchPartyMessage(msg) {
   }
 
   if (type === 'wp-load') {
-    if (msg.mode === 'local' && !msg.url) {
-      if (dom.wpCaption) {
-        dom.wpCaption.textContent = 'Watch-Party de arquivo local ativo no Host (disponível no app Desktop).';
-        dom.wpCaption.classList.remove('hidden');
-      }
-      return;
-    }
-
-    const check = validateWatchPartyUrl(msg.url);
+    const local = msg.mode === 'local' && !msg.url;
+    const check = local ? {ok:true,url:''} : validateWatchPartyUrl(msg.url);
     if (!check.ok) return;
 
     if (!state.wpActive) clearLaserOverlay();
@@ -802,12 +855,18 @@ function handleWatchPartyMessage(msg) {
     guestPad.setBlocked(true);
     state.wpUrl = check.url;
     state.wpTitle = String(msg.title || 'Watch-Party').slice(0, 80);
+    cinema.begin(msg, local);
 
     if (dom.video) dom.video.classList.add('hidden');
     if (dom.wpVideo) {
       dom.wpVideo.classList.remove('hidden');
       dom.wpVideo.playbackRate = 1.0;
       applyAudioMix();
+      if (local) {
+        cinema.caption('');
+        renderStageOverlays();
+        return;
+      }
       dom.wpVideo.src = check.url;
       dom.wpVideo.load();
       const startTime = Number(msg.time);
@@ -835,7 +894,7 @@ function handleWatchPartyMessage(msg) {
   }
 
   if (type === 'wp-sync') {
-    if (!state.wpActive || !dom.wpVideo) return;
+    if (!state.wpActive || !dom.wpVideo || cinema.hold(msg)) return;
     const remoteTime = Number(msg.time);
     const paused = Boolean(msg.paused);
     if (Number.isFinite(remoteTime) && remoteTime >= 0) {
@@ -871,9 +930,7 @@ function handleWatchPartyMessage(msg) {
     }
 
     if (typeof msg.caption === 'string' && dom.wpCaption) {
-      const cleanCap = stripSubtitleHtml(msg.caption);
-      dom.wpCaption.textContent = cleanCap;
-      dom.wpCaption.classList.toggle('hidden', !cleanCap);
+      cinema.caption(stripSubtitleHtml(msg.caption.slice(0,2000)));
     }
   }
 }
@@ -935,15 +992,19 @@ function enterRoom(rawCode, rawName) {
     .trim()
     .slice(0, 24) || 'Convidado';
 
+  if (androidRoom) client?.stopMic();
   clearSocialRoom();
   if (client) {
     client.leave();
     client = null;
   }
+  androidRoom?.leave();
 
   state.view = 'room';
   state.roomCode = code;
   state.displayName = displayName;
+  dom.nameInput.value = displayName;
+  try { localStorage.setItem('kamihub.guest.name', displayName); } catch { /* Navegação privada. */ }
   state.wssConnected = false;
   state.wssBrokerCount = 0;
   state.route = 'connecting';
@@ -979,12 +1040,17 @@ function enterRoom(rawCode, rawName) {
 
   client = new GuestWebRtcClient({
     onSocial: (peer, topic, payload) => socialRoom?.receive(peer, topic, payload),
-    onPeerControlReady: id => socialRoom?.sync(id),
+    onPeerControlReady: id => {
+      if (id === client?.roomOwnerPeerId) androidUi?.remember(state.roomCode);
+      socialRoom?.sync(id);
+    },
     onRemoteAdaptiveCrop: () => socialRoom?.refresh(),
     onPadGrant: guestPad.setGrant,
     onEntryStatus: () => renderStageOverlays(),
     onConnectionChanged: renderStageOverlays,
     onPeerInterrupted: (_id, name, wasConnected) => {
+      if (_id === videoPeerId) cinema.discard();
+      if (_id === client?.roomOwnerPeerId && state.wpActive) dom.wpVideo.pause();
       renderStageOverlays();
       if (wasConnected) showToast(`Reconectando com ${name}…`);
     },
@@ -1009,6 +1075,7 @@ function enterRoom(rawCode, rawName) {
       renderPeersList();
     },
     onPeerLeft: (peerId, name) => {
+      if (state.wpActive && peerId === client?.roomOwnerPeerId) stopWatchPartyUi();
       enginePanel.update(peerId, null);
       if (state.curtainPeerId === peerId) {
         state.curtainActive = false;
@@ -1035,6 +1102,8 @@ function enterRoom(rawCode, rawName) {
       state.micMuted = Boolean(mic?.muted);
       state.micPending = Boolean(mic?.pending);
       state.localSpeaking = Boolean(mic?.speaking);
+      androidRoom?.sync();
+  androidUi?.sync();
       renderMicButton();
       renderPeersList();
     },
@@ -1042,6 +1111,7 @@ function enterRoom(rawCode, rawName) {
       state.hasRemoteVideo = true;
       if (dom.video) {
         if (dom.video.srcObject !== stream || videoPeerId !== peerId) {
+          cinema.discard();
           dom.video.srcObject = stream;
           resetVideoStats(peerId);
         }
@@ -1058,6 +1128,7 @@ function enterRoom(rawCode, rawName) {
       renderStageOverlays();
     },
     onRemoteVideoRemoved: (peerId) => {
+      if (peerId === videoPeerId) cinema.discard();
       if (peerId === videoPeerId) resetVideoStats();
       const remaining = client ? client.getRemoteStreams() : [];
       state.hasRemoteVideo = remaining.length > 0;
@@ -1108,6 +1179,7 @@ function enterRoom(rawCode, rawName) {
     onKamiTyping: (active, partialText) => renderKamiTyping(dom.kamiTyping, active, partialText),
     onKamiContext: showKamiContext,
     onPrivacyCurtain: (peerId, active, targetTitle) => {
+      if (active) cinema.discard();
       state.curtainActive = Boolean(active);
       if (active) { clearLaserOverlay(); setLaserActive(false); }
       sampleVideoFrames();
@@ -1115,8 +1187,8 @@ function enterRoom(rawCode, rawName) {
       state.curtainPeerId = active ? peerId : null;
       renderStageOverlays();
     },
-    onWatchPartyMessage: (msg) => {
-      handleWatchPartyMessage(msg);
+    onWatchPartyMessage: (msg, peerId) => {
+      if (peerId && peerId === client?.roomOwnerPeerId) handleWatchPartyMessage(msg);
     },
     onLaserPing(ping,peerId) {
       if (getActiveVideoEl() && tactical.handleRemoteLaser(ping,peerId)) state.laserReceivedCount++;
@@ -1140,11 +1212,35 @@ function enterRoom(rawCode, rawName) {
     avatarId: normalizeAvatarId(dom.avatarInput?.value),
     brokers: resolveActiveBrokers(),
   });
+  androidRoom?.join(code);
   socialRoom = mountSocialRoom({
     desktop:false,
+    openProfile: guestProfile.open,
+    downloadPng: androidRoom ? (canvas,name) => {
+      const dialog = document.querySelector('dialog[open] .ms-actions')?.closest('dialog') ||
+        [...document.querySelectorAll('dialog[open]')].at(-1);
+      const report = message => {
+        if (!dialog?.open) return showToast(message);
+        const info = document.createElement('div');
+        info.className = 'gf-result';
+        info.setAttribute('role','status');
+        info.textContent = message;
+        dialog.querySelector('.gf-result')?.remove();
+        dialog.append(info);
+        setTimeout(()=>info.remove(),4400);
+      };
+      saveCanvas(canvas,name,androidRoom).then(report,error=>report(error.message));
+    } : undefined,
+    onAndroidTurn: next => androidUi?.turn(next),
+    onAndroidVideo: value => {
+      boxVideo = value;
+      androidRoom?.sync();
+      androidUi?.sync();
+    },
     setBoxActive(active) {
       if (active===kamiBoxOpen) return;
       kamiBoxOpen=active;
+      if (!active) boxVideo=false;
       if (active) guestPad.pause();
       syncAmbientFx();
     },
@@ -1168,6 +1264,8 @@ function enterRoom(rawCode, rawName) {
     notify: text => showToast(text),
     announce: text => appendChatMessage('Sala', text, true),
   });
+  cinema.attach(document.getElementById('social-toolbar'));
+  androidUi?.attach(document.getElementById('social-toolbar'));
   // Gesto do usuário no botão "Entrar na Sala" já desbloqueia AudioContext!
   client.unlockAudio().catch(() => {});
   if (dom.joinMic.checked) {
@@ -1184,6 +1282,7 @@ function enterRoom(rawCode, rawName) {
 }
 
 function leaveRoom() {
+  if (androidRoom) client?.stopMic();
   clearSocialRoom();
   dom.audioDialog.close();
   dom.videoStats?.close();
@@ -1194,6 +1293,7 @@ function leaveRoom() {
     client.leave();
     client = null;
   }
+  androidRoom?.leave();
   stopWatchPartyUi();
   resetGuestChats();
   clearLaserOverlay();
@@ -1483,12 +1583,14 @@ function bindEvents() {
   }
 
   const cleanupOnUnload = () => {
+    if (androidRoom) client?.stopMic();
     rememberBoxReload();
     try {
       clearSocialRoom();
       stopFrameSamples?.();
       guestPad.reset();
       client?.leave();
+      androidRoom?.leave();
     } catch {}
   };
   window.addEventListener('beforeunload', cleanupOnUnload);
@@ -1561,7 +1663,30 @@ window.__KAMIHUB_GUEST_TEST__ = guestDiagnosticProxy;
 syncThemeButtons();
 dom.joinMic.checked = false;
 prepareGuestAvatars();
+try {
+  const name = localStorage.getItem('kamihub.guest.name');
+  if (name) dom.nameInput.value = name.slice(0,24);
+} catch { /* Navegação sem armazenamento. */ }
+const guestProfile = mountGuestProfile({
+  name: dom.nameInput, avatar: dom.avatarInput, android: androidRoom,
+  inRoom: () => state.view === 'room', leave: leaveRoom, pause: syncAmbientFx,
+});
+cinema = mountGuestCinema({
+  dom, state, android:androidRoom, pause:syncAmbientFx, applySync:handleWatchPartyMessage,
+  ready:()=>client?.sendWatchPartyReady({mode:'local',title:state.wpTitle}),
+  session:()=>({
+    title:client?.peers.get(videoPeerId)?.studioTitle,
+    names:[dom.nameInput.value,...(client?.getPeers()||[]).map(p=>p.name)].filter(Boolean).slice(0,4),
+  }),
+});
 inspectInitialUrl();
 bindEvents();
+if (androidRoom) {
+  const {mountAndroidFeatures} = await import('./android-features.js?v=140');
+  androidUi = mountAndroidFeatures({
+    bridge:androidRoom, dom, state, enterRoom, leaveRoom, setJoinNotice, setDrawerOpen,
+    box:()=>kamiBoxOpen && !boxVideo, getClient:()=>client, toast:showToast, pause:syncAmbientFx,
+  });
+}
 syncAmbientFx();
 restoreBoxReload();

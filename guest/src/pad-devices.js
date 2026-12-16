@@ -107,6 +107,7 @@ export function createPadDevices(container, { onState }) {
   let active = false, playing = false, ready = false, frame, running, pendingReset = false;
   let lostFocus = false;
   let keyboard = neutral, physical = neutral, last = neutral;
+  let rawPhysical = neutral, androidB = false, androidAllowed = true;
   const current = () => profiles.get(id);
   const byId = Object.fromEntries(VIRTUAL_PAD_ACTIONS.map(a => [a.id, a]));
   const label = action => action === 'off' ? '—' : byId[action][kind === 'ds4' ? 'labelDs4' : 'labelX360'];
@@ -210,9 +211,27 @@ export function createPadDevices(container, { onState }) {
   }
   function clear() {
     held.clear();
-    keyboard = physical = neutral;
+    keyboard = physical = rawPhysical = neutral;
+    androidB = false;
     ready = false;
     publish();
+  }
+  function updatePhysical(tuned) {
+    rawPhysical = tuned;
+    // B de fallback e B da Gamepad API são o mesmo botão antes do remapeamento.
+    const raw = androidB ? { ...tuned, buttons: tuned.buttons | PAD_BUTTONS.b } : tuned;
+    const mapped = remapPhysicalPad(raw, current().physical);
+    if (Object.keys(neutral).some(k => physical[k] !== mapped[k])) {
+      physical = mapped;
+      publish();
+    }
+  }
+  function androidButtonB(down) {
+    if (typeof down !== 'boolean' || down === androidB || !playing) return;
+    if (down && (!androidAllowed || !polling() || running || target ||
+        document.querySelector('.pad-profile-dialog[open]'))) return;
+    androidB = down;
+    updatePhysical(rawPhysical);
   }
   function draw(message = '') {
     pendingReset = false;
@@ -349,10 +368,17 @@ export function createPadDevices(container, { onState }) {
       picker.replaceChildren(...pads.map(p => new Option((p.index + 1) + ' · ' + p.id, webPadKey(p))));
       if (pads.length) picker.value = selected;
       else picker.add(new Option(all.length ? 'Controle sem mapeamento padrão' : 'Conecte o controle e aperte um botão', ''));
-      if (was !== selected || !pads.some(p => webPadKey(p) === selected)) {
+      const available = pads.some(p => webPadKey(p) === selected);
+      // O id do Android não corresponde ao índice da Gamepad API. Se houver
+      // ambiguidade, só o controle selecionado pelo navegador tem autoridade.
+      androidAllowed = all.length <= 1 && (!selected || available);
+      if (!androidAllowed && androidB) {
+        androidB = false;
+        if (available && was === selected) updatePhysical(rawPhysical);
+      }
+      if (was !== selected || !available) {
         ready = false;
-        physical = neutral;
-        publish();
+        updatePhysical(neutral);
       }
       endCalibration(running ? 'Controle alterado. Repita a medição.' : '');
     }
@@ -370,11 +396,7 @@ export function createPadDevices(container, { onState }) {
           tip.textContent = 'Solte o controle e pressione só um comando.';
         }
       } else if (ready && !running) {
-        const mapped = remapPhysicalPad(tuned, current().physical);
-        if (Object.keys(neutral).some(k => physical[k] !== mapped[k])) {
-          physical = mapped;
-          publish();
-        }
+        updatePhysical(tuned);
       }
     }
     schedule();
@@ -400,6 +422,7 @@ export function createPadDevices(container, { onState }) {
   document.addEventListener('visibilitychange', pause, options);
   draw();
   return {
+    androidButtonB,
     setProfile(next) {
       if (!profiles.has(next)) profiles.set(next, profile(next));
       id = next;

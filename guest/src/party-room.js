@@ -231,7 +231,8 @@ export function mountParty(ctx){
     if(!dialogView){
       panel.replaceChildren();
       dialogView=mountPartyView({panel,act,isHost:host,scene:(key,level)=>partyScene(key,level,latest.round*19+7),
-        exportArt,isEco:ctx.isEco,getTheme:ctx.getTheme,notify:text=>{hint.textContent=text}});
+        exportArt:(kind,view,index)=>exportArt(kind,view,index,ctx.downloadPng),
+        isEco:ctx.isEco,getTheme:ctx.getTheme,notify:text=>{hint.textContent=text}});
       ctx.partyMode?.(v.mode);
     }
     hint.textContent=v.done?'Partida concluída · '+(playedId!==invite.id?'Sem participação':v.winners.includes(self)?'Vitória!':'Veja seu saldo no Estúdio'):

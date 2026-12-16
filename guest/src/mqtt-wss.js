@@ -358,6 +358,36 @@ export class Kh02MqttRendezvous {
     return this.wssConnected > 0;
   }
 
+  // Só na retomada do Android. A troca de rede pode deixar o TCP antigo
+  // marcado como aberto. Qualquer frame de volta confirma que ele ainda vive.
+  recoverAndroid() {
+    if (this._stopped) return;
+    for (const slot of this._slots) {
+      const ws = slot.ws;
+      if (!ws) {
+        this._connectSlot(slot); // Cancela só o backoff desse broker.
+        continue;
+      }
+      if (!slot.open || ws.readyState !== 1 || slot.probe || !ws.addEventListener) continue;
+      const done = () => {
+        clearTimeout(slot.probe);
+        slot.probe = null;
+        ws.removeEventListener('message', done);
+        ws.removeEventListener('close', done);
+      };
+      const lost = () => {
+        done();
+        if (this._stopped || slot.ws !== ws || ws.readyState !== 1) return;
+        // O listener de close já agenda a reconexão e preserva a fila KH02.
+        try { ws.close(); } catch {}
+      };
+      slot.probe = setTimeout(lost, 4500);
+      ws.addEventListener('message', done);
+      ws.addEventListener('close', done);
+      try { ws.send(encodeMqttPingreq()); } catch { lost(); }
+    }
+  }
+
   start() {
     if (!this._stopped) return;
     this._stopped = false;

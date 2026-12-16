@@ -219,18 +219,20 @@ function plush(recipe,scale=1) {
   paint.drawImage(art,0,0,out.width,out.height);
   return out;
 }
-function savePng(item,scale,icon) {
+function savePng(item,scale,icon,download,work=false) {
   const a=node('a');
   let output;
   if (icon) {
     output=node('canvas');
-    output.width=icon.width*scale;output.height=icon.height*scale;
+    const factor=work?scale/4:scale;
+    output.width=icon.width*factor;output.height=icon.height*factor;
     const ctx=output.getContext('2d');
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(icon,0,0,output.width,output.height);
   } else output=plush(item.recipe,scale);
-  a.href=output.toDataURL('image/png');
   a.download='KamiHub-'+item.recipe.tag+'-'+item.id.slice(0,6)+'-'+scale+'x.png';
+  if (download) return download(output,a.download);
+  a.href=output.toDataURL('image/png');
   a.click();
 }
 function fillSelect(entries,value) {
@@ -463,7 +465,8 @@ export function mountShelf(ctx) {
     card.append(people);
     if(item.quote) card.append(node('blockquote','','“'+item.quote+'”'));
     if (icon && boxArtwork(kind)) card.append(node('small','',grid
-      ? 'A estampa fica só neste aparelho. O compartilhamento e o backup levam o troféu e a frase.'
+      ? (ctx.desktop ? 'A estampa fica só neste aparelho. O compartilhamento e o backup levam o troféu e a frase.'
+        : 'O backup do perfil guarda a estampa. Na sala, você compartilha só o troféu e a frase.')
       : 'A estampa ficou no aparelho de origem. O troféu e a frase estão aqui.'));
     const actions=node('div','ms-actions');
     if (!saved) actions.append(button('save','Salvar na estante',()=>{
@@ -487,7 +490,10 @@ export function mountShelf(ctx) {
     if (from) actions.append(button('decline','Dispensar',()=>{collection.dismiss(item.id);list();}));
     card.append(actions);
     const files=node('div','ms-actions');
-    for(const n of [4,8]) files.append(button(n+'x','PNG '+n+'×',()=>savePng(item,n,icon)));
+    for(const n of [4,8]) files.append(button(n+'x','PNG '+n+'×',()=>{
+      const work = grid && ctx.boxArt.boxWorkCanvas({style:kind,grid});
+      savePng(item,n,work||icon,ctx.downloadPng,Boolean(work));
+    }));
     files.append(button('share','Compartilhar na sala',()=>{
       if (performance.now()-roomShare<2500) {status.textContent='Aguarde alguns segundos para compartilhar de novo.';return;}
       if (!ctx.send({op:'share',item})) {status.textContent='Convide alguém para a sala antes de compartilhar.';return;}

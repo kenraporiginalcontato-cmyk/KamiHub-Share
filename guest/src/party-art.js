@@ -83,12 +83,14 @@ export function artwork(kind,v,index=0){
   }
   return c;
 }
-export function exportArt(kind,v,index){
+export function exportArt(kind,v,index,download){
   const c=artwork(kind,v,index);
+  const name='KamiHub-'+({poster:'aventura',sticker:'figurinha',album:'tirinha'})[kind]+'.png';
+  if(download)return download(c,name);
   c.toBlob(blob=>{
     if(!blob)return;
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='KamiHub-'+({poster:'aventura',sticker:'figurinha',album:'tirinha'})[kind]+'.png';
+    a.href=URL.createObjectURL(blob);a.download=name;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   },'image/png');

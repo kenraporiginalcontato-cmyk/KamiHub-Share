@@ -418,6 +418,7 @@ export function mountKamiBoxController(ctx) {
   const back = button(ctx.stage,'return','Controle secreto',() => {
     refresh();
     inVideo = false;
+    ctx.onAndroidVideo?.(false);
     render();
   });
   back.hidden = true;
@@ -445,6 +446,7 @@ export function mountKamiBoxController(ctx) {
         ctx.setBoxActive(true);
       }
       state = next;
+      ctx.onAndroidTurn?.(next);
       render();
     },
     onSpeech:({text}) => {
@@ -511,6 +513,7 @@ export function mountKamiBoxController(ctx) {
   function showVideo() {
     if (!active) return;
     inVideo = true;
+    ctx.onAndroidVideo?.(true);
     back.hidden = false;
     hide();
     back.focus({preventScroll:true});

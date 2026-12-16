@@ -1,0 +1,16 @@
+{
+    "version":  "1.0.0",
+    "versionCode":  10000,
+    "minAndroidSdk":  26,
+    "updatedUtc":  "2026-12-16T17:20:50Z",
+    "sourceCommit":  "0613b2bbcec15895c81dffaaf003eeebd1330657",
+    "apk":  {
+                "name":  "KamiHub-Android.apk",
+                "bytes":  2774801,
+                "sha256":  "2C01F207B0180CAD3150099EA824AF496586F1129F843FC98FE98818ACF3901B"
+            },
+    "changelog":  [
+                      "Entre por QR Code para jogar, conversar e assistir com amigos.",
+                      "Use controles de toque ou Bluetooth, jogue KamiBox e importe seu perfil do Link Web."
+                  ]
+}

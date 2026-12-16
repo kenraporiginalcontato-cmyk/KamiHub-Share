@@ -1,0 +1,44 @@
+/* Perfil portátil e cinema local. Usam a moldura e a paleta do clima escolhido. */
+#guest-profile-btn { flex: 1 1 auto; }
+.guest-files {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 30px);
+  box-sizing: border-box;
+  padding: 13px;
+  border: 8px solid transparent;
+  border-image: var(--kh-frame) 9 stretch;
+  background: var(--painel, #191332);
+  color: var(--texto, #fff4d8);
+  font: 20px/1.16 var(--fonte-texto);
+  box-shadow: 0 4px 0 var(--contorno);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin: auto;
+}
+.guest-files::backdrop { background: rgb(4 5 20 / 78%); }
+.guest-files header, .gf-buttons { display:flex; align-items:center; flex-wrap: wrap; gap: 8px; }
+.guest-files header { justify-content:space-between; padding-bottom:9px; border-bottom:2px solid var(--borda); }
+.guest-files h2, .guest-files p { margin: 0; }
+.guest-files h2 { font: 12px/1.6 var(--fonte-titulo, monospace); color: var(--ouro, #ffde83); }
+.guest-files p { margin: 11px 0; }
+.guest-files [role=status] { color:var(--ciano, #aff); }
+.guest-files [role=status]:empty { margin: 6px 0; }
+.guest-files small { display:block; font-size:16px; }
+.guest-files .guest-btn { min-height: 38px; line-height:1.5; white-space: normal; }
+.guest-files .gf-buttons button { flex:1 1 140px; }
+#profile-preview { background: var(--kh-ink, #0d0c20); padding: 12px; margin-top:12px; }
+#profile-preview strong { color: var(--ouro); }
+#profile-status strong { display:block; margin-top:6px; color:var(--ouro); }
+#profile-preview dl { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin: 8px 0; }
+#profile-preview dd { margin: 0; text-align:right; color:var(--ciano); }
+#profile-confirm { width:100%; }
+.guest-files canvas, .guest-files video { display:block; width:100%; margin:10px auto; max-height:44dvh; object-fit:contain; }
+.guest-files canvas { image-rendering:pixelated; }
+.guest-files [hidden], .guest-files[hidden] { display:none !important; }
+.guest-files .guest-input { box-sizing:border-box; width:100%; margin:8px 0; }
+#wp-pick { position:absolute; z-index:9; left:50%; top:50%; transform:translate(-50%,-50%); width:min(310px,94%); white-space:normal; line-height:1.5; }
+#guest-wp-caption { width:max-content; white-space:pre-line; overflow-wrap:anywhere; }
+#wp-pick[hidden], #wp-movie, #wp-sub { display:none !important; }
+#guest-cinema h3 { color:var(--ouro); margin:12px 0 0; }
+#gf-note, #gf-status { margin:8px 0; font:18px/1.15 var(--fonte-texto); }
+.gf-result { position:fixed; z-index:30; inset:auto 5% 8%; margin:auto; max-width:380px; padding:10px; text-align:center; background:var(--kh-ink,#111226); color:var(--ciano,#fff); font:19px/1.2 var(--fonte-texto); border:2px solid var(--borda); pointer-events:none; }
