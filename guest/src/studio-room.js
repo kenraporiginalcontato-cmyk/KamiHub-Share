@@ -1,18 +1,20 @@
-import { mountLiveStage } from './live-stage.js?v=133';
-import { studioStore } from './social-profile.js?v=133';
-import { mountShelf } from './memory-shelf.js?v=133';
-import { mountPet } from './room-pet.js?v=133';
-import { mountCapsule } from './time-capsule.js?v=133';
-import { mountWallet } from './kami-wallet.js?v=133';
-import { ITEMS } from './gacha-catalog.js?v=133';
-import { mountGacha } from './gacha.js?v=133';
-import { mountGifts } from './gacha-gifts.js?v=133';
-import { mountCosmetics } from './gacha-cosmetics.js?v=133';
+import { mountLiveStage } from './live-stage.js?v=140';
+import { studioStore } from './social-profile.js?v=140';
+import { mountShelf } from './memory-shelf.js?v=140';
+import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=140';
+import { blake3Hex } from './blake3-lite.js?v=140';
+import { mountPet } from './room-pet.js?v=140';
+import { mountCapsule } from './time-capsule.js?v=140';
+import { mountWallet } from './kami-wallet.js?v=140';
+import { ITEMS } from './gacha-catalog.js?v=140';
+import { mountGacha } from './gacha.js?v=140';
+import { mountGifts } from './gacha-gifts.js?v=140';
+import { mountCosmetics } from './gacha-cosmetics.js?v=140';
 
-import { mountShop } from './kami-shop.js?v=133';
+import { mountShop } from './kami-shop.js?v=140';
 
 const modules={
-  shelf:['Pelúcias',mountShelf],
+  shelf:['Pelúcias',ctx=>mountShelf({...ctx,boxArt:{paintProp,boxWorkCanvas,validBoxGrid,blake3Hex}})],
   pet:['Guarda-roupa',mountPet],
   shop:['Loja da Kami',mountShop],
   gacha:['Gachapon',mountGacha],
@@ -220,6 +222,7 @@ export function mountStudio(ctx){
   modal.addEventListener('keydown',e=>e.stopPropagation());
   document.addEventListener('fullscreenchange',refresh,options);
   return {start,finish,openTab,refresh,profile,
+    saveBoxTrophy:(finish,scene)=>views.get('shelf').saveBoxTrophy(finish,scene),
     rewardMemory(){if(!current && latest?.ended && latest.durationSec>=60)credit('session:'+latest.id)},
     sync:id=>{for(const view of views.values())view.sync?.(id)},
     receive:(peer,topic,payload)=>views.get(topic)?.receive?.(peer,payload),

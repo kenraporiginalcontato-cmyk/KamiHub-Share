@@ -51,6 +51,15 @@ export function mountGameHub(parent, {desktop, host, onSelect}) {
   const filtersBar = add(hub, 'div', 'gh-filters');
   filtersBar.setAttribute('role', 'group');
   filtersBar.setAttribute('aria-label', 'Filtrar jogos');
+  if (desktop && host && document.getElementById('kamibox-open')) {
+    const box=add(filtersBar,'button','gh-kamibox','📺 Palco KamiBox');
+    box.type='button';
+    box.addEventListener('click',()=>{
+      if (busy) return;
+      parent.closest('dialog')?.close();
+      document.getElementById('kamibox-open')?.click();
+    });
+  }
   const grid = add(hub, 'div', 'gh-grid');
   grid.id = 'party-picker';
   const footer = add(hub, 'div', 'gh-footer');

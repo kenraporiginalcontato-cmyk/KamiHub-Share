@@ -1,8 +1,8 @@
-import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=133';
-import { styleLocalPlushie } from './stage-assistant.js?v=133';
-import { PLUSHIES, drawLook } from './wardrobe-art.js?v=133';
-import { RARITIES } from './gacha-catalog.js?v=133';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=133';
+import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=140';
+import { styleLocalPlushie } from './stage-assistant.js?v=140';
+import { PLUSHIES, drawLook } from './wardrobe-art.js?v=140';
+import { RARITIES } from './gacha-catalog.js?v=140';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=140';
 
 const BODIES = {auto:'Escolha da Kami',bunny:'Coelhinho',chibi:'Chibi',animal:'Bichinho',monster:'Monstrinho',robot:'Robô',ghost:'Fantasminha',object:'Objeto vivo'};
 const GENRES = ['Filme','Série','Anime','Jogo','Terror','Aventura','Romance','Comédia','Fantasia','Ficção científica','Co-op'];
@@ -32,6 +32,84 @@ export function validShelf(v) {
   const ids = new Set(v.items.map(m=>m.id));
   return ids.size===v.items.length && new Set(v.favorites).size===v.favorites.length &&
     v.favorites.every(key=>ids.has(key));
+}
+
+const boxGenres = {
+  shirt:'KamiBox · Camiseta do Caos', vhs:'KamiBox · Capa de VHS',
+  trophy:'KamiBox · Pelúcia da Noite', diploma:'KamiBox · Diploma da Kami',
+};
+const boxBadges = {
+  shirt:'Camiseta KamiBox', vhs:'VHS KamiBox', diploma:'Diploma KamiBox', trophy:'Troféu KamiBox',
+};
+const boxKind = item => item?.recipe.tag==='KBX' &&
+  Object.keys(boxGenres).find(key=>boxGenres[key]===item.genre);
+const boxArtwork = kind => kind==='shirt' || kind==='vhs';
+const boxCacheKey = 'kamihub.studio.v1.kamibox.art';
+
+// O perfil e o protocolo continuam usando uma memória comum com receita vestível.
+// Só a estampa já revelada no palco ganha uma cópia local. Sem IDs de jogadores.
+function boxMemory(finish,scene,art) {
+  if (!art || typeof finish?.id!=='string' || !/^[0-9a-f]{32}$/.test(finish.id) || !text(finish.title,80)) return;
+  let kind=scene?.award??'trophy';
+  if (typeof kind!=='string' || !Object.hasOwn(boxGenres,kind)) return;
+  const work=boxArtwork(kind) ? scene?.works?.[0] : null;
+  if (boxArtwork(kind)) {
+    if (!art.validBoxGrid(work?.grid) || !boxArtwork(work.style) || !text(work.slogan,120)) return;
+    kind=work.style;
+  }
+  const speaker=kind==='diploma' ? scene.title : '';
+  if (kind==='diploma' && !text(speaker,24)) return;
+  const quote=short(work?.slogan || scene?.text,140);
+  const people=[work?.name, speaker, ...(scene?.podium||[]).slice(0,3).map(p=>p.name)];
+  const participants=[...new Set(people.filter(name=>text(name,24)))];
+  if (!participants.length) participants.push('Turma da KamiBox');
+  const key=JSON.stringify(['kamibox-v1',finish.id,kind,speaker,work?.grid,work?.slogan]);
+  const id=art.blake3Hex(key).slice(0,32);
+  const genre=boxGenres[kind], theme=finish.mode==='hotel' || scene?.hotel ? 'terror' : 'natal';
+  const recipe={...localPlushie(finish.title,genre,theme,parseInt(id.slice(0,8),16),64),
+    body:'animal',palette:'honey',eyes:'button',hair:'none',hat:'crown',mask:'none',
+    outfit:'scarf',prop:'star',back:'none',tag:'KBX'};
+  const title=kind==='diploma' ? 'Diploma de '+speaker : finish.title;
+  const item={id,title,genre,date:Date.now(),quote,recipe,participants,ratings:participants.map(()=>null)};
+  if (validMemory(item)) return {item,grid:work?.grid};
+}
+
+// O storage é o mesmo do perfil ativo. Uma ficha recebida ainda não aceita não
+// pode consultar o cache. Nem o backup do Estúdio nem o envio P2P levam a grade.
+function boxGrids(ctx,collection) {
+  const storage=()=>ctx.storage??globalThis.localStorage;
+  const key=item=>ctx.boxArt.blake3Hex([item.id,item.date,item.genre].join('|')).slice(0,32);
+  function read() {
+    const raw=storage()?.getItem(boxCacheKey);
+    if (!raw || raw.length>ITEMS*1100) return {};
+    const parsed=JSON.parse(raw);
+    return parsed && typeof parsed==='object' && !Array.isArray(parsed) ? parsed : {};
+  }
+  function retain(item,grid) {
+    try {
+      const saved=read();
+      if (!item && !Object.keys(saved).length) return true;
+      const next={};
+      for (const entry of collection.current().items) {
+        if (!boxArtwork(boxKind(entry))) continue;
+        const k=key(entry), value=entry.id===item?.id ? grid : saved[k];
+        if (ctx.boxArt.validBoxGrid(value)) next[k]=value;
+      }
+      if (item && !Object.hasOwn(next,key(item))) return false;
+      if (Object.keys(next).length) storage().setItem(boxCacheKey,JSON.stringify(next));
+      else storage().removeItem(boxCacheKey);
+      return true;
+    } catch { return false; }
+  }
+  return {
+    retain,
+    get(item) {
+      try {
+        const grid=read()[key(item)];
+        if (ctx.boxArt.validBoxGrid(grid)) return grid;
+      } catch { /* Ainda há o troféu e a frase no perfil. */ }
+    },
+  };
 }
 
 // A Kami recebe só a obra e o tipo. Participantes, frase e notas ficam aqui até o envio explícito.
@@ -141,9 +219,17 @@ function plush(recipe,scale=1) {
   paint.drawImage(art,0,0,out.width,out.height);
   return out;
 }
-function savePng(item,scale) {
+function savePng(item,scale,icon) {
   const a=node('a');
-  a.href=plush(item.recipe,scale).toDataURL('image/png');
+  let output;
+  if (icon) {
+    output=node('canvas');
+    output.width=icon.width*scale;output.height=icon.height*scale;
+    const ctx=output.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(icon,0,0,output.width,output.height);
+  } else output=plush(item.recipe,scale);
+  a.href=output.toDataURL('image/png');
   a.download='KamiHub-'+item.recipe.tag+'-'+item.id.slice(0,6)+'-'+scale+'x.png';
   a.click();
 }
@@ -189,6 +275,31 @@ export function mountShelf(ctx) {
     if (!ctx.panel.hidden && mode==='list') list();
     else if (!ctx.busy?.()) ctx.notify('Chegou uma pelúcia na Estante!');
   });
+  const grids=boxGrids(ctx,collection);
+  const unsubscribe=ctx.boxArt && ctx.profile.subscribe?.(section=>{
+    if (section==='shelf') grids.retain();
+  });
+  function trophy(item) {
+    if (!ctx.boxArt || !boxKind(item)) return;
+    const icon=ctx.boxArt.paintProp(node('canvas','ms-art ms-kamibox'),'trofeu');
+    icon.setAttribute('role','img');
+    icon.setAttribute('aria-label','Troféu KamiBox');
+    return icon;
+  }
+  function saveBoxTrophy(finish,scene) {
+    if (disposed || ctx.signal.aborted) return false;
+    const prize=boxMemory(finish,scene,ctx.boxArt);
+    if (!prize) return false;
+    const {item,grid}=prize;
+    const existing=collection.current().items.find(entry=>entry.id===item.id);
+    if (existing && boxKind(existing)!==boxKind(item)) return false;
+    if (!existing && !collection.save(item)) return false;
+    if (grid && !grids.retain(existing??item,grid)) {
+      ctx.notify('Troféu guardado. Não coube a estampa neste aparelho. Baixe o PNG no palco.');
+    }
+    if (!existing && !ctx.panel.hidden && mode==='list') {page=0;filter='all';list();}
+    return true;
+  }
   function show(next,...parts) {
     task?.abort(); task=null;
     mode=next;
@@ -211,7 +322,7 @@ export function mountShelf(ctx) {
     if(ctx.living?.controls)parts.push(ctx.living.controls);
     for (const {name,item} of collection.inbox.values()) {
       const b=button('',name+' compartilhou “'+item.title+'”',()=>detail(item,{from:name}),'ms-inbox');
-      b.prepend(plush(item.recipe));
+      b.prepend(trophy(item)??plush(item.recipe));
       parts.push(b);
     }
     const groups={all:['Todas',all],memory:['Memórias',memories],catalog:['Coleção',[...myths,...bought]],
@@ -251,9 +362,10 @@ export function mountShelf(ctx) {
       card.dataset.rarity=String(rarity||0);
       const dress=()=>ctx.openTab('pet',{target});
       const b=button('','',item?()=>detail(item):dress,'ms-item');
-      const badge=node('span','ms-rarity',rarity?Object.values(RARITIES)[rarity-1]:'Memória');
+      const icon=trophy(item);
+      const badge=node('span','ms-rarity',icon?boxBadges[boxKind(item)]:rarity?Object.values(RARITIES)[rarity-1]:'Memória');
       if (item && s.favorites.includes(item.id)) b.append(node('span','ms-star','★'));
-      b.append(badge,drawLook(node('canvas'),subject,w.looks[target]),node('span','ms-label',name));
+      b.append(badge,icon??drawLook(node('canvas'),subject,w.looks[target]),node('span','ms-label',name));
       b.title=name;
       const actions=node('div','ms-tools');
       const stage=button('',active?'✓ Palco':'+ Palco',()=>{
@@ -332,7 +444,17 @@ export function mountShelf(ctx) {
     head.append(button('back','‹ Estante',list),node('span','ms-date',new Date(item.date).toLocaleDateString('pt-BR')));
     const preview=node('div','ms-preview');
     const target='memory:'+item.id;
-    preview.append(saved ? drawLook(node('canvas'),{recipe:item.recipe},wardrobe(ctx.profile).looks[target]) : plush(item.recipe));
+    const icon=trophy(item), kind=boxKind(item);
+    const grid=icon && saved && boxArtwork(kind) && grids.get(item);
+    preview.append(icon??(saved ? drawLook(node('canvas'),{recipe:item.recipe},wardrobe(ctx.profile).looks[target]) : plush(item.recipe)));
+    if (grid) {
+      icon.style.width='64px';
+      const art=ctx.boxArt.boxWorkCanvas({style:kind,grid});
+      art.className='ms-kamibox-work';
+      art.setAttribute('role','img');
+      art.setAttribute('aria-label',item.genre);
+      preview.append(art);
+    }
     const card=node('div','ms-card');
     card.append(node('small','',item.genre+(from?' · De '+from:origin==='ai'?' · Kami AI':origin==='local'?' · Forja local':'')),
       node('h3','',item.title));
@@ -340,6 +462,9 @@ export function mountShelf(ctx) {
     item.participants.forEach((name,i)=>people.append(node('li','',name+(item.ratings[i]===null?'':' ★ '+item.ratings[i]+'/10'))));
     card.append(people);
     if(item.quote) card.append(node('blockquote','','“'+item.quote+'”'));
+    if (icon && boxArtwork(kind)) card.append(node('small','',grid
+      ? 'A estampa fica só neste aparelho. O compartilhamento e o backup levam o troféu e a frase.'
+      : 'A estampa ficou no aparelho de origem. O troféu e a frase estão aqui.'));
     const actions=node('div','ms-actions');
     if (!saved) actions.append(button('save','Salvar na estante',()=>{
       if (!collection.save(item)) {
@@ -362,7 +487,7 @@ export function mountShelf(ctx) {
     if (from) actions.append(button('decline','Dispensar',()=>{collection.dismiss(item.id);list();}));
     card.append(actions);
     const files=node('div','ms-actions');
-    for(const n of [4,8]) files.append(button(n+'x','PNG '+n+'×',()=>savePng(item,n)));
+    for(const n of [4,8]) files.append(button(n+'x','PNG '+n+'×',()=>savePng(item,n,icon)));
     files.append(button('share','Compartilhar na sala',()=>{
       if (performance.now()-roomShare<2500) {status.textContent='Aguarde alguns segundos para compartilhar de novo.';return;}
       if (!ctx.send({op:'share',item})) {status.textContent='Convide alguém para a sala antes de compartilhar.';return;}
@@ -375,10 +500,10 @@ export function mountShelf(ctx) {
     show('detail',head,split);
   }
   return {
-    receive:collection.receive,
+    receive:collection.receive, saveBoxTrophy,
     sync(){},
     refresh(){},
     open(options={}){ if (options?.generate) generate(options.title); else {filter='all';page=0;list()} },
-    destroy(){disposed=true;task?.abort();collection.inbox.clear();root.remove();}
+    destroy(){disposed=true;unsubscribe?.();task?.abort();collection.inbox.clear();root.remove();}
   };
 }

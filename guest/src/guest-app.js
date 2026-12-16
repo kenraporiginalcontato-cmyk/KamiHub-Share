@@ -1,10 +1,11 @@
-import { createTacticalOverlay, bindTacticalPointer, LASER_HEX } from './tactical-overlay.js?v=133';
-import { sendTactical } from './tactical-control.js?v=133';
-import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=133';
-import { localRenderDelay } from './video-receiver.js?v=133';
-import { createNativeStatsPanel } from './native-stats.js?v=133';
-import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=133';
-import { drawTip } from './gacha-cosmetics.js?v=133';
+import { createTacticalOverlay, bindTacticalPointer, LASER_HEX } from './tactical-overlay.js?v=140';
+import { sendTactical } from './tactical-control.js?v=140';
+import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=140';
+import { localRenderDelay } from './video-receiver.js?v=140';
+import { createNativeStatsPanel } from './native-stats.js?v=140';
+import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=140';
+import { blake3Hex } from './blake3-lite.js?v=140';
+import { drawTip } from './gacha-cosmetics.js?v=140';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -14,11 +15,11 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js?v=133';
+} from './kh02-protocol.js?v=140';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=133';
+} from './mqtt-wss.js?v=140';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
@@ -26,13 +27,13 @@ import {
   sanitizeLaserColor,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=133';
-import { mountSocialRoom } from './social-room.js?v=133';
-import { bindGuestPad } from './guest-pad.js?v=133';
+} from './guest-webrtc.js?v=140';
+import { mountSocialRoom } from './social-room.js?v=140';
+import { bindGuestPad } from './guest-pad.js?v=140';
 
-import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=133';
-import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=133';
-import { createClimateGallery } from './climate-gallery.js?v=133';
+import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=140';
+import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=140';
+import { createClimateGallery } from './climate-gallery.js?v=140';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -225,6 +226,7 @@ function guestAgenda() {
 
 let agenda = guestAgenda();
 let gamesOpen = false;
+let kamiBoxOpen = false;
 let videoPlaying = false;
 let unfocused = false;
 const renderClimate = createClimateStage();
@@ -248,7 +250,7 @@ function refreshGuestDay() {
 
 function syncAmbientFx() {
   const room = state.view === 'room';
-  const paused = Boolean(document.hidden || document.fullscreenElement || gamesOpen || videoPlaying || unfocused ||
+  const paused = Boolean(document.hidden || document.fullscreenElement || gamesOpen || kamiBoxOpen || videoPlaying || unfocused ||
     (room && (state.hasRemoteVideo || state.wpActive || dom.stage.classList.contains('pad-playing') ||
       dom.stageWrap.classList.contains('is-stage-expanded'))));
   const root = document.documentElement;
@@ -883,6 +885,37 @@ function resolveActiveBrokers() {
   return loopbackOverride ? [loopbackOverride] : [...DEFAULT_WSS_BROKERS];
 }
 
+// Só a recarga da mesma aba que estava no auditório pode pular o formulário.
+// O marcador não concede lugar, microfone ou permissões. A máquina do controle
+// ainda precisa autenticar a sessão com o desafio privado enviado pelo dono.
+const boxReloadKey = 'kamibox-v1:reload';
+function rememberBoxReload() {
+  if (!kamiBoxOpen || state.view !== 'room' || !state.roomCode) return;
+  try {
+    sessionStorage.setItem(boxReloadKey, JSON.stringify({
+      at:Date.now(), room:blake3Hex(state.roomCode), name:state.displayName,
+      avatar:normalizeAvatarId(dom.avatarInput?.value)
+    }));
+  } catch { /* Navegação privada. O formulário continua disponível. */ }
+}
+function restoreBoxReload() {
+  let marker;
+  try {
+    const raw = sessionStorage.getItem(boxReloadKey);
+    if (!raw) return;
+    sessionStorage.removeItem(boxReloadKey);
+    marker = JSON.parse(raw);
+  } catch { return; }
+  const code = parseGuestRoomCodeFromHash(window.location.hash);
+  const age = Date.now() - marker?.at;
+  if (performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
+      !code || !Number.isSafeInteger(marker?.at) || age < 0 || age > 60000 ||
+      marker.room !== blake3Hex(code) || typeof marker.name !== 'string') return;
+  dom.joinMic.checked = false;
+  if (dom.avatarInput) dom.avatarInput.value = normalizeAvatarId(marker.avatar);
+  enterRoom(code, marker.name);
+}
+
 function clearSocialRoom() {
   socialRoom?.destroy();
   socialRoom = null;
@@ -1109,6 +1142,12 @@ function enterRoom(rawCode, rawName) {
   });
   socialRoom = mountSocialRoom({
     desktop:false,
+    setBoxActive(active) {
+      if (active===kamiBoxOpen) return;
+      kamiBoxOpen=active;
+      if (active) guestPad.pause();
+      syncAmbientFx();
+    },
     closeDrawer:()=>setDrawerOpen(false),
     stageUnavailable:()=>!dom.waitingOverlay?.hasAttribute('data-idle'),
     videoActive:()=>state.hasRemoteVideo||state.wpActive,
@@ -1444,6 +1483,7 @@ function bindEvents() {
   }
 
   const cleanupOnUnload = () => {
+    rememberBoxReload();
     try {
       clearSocialRoom();
       stopFrameSamples?.();
@@ -1524,3 +1564,4 @@ prepareGuestAvatars();
 inspectInitialUrl();
 bindEvents();
 syncAmbientFx();
+restoreBoxReload();

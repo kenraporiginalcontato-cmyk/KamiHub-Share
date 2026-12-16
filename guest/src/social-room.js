@@ -1,10 +1,13 @@
-import { createAvatarElement } from './profile-avatar.js?v=133';
-import { sendSocial } from './social-wire.js?v=133';
-import { mountCinemaFx } from './cinema-fx.js?v=133';
-import { mountBingo } from './session-bingo.js?v=133';
-import { mountStudio } from './studio-room.js?v=133';
-import { mountParty } from './party-room.js?v=133';
-import { getStudioStamp } from './gacha-cosmetics.js?v=133';
+import { createAvatarElement } from './profile-avatar.js?v=140';
+import { finishBox } from './kami-wallet.js?v=140';
+import { sendSocial } from './social-wire.js?v=140';
+import { mountCinemaFx } from './cinema-fx.js?v=140';
+import { mountBingo } from './session-bingo.js?v=140';
+import { mountStudio } from './studio-room.js?v=140';
+import { mountKamiBoxController } from './kamibox-controller.js?v=140';
+import { mountKamiVoice } from './kami-voice.js?v=140';
+import { mountParty } from './party-room.js?v=140';
+import { getStudioStamp } from './gacha-cosmetics.js?v=140';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -130,6 +133,14 @@ export function mountSocialRoom(config) {
       send: (payload, peerId) => live() && sendSocial(client, topic, payload, peerId),
     }));
   }
+  const voice=mountKamiVoice(ctx);
+  instances.set('kami-voice',voice);
+  const boxCtx={...ctx,voice,
+    finishBox:(finish,id)=>live()&&finishBox(finish,id),
+    saveBoxTrophy:(finish,scene)=>live()&&studio.saveBoxTrophy(finish,scene),
+    send:(payload,id)=>live()&&sendSocial(client,'kamibox',payload,id)};
+  const box=config.mountBox ? config.mountBox(boxCtx,mountKamiBoxController) : mountKamiBoxController(boxCtx);
+  instances.set('kamibox',box);
   let playing = false;
   const studio=mountStudio({...ctx,busy:()=>playing||ctx.busy(),
     sendTo:(topic,payload,id)=>live()&&sendSocial(client,topic,payload,id)});
@@ -168,6 +179,8 @@ export function mountSocialRoom(config) {
     refresh,
     studio,
     party,
+    voice,
+    box,
     get expanded() { return !toolbar.hidden || !!document.querySelector('#studio-dialog[open]'); },
     receive(peer, topic, payload) {
       if (!live() || !peer || client.peers.get(peer.id) !== peer || peer.closed) return;
@@ -186,6 +199,8 @@ export function mountSocialRoom(config) {
       if (signal.aborted) return;
       abort.abort();
       observer.disconnect();
+      box.destroy();
+      instances.delete('kamibox');
       party.destroy();
       studio.destroy();
       closeToolbar();

@@ -1,3 +1,20 @@
+// Um encerramento reconhecido pelo controle gera um único recibo local.
+// O tópico social não aceita comandos de cunhagem nem transporta esses eventos.
+const issued = new WeakMap();
+export function finishBox(finish, id) {
+  if (!finish || !finish.participants.includes(id)) return false;
+  const detail=Object.freeze({id:'box.'+finish.id,bonus:finish.champions.includes(id)});
+  const event=new CustomEvent('kami-game-end',{detail});
+  issued.set(event,detail);
+  try { window.dispatchEvent(event); } finally { issued.delete(event); }
+  return true;
+}
+function takeBoxReceipt(event) {
+  if (!issued.has(event) || issued.get(event)!==event.detail) return false;
+  issued.delete(event);
+  return true;
+}
+
 const DAILY=180, GAME_INTERVAL=5000;
 export const COINS_PER_TOKEN=25, MAX_BALANCE=1_000_000_000;
 export const dayKey=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
@@ -50,9 +67,13 @@ export function mountWallet(ctx){
     if(bonus&&key.startsWith('game:'))next=awardOnce(next,'bonus:'+key.slice(5));
     return profile.set('wallet',next);
   };
-  window.addEventListener('kami-award',e=>award(e.detail),options);
-  window.addEventListener('kami-game-end',({detail})=>{
-    if(typeof detail?.id==='string')award('game:'+detail.id,detail.bonus===true);
+  window.addEventListener('kami-award',e=>{
+    if(typeof e.detail==='string' && !/^(game|bonus):box\./.test(e.detail)) award(e.detail);
+  },options);
+  window.addEventListener('kami-game-end',event=>{
+    const {id,bonus}=event.detail||{};
+    if(typeof id!=='string'||(id.startsWith('box.')&&!takeBoxReceipt(event)))return;
+    award('game:'+id,bonus===true);
   },options);
   window.addEventListener('kami-session-end',({detail})=>{
     if(detail?.ended===true&&typeof detail.id==='string'&&Number.isFinite(detail.durationSec)&&detail.durationSec>=60)
