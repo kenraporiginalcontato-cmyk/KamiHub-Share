@@ -1,16 +1,16 @@
 {
-    "version":  "1.0.0",
-    "versionCode":  10000,
+    "version":  "1.0.1",
+    "versionCode":  10001,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-16T17:20:50Z",
-    "sourceCommit":  "0613b2bbcec15895c81dffaaf003eeebd1330657",
+    "updatedUtc":  "2026-12-18T16:09:10Z",
+    "sourceCommit":  "0590255433ee307f1ab37fb21c97ab9778ebfa16",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  2774801,
-                "sha256":  "2C01F207B0180CAD3150099EA824AF496586F1129F843FC98FE98818ACF3901B"
+                "bytes":  2783070,
+                "sha256":  "8BF66B5D3736A6E85FABA3911D3C47BCC703379B74856B8A9289323DE16979E7"
             },
     "changelog":  [
-                      "Entre por QR Code para jogar, conversar e assistir com amigos.",
-                      "Use controles de toque ou Bluetooth, jogue KamiBox e importe seu perfil do Link Web."
+                      "O Palco Vivo agora reúne suas pelúcias, com caminhada em profundidade e reações ao toque.",
+                      "50 acessórios ajustados aos mascotes, às pelúcias da coleção e às memórias da forja."
                   ]
 }
