@@ -1,6 +1,6 @@
-import { renderWorld } from './kami_world_assets.js?v=140';
-import { PALETTE } from './party-board.js?v=140';
-import { fold } from './party-rules.js?v=140';
+import { renderWorld } from './kami_world_assets.js?v=141';
+import { PALETTE } from './party-board.js?v=141';
+import { fold } from './party-rules.js?v=141';
 
 const colors=PALETTE.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
 function nearest(r,g,b){

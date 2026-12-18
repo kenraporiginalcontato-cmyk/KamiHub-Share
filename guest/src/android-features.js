@@ -1,4 +1,4 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=140';
+import { recoverAndroidRoom } from './android-recovery.js?v=141';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -62,7 +62,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=140',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=141',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');

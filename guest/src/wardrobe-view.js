@@ -1,7 +1,7 @@
 // Provador compartilhado. Experimentar uma peça nunca altera o perfil nem envia o visual.
-import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=140';
-import { wardrobe, wear } from './wardrobe-store.js?v=140';
-import { climateById, climateAsset } from './climates.js?v=140';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=141';
+import { wardrobe, wear } from './wardrobe-store.js?v=141';
+import { climateById, climateAsset } from './climates.js?v=141';
 
 export const species={ bunny:'Coelhinho',penguin:'Pinguim',cat:'Gatinho',fox:'Raposinha',bat:'Morceguinho' };
 export const slots={head:'Cabeça',face:'Óculos',outfit:'Roupas',neck:'Pescoço',ears:'Brincos',extra:'Extras'};
@@ -32,7 +32,7 @@ export function climate(root,theme) {
 }
 
 // As chaves de cada opção são os IDs do perfil, nunca os nomes editáveis.
-export function companions(profile,inventory) {
+export function companions(profile,inventory,shelf=profile.get('shelf'),gacha=profile.get('gacha')) {
   const pet=profile.get('pet');
   const list=[];
   for(const [speciesId,name] of Object.entries(species)) {
@@ -42,8 +42,8 @@ export function companions(profile,inventory) {
     const item=byId.get(id);
     if(item?.slot==='plush')list.push({target:'plush:'+id,name:item.label,group:'Coleção',subject:{plush:id}});
   }
-  for(const item of profile.get('shelf').items)list.push({target:'memory:'+item.id,name:item.title,group:'Memórias',subject:{recipe:item.recipe}});
-  for(const item of profile.get('gacha')?.myths??[])list.push({target:'myth:'+item.id,name:item.name,group:'Míticas',subject:{recipe:item.recipe}});
+  for(const item of shelf.items)list.push({target:'memory:'+item.id,name:item.title,group:'Memórias',subject:{recipe:item.recipe}});
+  for(const item of gacha?.myths??[])list.push({target:'myth:'+item.id,name:item.name,group:'Míticas',subject:{recipe:item.recipe}});
   return {list,active:'pet:'+pet.species};
 }
 

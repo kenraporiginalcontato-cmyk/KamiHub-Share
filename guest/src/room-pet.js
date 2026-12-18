@@ -1,7 +1,7 @@
-import { drawLook, PLUSHIES } from './wardrobe-art.js?v=140';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=140';
-import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=140';
-import { validatePlushie } from './kami_plushie_forge.js?v=140';
+import { drawLook, PLUSHIES } from './wardrobe-art.js?v=141';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=141';
+import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=141';
+import { validatePlushie } from './kami_plushie_forge.js?v=141';
 
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };
 const stages = ['Filhote','Companheiro','Guardião','Estrela da sala'];
@@ -178,7 +178,8 @@ export function mountPet(ctx) {
     else drawLook(plush,companion.subject,look);
   });
   const readItems=()=>ctx.petItems?.() || [];
-  const terror=()=>ctx.getTheme()==='terror'||new Date().getDay()===5;
+  // O seletor já resolveu a agenda semanal ou o clima fixado pelo usuário.
+  const terror=()=>ctx.getTheme()==='terror';
   const preview=document.getElementById('source-dialog');
   const paused=()=>document.hidden || ctx.busy() || !!document.fullscreenElement ||
     document.documentElement.dataset.weatherPaused==='true' || !!preview?.open;

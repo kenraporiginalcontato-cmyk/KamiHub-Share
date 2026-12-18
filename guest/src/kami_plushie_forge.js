@@ -155,8 +155,9 @@ function pieces(q) {
   });
 }
 
-function sewLabel(out,n,tag) {
-  const x=n-(n===64 ? 18 : 16), y=n-(n===64 ? 15 : 12);
+function sewLabel(out,n,tag,wardrobe) {
+  // No provador, prender a etiqueta à pata em vez de estender o corpo à direita.
+  const x=wardrobe && n===64 ? 37 : n-(n===64 ? 18 : 16), y=n-(n===64 ? 15 : 12);
   for (let j=0;j<11;j++) {
     for (let i=0;i<16;i++) {
       if ((i===0 || i===15) && (j===0 || j===10)) continue;
@@ -176,7 +177,7 @@ function sewLabel(out,n,tag) {
   }
 }
 
-export function renderPlushie(recipe) {
+export function renderPlushie(recipe, {wardrobe = false} = {}) {
   if (!validatePlushie(recipe)) throw new TypeError('Receita de pelúcia inválida');
   const n=recipe.size, buf=new Uint8Array(64*64);
   for (const key of pieces(recipe)) {
@@ -202,7 +203,7 @@ export function renderPlushie(recipe) {
       }
     }
   }
-  sewLabel(out,n,recipe.tag);
+  sewLabel(out,n,recipe.tag,wardrobe);
   const data=new Uint8ClampedArray(n*n*4);
   for (let i=0;i<out.length;i++) data.set(colors[out[i]],i*4);
   return {w:n,h:n,data};

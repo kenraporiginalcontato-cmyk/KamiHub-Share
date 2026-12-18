@@ -1,8 +1,8 @@
-import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=140';
-import { styleLocalPlushie } from './stage-assistant.js?v=140';
-import { PLUSHIES, drawLook } from './wardrobe-art.js?v=140';
-import { RARITIES } from './gacha-catalog.js?v=140';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=140';
+import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=141';
+import { styleLocalPlushie } from './stage-assistant.js?v=141';
+import { PLUSHIES, drawLook } from './wardrobe-art.js?v=141';
+import { RARITIES } from './gacha-catalog.js?v=141';
+import { wardrobe, toggleStage, stageRoster, setAutoInvite } from './wardrobe-store.js?v=141';
 
 const BODIES = {auto:'Escolha da Kami',bunny:'Coelhinho',chibi:'Chibi',animal:'Bichinho',monster:'Monstrinho',robot:'Robô',ghost:'Fantasminha',object:'Objeto vivo'};
 const GENRES = ['Filme','Série','Anime','Jogo','Terror','Aventura','Romance','Comédia','Fantasia','Ficção científica','Co-op'];
@@ -312,8 +312,10 @@ export function mountShelf(ctx) {
   let filter='all';
   function list() {
     const s=collection.current(), w=wardrobe(ctx.profile);
+    const gacha=ctx.profile.get('gacha');
+    const {automatic,targets}=stageRoster(ctx.profile,w,s,gacha);
     const memories=s.items.map(item=>({target:'memory:'+item.id,item,name:item.title,subject:{recipe:item.recipe}}));
-    const myths=ctx.profile.get('gacha').myths.map(m=>({target:'myth:'+m.id,name:m.name,rarity:5,subject:{recipe:m.recipe}}));
+    const myths=gacha.myths.map(m=>({target:'myth:'+m.id,name:m.name,rarity:5,subject:{recipe:m.recipe}}));
     const bought=PLUSHIES.filter(p=>w.owned.includes(p.id)).map(p=>({
       target:'plush:'+p.id,name:p.label,rarity:p.rarity,subject:{plush:p.id}
     }));
@@ -328,11 +330,35 @@ export function mountShelf(ctx) {
       parts.push(b);
     }
     const groups={all:['Todas',all],memory:['Memórias',memories],catalog:['Coleção',[...myths,...bought]],
-      stage:['Palco',w.stage.map(t=>all.find(x=>x.target===t)).filter(Boolean)]};
+      stage:['Palco',targets.map(t=>all.find(x=>x.target===t)).filter(Boolean)]};
     if(all.length){
+      const modes=node('div','ms-actions');
+      modes.setAttribute('role','group');
+      modes.setAttribute('aria-label','Elenco do Palco Vivo');
+      for(const [key,label,auto] of [['auto-invite','Auto-convidar pelúcias',true],['solo','Só o mascote',false]]){
+        const selected=auto?automatic:!automatic&&!w.stage.length;
+        const choice=button(key,label,()=>{
+          if(selected)return;
+          if(!setAutoInvite(ctx.profile,auto))return ctx.notify('Não consegui salvar o elenco.');
+          ctx.living?.rosterChanged?.();
+          if(filter==='stage')filter='all';
+          list();
+          root.querySelector('#ms-'+key).focus({preventScroll:true});
+        });
+        choice.setAttribute('aria-pressed',String(selected));
+        choice.setAttribute('aria-describedby','ms-stage-hint');
+        modes.append(choice);
+      }
+      const hint=node('small','',automatic?'Até cinco pelúcias entram por vez. Use Fixar para começar uma lista manual.':
+        w.stage.length?'Elenco manual. Trocar de modo limpa a seleção.':'Use + Palco para convidar até seis pelúcias.');
+      hint.id='ms-stage-hint';
+      parts.push(modes,hint);
       const bar=node('div','ms-groups');
       for(const [id,[name,entries]] of Object.entries(groups)){
-        const tab=button('filter-'+id,name+' '+entries.length+(id==='stage'?'/6':''),()=>{filter=id;page=0;list()});
+        const tab=button('filter-'+id,name+' '+entries.length+(id==='stage'&&!automatic?'/6':''),()=>{
+          filter=id;page=0;list();
+          root.querySelector('#ms-filter-'+id).focus({preventScroll:true});
+        });
         tab.setAttribute('aria-pressed',String(filter===id));
         bar.append(tab);
       }
@@ -370,12 +396,15 @@ export function mountShelf(ctx) {
       b.append(badge,icon??drawLook(node('canvas'),subject,w.looks[target]),node('span','ms-label',name));
       b.title=name;
       const actions=node('div','ms-tools');
-      const stage=button('',active?'✓ Palco':'+ Palco',()=>{
+      const stage=button('',active?'✓ Palco':automatic?'Fixar':'+ Palco',()=>{
         if(!toggleStage(ctx.profile,target))return ctx.notify(!active && w.stage.length>=6?'O Palco tem seis lugares. Retire uma pelúcia antes de incluir outra.':'Não foi possível salvar a seleção.');
         const y=ctx.panel.scrollTop;
         list();ctx.panel.scrollTop=y;
+        const next=root.querySelector('[data-target="'+target+'"] .ms-stage')??root.querySelector('#ms-filter-stage');
+        next?.focus({preventScroll:true});
       },'ms-stage');
       stage.setAttribute('aria-pressed',String(active));
+      stage.setAttribute('aria-label',active?'Tirar '+name+' do Palco':automatic?'Fixar só '+name+' no Palco':'Colocar '+name+' no Palco');
       const wear=button('','Vestir',dress,'ms-dress');
       wear.setAttribute('aria-label','Vestir '+name);
       actions.append(wear,stage);

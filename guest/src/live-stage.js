@@ -1,6 +1,7 @@
-import { liveCast, performanceAt, fourthWall, blocking } from './live-cast.js?v=140';
-import { drawLook } from './wardrobe-art.js?v=140';
-import { climateById } from './climates.js?v=140';
+import { liveCast, fourthWall } from './live-cast.js?v=141';
+import { floorPlan, createRoom, advanceRoom, callPet, greet, perspective, poseAt, speech } from './live-motion.js?v=141';
+import { drawLook } from './wardrobe-art.js?v=141';
+import { climateById } from './climates.js?v=141';
 
 const pref='kamihub.live.enabled';
 const el=(tag,cls,text)=>{
@@ -22,13 +23,17 @@ function set(node,key,val) {
 function player(actor) {
   const button=el('button','lr-actor');
   button.dataset.target=actor.target;
+  if(actor.subject.species)button.dataset.pet='true';
   button.setAttribute('aria-label','Fazer carinho em '+actor.name);
   const body=el('canvas','lr-player');
   const furniture=el('span','lr-seat');
   const food=el('span','lr-snack');
   const emote=el('span','lr-emote');
   for(const decor of [food,furniture,emote])decor.setAttribute('aria-hidden','true');
-  button.append(furniture,body,food,emote);
+  const dust=el('span','lr-dust');
+  dust.setAttribute('aria-hidden','true');
+  button.style.setProperty('--foot',actor.subject.species?'75%':actor.subject.recipe?'91.25%':'90%');
+  button.append(furniture,dust,body,food,emote);
   return {actor,button,body,food,furniture,emote};
 }
 
@@ -38,7 +43,6 @@ export function mountLiveStage(ctx) {
   const html=document.documentElement;
   const idle=document.getElementById(ctx.desktop?'stage-idle-card':'guest-waiting-overlay');
   const preview=document.getElementById('source-dialog');
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const room=el('div','live-room');
   room.id='live-room';
   const nameplate=el('div','lr-sign');
@@ -70,14 +74,15 @@ export function mountLiveStage(ctx) {
   controls.append(label,visit);
   if(ctx.desktop)controls.append(ask);
   let expanded=false,playing=false,disposed=false,dirty=true,resize=true;
-  let crew=[],layout=[],width=0,height=0,scene,elapsed=0,since=0,timer;
-  let contact=null,lastHover=-Infinity,request,lines,shopIndex=0,decoration,custom;
-  const now=()=>elapsed+(playing?performance.now()-since:0);
+  let crew=[],world,width=0,height=0,scene,elapsed=0,since=0,timer;
+  let lastHover=-Infinity,request,lines,shopIndex=0,decoration,custom;
+  let away=false;
   const currentScene=()=>climateById(html.dataset.diorama)||climateById(ctx.getTheme()==='terror'?'terror':'natal-classico');
+  const idleHidden=()=>idle?.hidden||idle?.classList.contains('hidden');
   function blocked(){
-    return !enabled.checked||!!preview?.open||document.hidden||!!document.fullscreenElement||
+    return away||!enabled.checked||!!preview?.open||document.hidden||!!document.fullscreenElement||
       html.dataset.weatherPaused==='true'||ctx.busy()||ctx.videoActive()||ctx.isEco()||
-      idle?.classList.contains('hidden')||ctx.stageUnavailable?.();
+      idleHidden()||ctx.stageUnavailable?.();
   }
   function roster(){
     const cast=liveCast(profile,ctx.petItems());
@@ -86,7 +91,7 @@ export function mountLiveStage(ctx) {
     crew=cast.map(player);
     ensemble.replaceChildren(...crew.map(c=>c.button));
     resize=true;
-    contact=null;
+    world=null;
   }
   function measure(){
     const bounds=stage.getBoundingClientRect();
@@ -94,13 +99,12 @@ export function mountLiveStage(ctx) {
     height=stage.clientHeight;
     const panel=ctx.desktop?idle:idle?.firstElementChild;
     const free=!expanded&&panel?bounds.bottom-panel.getBoundingClientRect().bottom-6:height;
-    layout=blocking(width,height,crew.length,expanded,Math.max(0,free));
-    ensemble.hidden=!expanded&&(free<30||html.dataset.decoration==='clean');
-    layout.forEach(({size,row},i)=>{
-      const {button}=crew[i];
-      button.style.width=size+'px';
-      button.style.zIndex=String(row+1);
-    });
+    const floor=floorPlan(width,height,crew.length,expanded,free);
+    ensemble.hidden=!floor||(!expanded&&html.dataset.decoration==='clean');
+    if(!ensemble.hidden&&(!world||JSON.stringify(world.floor)!==JSON.stringify(floor))){
+      world=createRoom(floor,crew.length,scene.id);
+      for(const c of crew)c.button.style.width=floor.size+'px';
+    }
     resize=false;
   }
   function speak(note){
@@ -109,8 +113,8 @@ export function mountLiveStage(ctx) {
       return;
     }
     const {actor,x,text,kind}=note;
-    const safeY=Math.round(Math.min(...layout.map(p=>p.y-p.size*1.12)));
-    const key=JSON.stringify([actor.target,text,x,safeY,width,height]);
+    const safeY=Math.round(world.floor.top-world.floor.size*1.08);
+    const key=JSON.stringify([kind,actor.target,text,x,safeY,width,height]);
     if(key===bubble.last&&!bubble.hidden)return;
     bubble.last=key;
     const w=Math.min(300,width-16);
@@ -125,68 +129,78 @@ export function mountLiveStage(ctx) {
     bubble.hidden=false;
   }
 
-  function pose(c,place,i,t,still){
+  function pose(c,a,t,speaking){
     const {actor,button,body,food,furniture,emote}=c;
-    const beat=performanceAt(t,i,crew.length,scene.id,still);
-    const touched=contact?.index===i;
-    const action=touched?contact.kind:beat.action;
-    const seat=action==='seat'||action==='nap';
-    const phase=beat.progress*2*Math.PI;
+    const {action,face}=a;
+    const {size}=world.floor;
+    const depth=perspective(world.floor,a.y);
     const step=Math.floor(t/145);
-    const jump=touched&&!still?Math.max(0,Math.sin((t-contact.at)*.012))*Math.max(0,1-(t-contact.at)/770):0;
-    const stride=action==='walk'?Math.sin(phase)*(i%2?1:-1):0;
-    const {size}=place;
-    let x=place.x+stride*place.reach,y=place.y;
-    if(action==='scared')x+=Math.sin(t/39)*size*.023;
-    if(seat)y-=size*.16;
-    if(action==='walk'||action==='talk'||action==='eat')y-=size*(step%2)*.023;
-    y-=jump*size*.16;
-    x=Math.round(x);y=Math.round(y);
-    const partner=layout[i===beat.lead?beat.second:beat.lead];
-    const facing=action==='walk'?Math.cos(phase)*(i%2?1:-1)<0:
-      (action==='talk'||action==='listen')&&partner.x<place.x;
-    const pet=!!actor.subject.species;
-    const mood=({nap:'sleeping',eat:'eating',scared:'scared',pet:'happy',talk:'happy'})[action]||'idle';
-    const frame=still?0:Math.floor(t/420)%4;
-    const paint=pet?scene.id+'/'+mood+'/'+frame:'plush';
+    const mood=action==='chat'&&scene.id==='terror'?'scared':
+      ({nap:'sleeping',eat:'eating',play:'happy',pet:'happy',chat:'happy',hover:'happy'})[action]||'idle';
+    const frame=Math.floor(t/420)%4;
+    const mirrorTag=actor.subject.recipe&&face==='left';
+    const paint=actor.subject.species?scene.id+'/'+mood+'/'+frame:mirrorTag?'reverse':'plush';
     if(c.paint!==paint){
       drawLook(body,{...actor.subject,theme:scene.id==='terror'?'terror':'natal',action:mood,frame},actor.look);
+      if(mirrorTag){
+        // A etiqueta da forja continua legível quando a pelúcia olha à esquerda.
+        const ink=body.getContext('2d');
+        ink.save();
+        ink.translate(110,0);ink.scale(-1,1);
+        ink.drawImage(body,48,64,14,5,48,64,14,5);
+        ink.restore();
+      }
       c.paint=paint;
     }
     set(button,'action',action);
-    set(button,'face',facing?'left':'right');
-    if(seat){
-      const prop=action==='nap'||!beat.chair?'pillow':'chair';
+    set(button,'face',face);
+    set(button,'speaking',speaking?'yes':'no');
+    if(action==='seat'||action==='nap'){
+      const prop=action==='nap'||!a.chair?'pillow':'chair';
       if(c.prop!==prop){furniture.style.backgroundImage=asset(prop);c.prop=prop}
     }
     if(action==='eat'){
-      if(food.dataset.food!==beat.food){
-        food.dataset.food=beat.food;
-        food.style.backgroundImage=asset(beat.food==='ramen'?'snack-ramen':beat.food);
+      if(food.dataset.food!==a.food){
+        food.dataset.food=a.food;
+        food.style.backgroundImage=asset(a.food==='ramen'?'snack-ramen':a.food);
       }
       set(button,'bite',String(step%5<2));
     }
-    const symbol=({nap:'Zzz',scared:'!',pet:'♥',hover:'♪'})[action]||'';
+    const symbol=mood==='scared'?'!':({nap:'Zzz',pet:'♥',hover:'♪',play:'✦'})[action]||'';
     if(emote.textContent!==symbol)emote.textContent=symbol;
-    if(symbol)set(emote,'up',String(!still&&Math.floor(t/370)%2===0));
-    if(c.x!==x||c.y!==y||c.size!==size){
-      button.style.transform='translate('+Math.round(x-size/2)+'px,'+(y-size)+'px)';
-      c.x=x;c.y=y;c.size=size;
+    if(symbol)set(emote,'up',String(Math.floor(t/370)%2===0));
+
+    const x=Math.round(a.x),y=Math.round(a.y);
+    if(c.x!==x||c.y!==y||c.size!==size||c.depth!==depth){
+      button.style.transform='translate('+Math.round(x-size/2)+'px,'+(y-size)+'px) scale('+depth.toFixed(3)+')';
+      button.style.zIndex=String(y);
+      c.x=x;c.y=y;c.size=size;c.depth=depth;
     }
-    if(!touched&&(still||contact)){set(button,'speaking','no');return}
+    const pose=poseAt(a,world.time);
+    const transform='translateY('+(-100*pose.lift).toFixed(2)+'%) rotate('+pose.tilt.toFixed(2)+'deg) scale('+
+      (face==='left'?-pose.sx:pose.sx).toFixed(3)+','+pose.sy.toFixed(3)+')';
+    if(c.transform!==transform){
+      body.style.transform=transform;
+      c.transform=transform;
+    }
+    const shadow=pose.shadow.toFixed(2);
+    if(c.shadow!==shadow){button.style.setProperty('--shadow',shadow);c.shadow=shadow}
+    set(button,'dust',String(pose.dust));
+  }
+
+  function caption(line){
+    const c=crew[line.index],actor=c.actor;
     const user=ctx.getClient()?.displayName;
-    let text=beat.speech,kind='chat';
-    if(touched){
-      kind=action;
-      text=action==='hover'?'Vi esse cursor passando de fininho!':
-        Object.keys(actor.look).length?fourthWall(actor,user,1,t):'Mais um carinho e eu derreto!';
-    }else if(action==='front'){
-      kind='fourth';
-      text=lines?.stage?.length&&beat.number%2 ? lines.stage[Math.floor(beat.number/2)%lines.stage.length]:
-        fourthWall(actor,user,lines?.stage?.length?Math.floor(beat.number/2):beat.number,t);
+    const {kind,number}=line;
+    let text=line.text;
+    if(kind==='hover')text='Vi esse cursor passando de fininho!';
+    if(kind==='pet')text=Object.keys(actor.look).length?fourthWall(actor,user,1,elapsed):'Mais um carinho e eu derreto!';
+    if(kind==='fourth'){
+      const extra=lines?.stage;
+      text=extra?.length&&number%2?extra[Math.floor(number/2)%extra.length]:
+        fourthWall(actor,user,extra?.length?Math.floor(number/2):number,elapsed);
     }
-    set(button,'speaking',text&&expanded?'yes':'no');
-    if(text)return {text,kind,x,actor};
+    return {actor,x:c.x,kind,text};
   }
 
   function tick(){
@@ -195,19 +209,17 @@ export function mountLiveStage(ctx) {
     if(blocked()||modal.open){refresh();return}
     if(dirty)roster();
     if(resize)measure();
-    const t=now(),still=reduce.matches;
-    if(contact&&t>=contact.until)contact=null;
-    let note;
-    if(!ensemble.hidden&&layout.length){
-      for(let i=0;i<crew.length;i++)note=pose(crew[i],layout[i],i,t,still)||note;
-    }
-    speak(note);
-    if(ensemble.hidden||!layout.length)return;
-    if(still){if(contact)timer=setTimeout(tick,Math.ceil(contact.until-t));return}
-    timer=setTimeout(tick,expanded&&html.dataset.decoration!=='subtle'?60:130);
+    if(ensemble.hidden||!world){speak(null);return}
+    const at=performance.now(),dt=Math.min(150,at-since);
+    since=at;
+    elapsed+=dt;
+    advanceRoom(world,dt);
+    const line=expanded?speech(world):null;
+    for(let i=0;i<crew.length;i++)pose(crew[i],world.actors[i],elapsed,line?.index===i);
+    speak(line?caption(line):null);
+    timer=setTimeout(tick,expanded?55:100);
   }
   function freeze(){
-    if(playing)elapsed=now();
     playing=false;
     clearTimeout(timer);timer=undefined;
   }
@@ -218,7 +230,7 @@ export function mountLiveStage(ctx) {
     view.textContent=value?'‹ Voltar à sala':'👀 Ver Palco Vivo';
     view.setAttribute('aria-expanded',String(value));
     resize=true;
-    contact=null;
+    world=null;
   }
   function refresh(){
     if(disposed)return;
@@ -233,7 +245,7 @@ export function mountLiveStage(ctx) {
     if(next!==scene||personal!==custom||stop)request?.abort();
     if(next!==scene||personal!==custom){
       custom=personal;
-      scene=next;lines=null;
+      scene=next;lines=null;world=null;
       resize=true;
       nameplate.textContent=custom?'Meu Clima':scene.title;
       room.dataset.scene=scene.id;
@@ -242,7 +254,7 @@ export function mountLiveStage(ctx) {
     }
     if(stop){
       if(playing)freeze();
-      if(ctx.videoActive()||idle?.classList.contains('hidden')||!enabled.checked||ctx.stageUnavailable?.())fold(false);
+      if(ctx.videoActive()||idleHidden()||!enabled.checked||ctx.stageUnavailable?.())fold(false);
       if(!room.hidden){
         room.hidden=view.hidden=true;
         stage.classList.remove('live-active');
@@ -254,26 +266,40 @@ export function mountLiveStage(ctx) {
       stage.classList.add('live-active');
       resize=true;
     }
-    if(modal.open){freeze();return}
+    if(modal.open||document.querySelector('dialog[open]')){freeze();return}
     if(!playing){since=performance.now();playing=true;resize=true}
     if(dirty||resize)tick();
   }
   function interact(index,kind){
-    const t=now();
-    contact={index,kind,at:t,until:t+(kind==='pet'?2600:1550)};
-    lastHover=t;
+    greet(world,index,kind);
+    lastHover=elapsed;
     tick();
   }
   const on=(node,event,fn,capture=false)=>node.addEventListener(event,fn,{signal,capture});
+  // A área transparente de outro botão pode cobrir o rosto de quem
+  // passa atrás. Entre alvos vizinhos vence o centro mais próximo.
+  function actorAt(x,y,reach){
+    let index=-1;
+    for(let i=0;i<crew.length;i++){
+      const c=crew[i],size=c.size*c.depth;
+      const distance=Math.hypot(c.x-x,c.y-size*.46-y)/size;
+      if(distance<reach){index=i;reach=distance}
+    }
+    return index;
+  }
   on(ensemble,'click',e=>{
-    const i=crew.findIndex(c=>c.button.contains(e.target));
-    if(playing&&i>=0)interact(i,'pet');
+    if(!playing||!world||ensemble.hidden)return;
+    const rect=ensemble.getBoundingClientRect();
+    const x=e.clientX-rect.left,y=e.clientY-rect.top;
+    const i=e.detail===0?crew.findIndex(c=>c.button.contains(e.target)):actorAt(x,y,.49);
+    if(i>=0){interact(i,'pet');return}
+    callPet(world,x,y);
   });
   on(stage,'pointermove',e=>{
-    if(!playing||e.pointerType==='touch'||contact||now()-lastHover<4500||ensemble.hidden||reduce.matches)return;
-    const rect=stage.getBoundingClientRect();
-    const index=crew.findIndex(c=>Math.hypot(c.x+rect.left-e.clientX,c.y-c.size*.48+rect.top-e.clientY)<c.size*.6);
-    if(index>=0)interact(index,'hover');
+    if(!playing||!world||ensemble.hidden||e.pointerType==='touch'||world.contact||elapsed-lastHover<4500)return;
+    const rect=ensemble.getBoundingClientRect();
+    const i=actorAt(e.clientX-rect.left,e.clientY-rect.top,.62);
+    if(i>=0&&!world.actors[i].called)interact(i,'hover');
   });
   on(view,'click',()=>{fold(!expanded);refresh()});
   on(document,'keydown',e=>{
@@ -295,7 +321,7 @@ export function mountLiveStage(ctx) {
     const controller=request=new AbortController();
     ask.disabled=true;ask.textContent='Kami está pensando…';
     try{
-      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=140');
+      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=141');
       if(controller.signal.aborted)return;
       const result=await requestStageLines({climate:scene.id,signal:controller.signal});
       if(controller.signal.aborted)return;
@@ -320,13 +346,15 @@ export function mountLiveStage(ctx) {
   const resized=new ResizeObserver(()=>{resize=true;if(playing)refresh()});
   resized.observe(stage);
   if(idle)resized.observe(ctx.desktop?idle:idle.firstElementChild);
-  on(reduce,'change',()=>{resize=true;refresh()});
+  const dialogChanged=e=>{if(e.target.tagName==='DIALOG')refresh()};
+  on(document,'toggle',dialogChanged,true);
+  on(document,'close',dialogChanged,true);
   on(document,'fullscreenchange',refresh);
   on(document,'visibilitychange',refresh);
-  on(window,'pagehide',freeze);
-  on(window,'pageshow',refresh);
+  on(window,'pagehide',()=>{away=true;freeze()});
+  on(window,'pageshow',()=>{away=false;refresh()});
   refresh();
-  return {controls,refresh,shopLine:()=>lines?.shop?.[shopIndex++%lines.shop.length],
+  return {controls,refresh,rosterChanged(){dirty=true;refresh()},shopLine:()=>lines?.shop?.[shopIndex++%lines.shop.length],
     destroy(){
       disposed=true;request?.abort();freeze();unsub();observer.disconnect();resized.disconnect();
       stage.classList.remove('live-active','live-open');

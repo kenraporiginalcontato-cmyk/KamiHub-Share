@@ -1,7 +1,8 @@
 // Relógio do palco em milissegundos ativos. Sem data de parede, DOM ou rede.
-import { companions, validLook } from './wardrobe-view.js?v=140';
-import { WEARABLES } from './wardrobe-art.js?v=140';
-import { petLook } from './room-pet.js?v=140';
+import { companions, validLook } from './wardrobe-view.js?v=141';
+import { stageRoster } from './wardrobe-store.js?v=141';
+import { WEARABLES } from './wardrobe-art.js?v=141';
+import { petLook } from './room-pet.js?v=141';
 
 const extras = new Map(WEARABLES.map(item=>[item.id,item.label]));
 export const MENU = ['ramen','popcorn','cake','cookie'];
@@ -23,11 +24,13 @@ export const SMALL_TALK = {
 
 export function liveCast(profile,legacy=[]) {
   const inventory=profile.get('wardrobe');
-  const {list,active}=companions(profile,inventory);
+  const shelf=profile.get('shelf'),gacha=profile.get('gacha');
+  const {list,active}=companions(profile,inventory,shelf,gacha);
+  const {targets}=stageRoster(profile,inventory,shelf,gacha);
   const byId=new Map(list.map(a=>[a.target,a]));
   const owned=new Set(inventory.owned);
   const roster=[];
-  for(const target of new Set([active,...inventory.stage.slice(0,6)])){
+  for(const target of new Set([active,...targets])){
     const entry=byId.get(target);
     if(!entry || (target!==active && target.startsWith('pet:')))continue;
     const saved=inventory.looks[target];
@@ -51,46 +54,4 @@ export function fourthWall(actor,user,index,elapsed) {
     minutes?'Já faz '+minutes+' min que eu tô ensaiando pra sua estreia!':'Dá pra me ver daí? Estou olhando pra você!',
   ];
   return comments[index%comments.length];
-}
-
-// Na faixa sob o card, uma única fila. Em retrato, fileiras desencontradas
-// preservam o tamanho de toque e o rosto de cada personagem.
-export function blocking(width,height,count,expanded,freeHeight=height) {
-  if (!count||width<1||height<1)return [];
-  const narrow=width<height*.9;
-  const rows=!expanded||count<=3?1:narrow&&count>=6?3:2;
-  const cols=Math.ceil(count/rows);
-  const edge=expanded?0.04:0.145;
-  const space=width*(1-2*edge);
-  const size=Math.floor(Math.min(expanded?194:100,space/Math.max(cols,expanded?2:4)*1.04,
-    expanded?height*(rows===3?.195:rows===2?.29:.38):freeHeight*.89));
-  return Array.from({length:count},(_,i)=>{
-    const row=Math.floor(i/cols),n=Math.min(cols,count-row*cols);
-    const gap=space/n;
-    const scale=expanded?1-.08*(rows-row-1):1;
-    const dim=Math.max(1,Math.floor(size*scale));
-    return {size:dim,row,x:edge*width+gap*(i%cols+.5),
-      y:height*(expanded?.964-(rows-1-row)*(rows===3?.17:.249):.99),
-      reach:Math.max(0,(gap-dim*.79)/2)};
-  });
-}
-export const BEAT=5700;
-const moves=['walk','seat','eat','nap','walk','eat','look','seat'];
-export function performanceAt(elapsed,index,count,climate,still=false) {
-  const beat=Math.floor(elapsed/BEAT),progress=(elapsed%BEAT)/BEAT;
-  const number=Math.floor(beat/6);
-  const lead=number%count,second=(lead+1)%count;
-  const exchange=beat%6===1, fourth=beat%6===3;
-  const speaker=exchange?(progress<.5?lead:second):fourth?(lead+2)%count:-1;
-  let action=moves[(index+beat)%moves.length],speech='';
-  if(count===1)action=['walk','talk','eat','front','seat','nap'][beat%6];
-  if(exchange && (index===lead||index===second)) {
-    action=climate==='terror'?'scared':speaker===index?'talk':'listen';
-    if(speaker===index)speech=(SMALL_TALK[climate]||SMALL_TALK.ramen)[count===1?2:index===lead?0:1];
-  }else if(fourth && speaker===index)action='front';
-  else if(climate==='terror' && (index+beat)%6===0 && index!==0)action='scared';
-  if(still){action=index%3===1?'seat':'look';speech='';}
-  const food=({ramen:0,locadora:1,cafe:2,'natal-classico':3})[climate]??3;
-  return {action,speech,speaker,lead,second,number,progress,
-    food:MENU[(food+number+Math.floor(index/4))%4],chair:(index+number)%2===1};
 }

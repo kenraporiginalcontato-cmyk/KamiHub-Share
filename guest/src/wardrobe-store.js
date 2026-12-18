@@ -1,6 +1,6 @@
-import { WEARABLES, PLUSHIES } from './wardrobe-art.js?v=140';
-import { MACHINES, fridayBonus, validGacha } from './gacha-catalog.js?v=140';
-import { COINS_PER_TOKEN, validWallet } from './kami-wallet.js?v=140';
+import { WEARABLES, PLUSHIES } from './wardrobe-art.js?v=141';
+import { MACHINES, fridayBonus, validGacha } from './gacha-catalog.js?v=141';
+import { COINS_PER_TOKEN, validWallet } from './kami-wallet.js?v=141';
 
 export const PACK_COST=110, PACK_SIZE=5, SPIN_COST=COINS_PER_TOKEN;
 export const PAYOUTS=Object.freeze([10,20,30,50,125]);
@@ -77,13 +77,59 @@ export function wear(profile,t,slot,id){
   if(Object.keys(look).length)w.looks[t]=look;else delete w.looks[t];
   return profile.set('wardrobe',w);
 }
+// O perfil continua guardando só os seis lugares escolhidos. A preferência
+// local distingue uma lista nova de uma lista esvaziada de propósito.
+const manualKey='kamihub.live.stageCustom';
+// Em navegação sem storage, só o controlador em memória guarda a escolha.
+const localMode=Symbol.for(manualKey);
+function manualStage(profile){
+  if(Object.hasOwn(profile,localMode))return profile[localMode];
+  try{return globalThis.localStorage?.getItem(manualKey)==='1'}catch{return false}
+}
+function rememberStage(profile,manual){
+  try{
+    if(globalThis.localStorage){
+      globalThis.localStorage.setItem(manualKey,manual?'1':'0');
+      delete profile[localMode];
+      return;
+    }
+  }catch{}
+  Object.defineProperty(profile,localMode,{value:manual,configurable:true});
+}
+export function stageRoster(profile,w,shelf,gacha){
+  if(w.stage.length||manualStage(profile))return {automatic:false,targets:w.stage.slice(0,6)};
+  // As compras entram no fim de owned. Memórias e míticas têm data própria.
+  const recent=(items,prefix)=>[...items].sort((a,b)=>b.date-a.date).map(item=>prefix+item.id);
+  const pools=[
+    w.owned.filter(id=>inventory.get(id)?.slot==='plush').reverse().map(id=>'plush:'+id),
+    recent(shelf.items,'memory:'),recent(gacha?.myths??[],'myth:'),
+  ];
+  const guests=new Set();
+  for(let i=0;guests.size<5&&pools.some(pool=>i<pool.length);i++){
+    for(const pool of pools)if(pool[i]&&guests.size<5)guests.add(pool[i]);
+  }
+  return {automatic:true,targets:[...guests]};
+}
+function saveStage(profile,w,manual){
+  // Os assinantes do perfil consultam a preferência já durante set().
+  const previous=manualStage(profile);
+  if(previous!==manual)rememberStage(profile,manual);
+  if(profile.set('wardrobe',w))return true;
+  if(previous!==manual)rememberStage(profile,previous);
+  return false;
+}
+export function setAutoInvite(profile,enabled){
+  const w=wardrobe(profile);
+  w.stage=[];
+  return saveStage(profile,w,!enabled);
+}
 export function toggleStage(profile,t){
   const w=wardrobe(profile);
   if(pet(t)||!hasSubject(t,w,profile.get('shelf'),profile.get('gacha')))return false;
   if(w.stage.includes(t))w.stage=w.stage.filter(s=>s!==t);
   else if(w.stage.length<6)w.stage.push(t);
   else return false;
-  return profile.set('wardrobe',w);
+  return saveStage(profile,w,true);
 }
 
 // As garantias somam giros entre todas as máquinas, inclusive os da coleção clássica.
