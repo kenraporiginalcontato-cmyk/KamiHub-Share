@@ -1,16 +1,17 @@
 {
-    "version":  "1.0.1",
-    "versionCode":  10001,
+    "version":  "1.0.2",
+    "versionCode":  10002,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-18T16:09:10Z",
-    "sourceCommit":  "0590255433ee307f1ab37fb21c97ab9778ebfa16",
+    "updatedUtc":  "2026-12-19T21:05:31Z",
+    "sourceCommit":  "8a68b52c1e9afb3ab2baefb221e45239bd6c0874",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  2783070,
-                "sha256":  "8BF66B5D3736A6E85FABA3911D3C47BCC703379B74856B8A9289323DE16979E7"
+                "bytes":  2791570,
+                "sha256":  "837A64DF2EAC59F7888E79AEA015690692B9F47E7BEC897B8F4BE1E715D8CE4A"
             },
     "changelog":  [
-                      "O Palco Vivo agora reúne suas pelúcias, com caminhada em profundidade e reações ao toque.",
-                      "50 acessórios ajustados aos mascotes, às pelúcias da coleção e às memórias da forja."
+                      "Tela imersiva desde a entrada na sala, com mais opções de enquadramento para a transmissão.",
+                      "O botão do olho oculta os menus sem apagar o laser e os desenhos dos amigos.",
+                      "Mais cores e pontas para o laser e jogos disponíveis durante a transmissão."
                   ]
 }
