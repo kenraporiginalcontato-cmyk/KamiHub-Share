@@ -1,4 +1,4 @@
-import { MACHINES, findItem } from './gacha-catalog.js?v=141';
+import { MACHINES, findItem } from './gacha-catalog.js?v=142';
 
 const visible=['hat','frame','laser','stamp','jingle'];
 const machine=key=>typeof key==='string' && Object.hasOwn(MACHINES,key);

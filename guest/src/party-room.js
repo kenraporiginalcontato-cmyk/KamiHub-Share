@@ -1,11 +1,11 @@
-import { createParty } from './party-engine.js?v=141';
-import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=141';
-import { mountPartyView } from './party-view.js?v=141';
-import { worldCanvas } from './kami_world_assets.js?v=141';
-import { createRetroTts } from './retro-tts.js?v=141';
-import { partyScene,exportArt } from './party-art.js?v=141';
+import { createParty } from './party-engine.js?v=142';
+import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=142';
+import { mountPartyView } from './party-view.js?v=142';
+import { worldCanvas } from './kami_world_assets.js?v=142';
+import { createRetroTts } from './retro-tts.js?v=142';
+import { partyScene,exportArt } from './party-art.js?v=142';
 
-import { mountGameHub, PARTY_GAMES as GAMES } from './game-hub.js?v=141';
+import { mountGameHub, PARTY_GAMES as GAMES } from './game-hub.js?v=142';
 
 export { GAMES };
 const gameThemes=['Filmes de terror','Animes','Jogos clássicos','Sexta de Terror','Nosso backlog'];
@@ -79,7 +79,7 @@ export function mountParty(ctx){
   }
   function portrait(){
     clearTimeout(animation);
-    if(!dialog.open||document.hidden||ctx.busy())return;
+    if(!dialog.open||document.hidden)return;
     const theme=ctx.getTheme();
     worldCanvas({kind:'kami',expression:theme==='terror'&&expression==='neutral'?'dark':expression,theme,frame:frame%4},1,face);
     if(ctx.isEco()||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -88,7 +88,7 @@ export function mountParty(ctx){
   function choose(){
     if(ctx.desktop) {
       dialog.close();
-      if(!ctx.busy()) document.getElementById('kami-games-open')?.click();
+      document.getElementById('kami-games-open')?.click();
       return;
     }
     panel.replaceChildren();panel.scrollTop=0;expression='neutral';portrait();
@@ -120,7 +120,7 @@ export function mountParty(ctx){
     const online=check(form,'party-ai','Consultar o provedor de IA do anfitrião se todos concordarem');
     add(form,'small','','O modo local funciona sem chave. Com IA, o provedor pode receber tema, respostas e desenhos desta partida.');
     button(form,'party-invite-btn','Convidar a sala',()=>{
-      if(ctx.busy()||!host())return;
+      if(!host())return;
       invite={op:'invite',id:fresh(),mode,theme:clean(theme.value,80),ai:online.checked,robot:!!robot?.checked};
       participating=true;accepted.set(self,invite.ai);
       for(const id of peers)ctx.send(invite,id);
@@ -164,7 +164,7 @@ export function mountParty(ctx){
       invite.ai&&playing.every(p=>accepted.get(p.id))?'Com IA · todos concordaram.':'Modo local · sem compartilhar com provedores.';
   }
   function begin(){
-    if(match||!invite||!host()||ctx.busy())return;
+    if(match||!invite||!host())return;
     const players=names().filter(p=>accepted.has(p.id)).sort((a,b)=>Number(b.id===self)-Number(a.id===self));
     if(!enough(invite.mode,players.length))return;
     const offline=!invite.ai||!players.every(p=>accepted.get(p.id));
@@ -197,7 +197,7 @@ export function mountParty(ctx){
     saveTimer=setTimeout(()=>{dirty=false;publish()},70);
   }
   function publish(target){
-    if(!match||!invite||ctx.busy())return;
+    if(!match||!invite)return;
     const seq=++wireSeq;
     for(const id of invitedNames){
       if(target&&target!==id)continue;
@@ -208,7 +208,7 @@ export function mountParty(ctx){
     }
   }
   function act(action){
-    if(!latest||latest.done||!invite||!active||ctx.busy()||!validPartyAction(action))return false;
+    if(!latest||latest.done||!invite||!active||!validPartyAction(action))return false;
     const accepted=host()?!!match?.act(self,action):
       ctx.send({op:'act',id:invite.id,turn:latest.turn,seq:++wireSeq,action},owner());
     if(accepted && action.op!=='next')playedId=invite.id;
@@ -255,7 +255,6 @@ export function mountParty(ctx){
       return true;
     }
     if(!host()&&id!==owner())return false;
-    if(ctx.busy())return false;
     if(!host()&&p.op==='invite'){
       if(p.id===invite?.id)return false;
       if((active&&!latest?.done)||performance.now()-lastInviteAt<500&&lastInviteAt)return false;
@@ -292,7 +291,7 @@ export function mountParty(ctx){
     return false;
   }
   function open(mode){
-    if(ctx.busy())return ctx.notify('Os jogos ficam disponíveis na sala de espera.');
+    if(ctx.controlsBusy?.())return ctx.notify('Solte o controle antes de abrir os jogos.');
     ctx.closeToolbar();ctx.stopClassic?.();
     if(!dialog.open)dialog.showModal();
     if(active&&latest){dialogView?.update(latest);ctx.partyMode?.(latest.mode)}
@@ -303,12 +302,7 @@ export function mountParty(ctx){
   }
   function refresh(){
     if(stopped)return;
-    if(entry)entry.hidden=ctx.busy();
-    if(ctx.busy()){
-      if(invite||dialog.open)stop(true);
-      call.hidden=true;
-      return;
-    }
+    if(entry)entry.hidden=!!ctx.controlsBusy?.();
     for(const id of peers)if(!client.peers.has(id)){
       peers.delete(id);
       if(!match)accepted.delete(id);
@@ -340,7 +334,7 @@ export function mountParty(ctx){
       else if(owner()&&!latest?.done)ctx.send({op:'answer',id:invite.id,play:false,ai:false},owner());
     }
     reset();
-    if(dialog.open){if(ctx.busy())dialog.close();else choose()}
+    if(dialog.open)choose()
   }
   document.addEventListener('visibilitychange',portrait,{signal:ctx.signal});
   for(const id of client.peers.keys())sync(id);

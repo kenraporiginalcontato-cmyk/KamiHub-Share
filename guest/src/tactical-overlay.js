@@ -2,6 +2,9 @@
 // Zero permissão de mouse no host, coordenadas normalizadas 0..1 alinhadas a contain/cover/fill,
 // e loop requestAnimationFrame estritamente sob demanda (0% CPU/GPU quando ocioso).
 
+import { validTip, drawLaserArt } from './laser-art.js?v=142';
+export { mountLaserPalette } from './laser-art.js?v=142';
+
 export const LASER_COLORS = Object.freeze([
   'amarelo',
   'azul',
@@ -9,6 +12,7 @@ export const LASER_COLORS = Object.freeze([
   'rosa',
   'verde',
   'vermelho',
+  'laranja', 'coral', 'lima', 'turquesa', 'violeta', 'lilas', 'magenta', 'branco', 'ouro', 'menta', 'celeste', 'pessego',
 ]);
 
 export const LASER_HEX = Object.freeze({
@@ -18,6 +22,18 @@ export const LASER_HEX = Object.freeze({
   rosa: '#FF70B8',
   verde: '#48D964',
   vermelho: '#FF4F64',
+  laranja: '#FF882B',
+  coral: '#FF796F',
+  lima: '#C2FC39',
+  turquesa: '#00CDA9',
+  violeta: '#9955FF',
+  lilas: '#CDA4FF',
+  magenta: '#FC2DEA',
+  branco: '#FFFFFF',
+  ouro: '#FFA819',
+  menta: '#98FFCA',
+  celeste: '#8DCCFF',
+  pessego: '#FFC899',
 });
 
 export const LASER_TTL_MS = 1500;
@@ -211,6 +227,7 @@ export function createTacticalOverlay({
   let dpr = 1;
 
   let tool = 'none'; // 'none' | 'laser' | 'draw'
+  let localTip = 'colecao';
   let localColor = 'amarelo';
   const policy = {
     laserMuted: false,
@@ -499,12 +516,14 @@ export function createTacticalOverlay({
       ctx.fillRect(px-radius,py-radius,2*radius,2*radius);
     }
     // As pontas da coleção decoram o alvo sem cobrir seu centro.
-    drawTip?.(ctx,px,py,ping.peerId);
-    ctx.fillStyle=hex;
-    ctx.fillRect(px-4,py-3,8,6);
-    ctx.fillRect(px-3,py-4,6,8);
-    ctx.fillStyle='#ffffff';
-    ctx.fillRect(px-2,py-2,4,4);
+    if (!drawLaserArt(ctx,px,py,ping.tip,hex)) {
+      if (ping.tip === 'colecao') drawTip?.(ctx,px,py,ping.peerId);
+      ctx.fillStyle=hex;
+      ctx.fillRect(px-4,py-3,8,6);
+      ctx.fillRect(px-3,py-4,6,8);
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(px-2,py-2,4,4);
+    }
 
     // Etiqueta pixelada com nome do autor
     if (ping.author && typeof ctx.fillText === 'function') {
@@ -705,6 +724,7 @@ export function createTacticalOverlay({
 
   function emitLaser(ping,phase) {
     onSendLaser?.({ type:'laser-ping', x:ping.x, y:ping.y, color:ping.color, author:ping.author,
+      ...(ping.tip === 'colecao' ? {} : {tip:ping.tip}),
       targetPeerId:ping.targetPeerId, phase });
   }
 
@@ -736,7 +756,7 @@ export function createTacticalOverlay({
     const me=resolveLocalAuthor();
     if(!allowLaserRate(me.peerId,now))return {ok:false,reason:'rate_limited'};
     if(continuous)endLocalLaser();
-    const ping={...norm,color:localColor,author:me.name,peerId:me.peerId,
+    const ping={...norm,tip:localTip,color:localColor,author:me.name,peerId:me.peerId,
       targetPeerId:resolveTargetPeerId(),updatedAt:now,trail:[]};
     pings.push(ping);
     if(continuous) {
@@ -874,7 +894,7 @@ export function createTacticalOverlay({
         ongoing.live=false;
         ongoing.endedAt=now;
       }
-      pings.push({x,y,trail:[],color:sanitizeLaserColor(msg.color,peerId),
+      pings.push({x,y,trail:[],tip:validTip(msg.tip)?msg.tip:'colecao',color:sanitizeLaserColor(msg.color,peerId),
         author:sanitizeAuthorLabel(msg.author),peerId,updatedAt:now,
         live:phase==='start'||phase==='move',endedAt:phase==='end'?now:null});
     }
@@ -966,6 +986,7 @@ export function createTacticalOverlay({
   return {
     setTool,
     setColor,
+    setTip(tip) { if (validTip(tip)) localTip = tip; },
     setPolicy,
     triggerLocalLaser,
     extendLocalLaser,

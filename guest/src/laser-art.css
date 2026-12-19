@@ -1,0 +1,23 @@
+.laser-palette {
+  box-sizing:border-box; width:min(420px,96vw); max-width:96vw; max-height:92dvh; margin:auto; padding:16px;
+  border:3px solid #080916; color:#ffefd6; background:linear-gradient(#233355,#10182f);
+  box-shadow:inset 0 0 0 2px #54729f,0 6px #070916;
+  font: bold 15px/1.3 monospace; text-align:left; overscroll-behavior:contain;
+}
+.laser-palette::backdrop {background:#05071bc7}
+.laser-palette header {display:flex; justify-content:space-between; align-items:center; color:#ffda72; font:inherit}
+.laser-palette header strong {font-size:17px}
+.laser-palette div:not([class]) {margin:13px 0 7px; color:#bde8ff; font-size:13px}
+.laser-palette button {font: bold 12px monospace; color:#ffefd6; background:#111b34; padding:3px;
+  min-width:0; min-height:34px; border:2px solid #080c1a; box-shadow:inset 0 2px #ffffff20;
+  cursor:pointer; touch-action:manipulation; display:grid; place-items:center}
+.laser-palette button:hover,.laser-palette button:focus-visible {border-color:#7eeeff}
+.laser-palette button[aria-pressed=true] {border-color:#ffd166; background:#38405c; box-shadow:0 2px #e38042}
+.laser-inks,.laser-icons {display:grid; grid-template-columns:repeat(9,1fr); gap:4px}
+.laser-inks button::before {content:""; width:100%;height:100%;background:var(--ink);box-shadow:inset 0 3px #fff5,inset 0 -3px #0003}
+.laser-inks button[aria-pressed=true]::after {content:"✓"; color:white; text-shadow:1px 1px 1px #000,-1px -1px 1px #000; position:absolute; font-size:17px}
+.laser-icons {grid-template-columns:repeat(6,1fr)}
+.laser-icons canvas {width:32px;height:32px;image-rendering:pixelated;max-width:100%}
+.laser-icons button:nth-last-child(-n+2) {grid-column:span 3}
+.laser-palette-link {grid-column:1 / -1; flex:1 0 100%; border-left:6px solid var(--laser-color)!important}
+@media(max-width:365px){.laser-palette{padding:10px}.laser-inks,.laser-icons{gap:2px}}

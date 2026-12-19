@@ -1029,6 +1029,7 @@ a:focus-visible {
 }
 
 .guest-laser-color {
+  color:var(--laser-color,#ffd23c);
   height: 31px;
   padding: 2px 6px;
   font-size: 16px;
@@ -1886,10 +1887,7 @@ body.pad-playing .guest-toast:not(.is-danger) {
     color: transparent;
     cursor: pointer;
   }
-  .guest-laser-color option {
-    color: var(--texto);
-    background: var(--painel);
-  }
+
 
   #guest-fullscreen-btn {
     font-size: 18px;

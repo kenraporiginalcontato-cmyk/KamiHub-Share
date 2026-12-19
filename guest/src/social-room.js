@@ -1,13 +1,13 @@
-import { createAvatarElement } from './profile-avatar.js?v=141';
-import { finishBox } from './kami-wallet.js?v=141';
-import { sendSocial } from './social-wire.js?v=141';
-import { mountCinemaFx } from './cinema-fx.js?v=141';
-import { mountBingo } from './session-bingo.js?v=141';
-import { mountStudio } from './studio-room.js?v=141';
-import { mountKamiBoxController } from './kamibox-controller.js?v=141';
-import { mountKamiVoice } from './kami-voice.js?v=141';
-import { mountParty } from './party-room.js?v=141';
-import { getStudioStamp } from './gacha-cosmetics.js?v=141';
+import { createAvatarElement } from './profile-avatar.js?v=142';
+import { finishBox } from './kami-wallet.js?v=142';
+import { sendSocial } from './social-wire.js?v=142';
+import { mountCinemaFx } from './cinema-fx.js?v=142';
+import { mountBingo } from './session-bingo.js?v=142';
+import { mountStudio } from './studio-room.js?v=142';
+import { mountKamiBoxController } from './kamibox-controller.js?v=142';
+import { mountKamiVoice } from './kami-voice.js?v=142';
+import { mountParty } from './party-room.js?v=142';
+import { getStudioStamp } from './gacha-cosmetics.js?v=142';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -135,7 +135,7 @@ export function mountSocialRoom(config) {
   }
   const voice=mountKamiVoice(ctx);
   instances.set('kami-voice',voice);
-  const boxCtx={...ctx,voice,
+  const boxCtx={...ctx,voice,busy:ctx.controlsBusy ?? ctx.busy,
     finishBox:(finish,id)=>live()&&finishBox(finish,id),
     saveBoxTrophy:(finish,scene)=>live()&&studio.saveBoxTrophy(finish,scene),
     send:(payload,id)=>live()&&sendSocial(client,'kamibox',payload,id)};

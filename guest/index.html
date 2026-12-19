@@ -46,33 +46,33 @@
     </script>
     <link rel="preload" href="./assets/type/pressstart2p.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="./assets/type/vt323.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="./styles/guest.css?v=141" />
-    <link rel="stylesheet" href="./styles/pad.css?v=141" />
-    <link rel="stylesheet" href="./styles/pad-devices.css?v=141" />
-    <link rel="stylesheet" href="./styles/social-room.css?v=141" />
-    <link rel="stylesheet" href="./styles/native-stats.css?v=141" />
-    <link rel="stylesheet" href="./styles/kami-portrait.css?v=141" />
-    <link rel="stylesheet" href="./styles/kami-voice.css?v=141" />
-    <link rel="stylesheet" href="./styles/kamibox-controller.css?v=141" />
-    <link rel="stylesheet" href="./styles/cinema-fx.css?v=141" />
-    <link rel="stylesheet" href="./styles/session-bingo.css?v=141" />
-    <link rel="stylesheet" href="./styles/studio-room.css?v=141" />
-    <link rel="stylesheet" href="./styles/memory-shelf.css?v=141" />
-    <link rel="stylesheet" href="./styles/room-pet.css?v=141" />
-    <link rel="stylesheet" href="./styles/wardrobe.css?v=141" />
-    <link rel="stylesheet" href="./styles/time-capsule.css?v=141" />
-    <link rel="stylesheet" href="./styles/gacha.css?v=141" />
-    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=141" />
-    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=141" />
-    <link rel="stylesheet" href="./styles/party-room.css?v=141" />
-    <link rel="stylesheet" href="./styles/party-view.css?v=141" />
-    <link rel="stylesheet" href="./styles/climate-stage.css?v=141" />
-    <link rel="stylesheet" href="./styles/climate-gallery.css?v=141" />
-    <link rel="stylesheet" href="./styles/game-hub.css?v=141" />
-    <link rel="stylesheet" href="./styles/cartridge.css?v=141" />
-    <link rel="stylesheet" href="./styles/guest-shell.css?v=141" />
-    <link rel="stylesheet" href="./styles/live-stage.css?v=141" />
-    <link rel="stylesheet" href="./styles/guest-files.css?v=141" />
+    <link rel="stylesheet" href="./styles/guest.css?v=142" />
+    <link rel="stylesheet" href="./styles/pad.css?v=142" />
+    <link rel="stylesheet" href="./styles/pad-devices.css?v=142" />
+    <link rel="stylesheet" href="./styles/social-room.css?v=142" />
+    <link rel="stylesheet" href="./styles/native-stats.css?v=142" />
+    <link rel="stylesheet" href="./styles/kami-portrait.css?v=142" />
+    <link rel="stylesheet" href="./styles/kami-voice.css?v=142" />
+    <link rel="stylesheet" href="./styles/kamibox-controller.css?v=142" />
+    <link rel="stylesheet" href="./styles/cinema-fx.css?v=142" />
+    <link rel="stylesheet" href="./styles/session-bingo.css?v=142" />
+    <link rel="stylesheet" href="./styles/studio-room.css?v=142" />
+    <link rel="stylesheet" href="./styles/memory-shelf.css?v=142" />
+    <link rel="stylesheet" href="./styles/room-pet.css?v=142" />
+    <link rel="stylesheet" href="./styles/wardrobe.css?v=142" />
+    <link rel="stylesheet" href="./styles/time-capsule.css?v=142" />
+    <link rel="stylesheet" href="./styles/gacha.css?v=142" />
+    <link rel="stylesheet" href="./styles/gacha-gifts.css?v=142" />
+    <link rel="stylesheet" href="./styles/gacha-cosmetics.css?v=142" />
+    <link rel="stylesheet" href="./styles/party-room.css?v=142" />
+    <link rel="stylesheet" href="./styles/party-view.css?v=142" />
+    <link rel="stylesheet" href="./styles/climate-stage.css?v=142" />
+    <link rel="stylesheet" href="./styles/climate-gallery.css?v=142" />
+    <link rel="stylesheet" href="./styles/game-hub.css?v=142" />
+    <link rel="stylesheet" href="./styles/cartridge.css?v=142" />
+    <link rel="stylesheet" href="./styles/guest-shell.css?v=142" />
+    <link rel="stylesheet" href="./styles/live-stage.css?v=142" />
+    <link rel="stylesheet" href="./styles/guest-files.css?v=142" />
   </head>
   <body>
     <!-- Camada atmosférica 16-bit leve (pausada automaticamente durante vídeo ou prefers-reduced-motion) -->
@@ -336,18 +336,7 @@
                 </button>
                 <button id="guest-draw-btn" type="button" class="guest-btn guest-btn-sm"
                   aria-pressed="false" title="Desenhar ao vivo sobre o vídeo">✎ Desenho</button>
-                <select
-                  id="guest-laser-color"
-                  class="guest-select guest-laser-color"
-                  aria-label="Cor do apontador laser"
-                >
-                  <option value="amarelo">Amarelo</option>
-                  <option value="azul">Azul</option>
-                  <option value="ciano">Ciano</option>
-                  <option value="rosa">Rosa</option>
-                  <option value="verde">Verde</option>
-                  <option value="vermelho">Vermelho</option>
-                </select>
+                <button type="button" id="guest-laser-color" class="guest-btn guest-laser-color" aria-label="Cores e pontas">◆</button>
               </div>
 
               <button
@@ -463,6 +452,6 @@
     </dialog>
     <div id="guest-toast" class="guest-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./src/guest-app.js?v=141"></script>
+    <script type="module" src="./src/guest-app.js?v=142"></script>
   </body>
 </html>

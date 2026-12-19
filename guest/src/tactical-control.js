@@ -1,6 +1,14 @@
 // O apontador é social. Só usa o control original da sala, nunca o HID ou
 // o canal homônimo de soltura do transporte de vídeo nativo.
-import { LASER_COLORS } from './tactical-overlay.js?v=141';
+import { LASER_COLORS } from './tactical-overlay.js?v=142';
+
+import { validTip } from './laser-art.js?v=142';
+
+// Os clientes antigos reconhecem seis cores. Mantemos uma cor próxima
+// no campo original e restauramos a tinta exata entre versões novas.
+const legacy = {laranja:'amarelo',coral:'vermelho',lima:'verde',turquesa:'ciano',
+  violeta:'azul',lilas:'rosa',magenta:'rosa',branco:'ciano',ouro:'amarelo',
+  menta:'verde',celeste:'azul',pessego:'rosa'};
 
 const inbound = new WeakMap();
 const validNorm = n => Number.isFinite(n) && n >= 0 && n <= 1;
@@ -26,14 +34,16 @@ function admit(peer, type, limit = 60) {
 function packet(msg) {
   const targetPeerId = msg.targetPeerId ?? null;
   if (targetPeerId !== null && !validId(targetPeerId)) return null;
-  const {type, color} = msg;
+  const {type} = msg;
+  const color = msg.ink ?? msg.color;
   if (type === 'draw-clear') return {type, targetPeerId};
   if (!LASER_COLORS.includes(color)) return null;
   if (type === 'laser-ping') {
     const x = msg.xNorm ?? msg.x, y = msg.yNorm ?? msg.y;
     const phase = msg.phase ?? 'ping';
     if (!validNorm(x) || !validNorm(y) || !['start','move','end','ping'].includes(phase)) return null;
-    return {type, targetPeerId, color, phase, x, y, xNorm:x, yNorm:y};
+    if (msg.tip !== undefined && !validTip(msg.tip)) return null;
+    return {type, targetPeerId, color, ...(msg.tip && msg.tip !== 'colecao' ? {tip:msg.tip} : {}), phase, x, y, xNorm:x, yNorm:y};
   }
   if (type !== 'draw-stroke' || !validId(msg.strokeId) ||
       !Array.isArray(msg.points) || msg.points.length > 48 ||
@@ -47,6 +57,7 @@ function packet(msg) {
 }
 
 function deliver(mesh, msg, except) {
+  if (Object.hasOwn(legacy,msg.color)) msg = {...msg, ink:msg.color, color:legacy[msg.color]};
   let sent = false;
   for (const peer of mesh.peers.values()) {
     if (!live(mesh, peer) || peer.id === except ||

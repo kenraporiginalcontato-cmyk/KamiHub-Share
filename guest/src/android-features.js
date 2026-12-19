@@ -1,4 +1,5 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=141';
+import { recoverAndroidRoom } from './android-recovery.js?v=142';
+import { mountPhoneFrame } from './android-frame.js?v=142';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -58,11 +59,11 @@ function button(parent,text,fn,id) {
 }
 
 export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJoinNotice,setDrawerOpen,
-    box,getClient,toast,pause}) {
+    box,getClient,toast,pause,frameChanged,stopDrawing}) {
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=141',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=142',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -104,6 +105,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   }
   select('Perfil do celular',profiles,'profile');
   select('Orientação',locks,'lock');
+  const frame=mountPhoneFrame(dom,state,settings,frameChanged,toast,stopDrawing);
   toggle('Vibrar ao tocar nos botões','tactile');
   toggle('Vídeo em janela (PiP)','pip');
   node(settings,'p','O perfil só ajusta esta tela. A economia também pausa a decoração. A vibração do controle físico é independente.');
@@ -145,6 +147,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     if(!inRoom()) dom.joinBtn.scrollIntoView({block:'nearest'});
   }
   function sync() {
+    frame.sync();
     const active=inRoom();
     const video=state.wpActive ? dom.wpVideo : state.hasRemoteVideo ? dom.video : null;
     const playing=cleanVideo(active,video,state.curtainActive||box()||dom.stage.classList.contains('pad-playing'));
@@ -223,7 +226,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     } else if(cmd==='nopip') toast('Ative a permissão de janela flutuante do KamiHub para usar o PiP.');
   });
   return {
-    sync, remember:code=>history(code,'visit'),
+    frame, sync, remember:code=>history(code,'visit'),
     pauseDecor:()=>prefs.profile==='battery'||settings.open||html.dataset.androidPip==='true',
     attach(toolbar) {
       if(!toolbar) return;
