@@ -1,13 +1,13 @@
-import { createAvatarElement } from './profile-avatar.js?v=144';
-import { finishBox } from './kami-wallet.js?v=144';
-import { sendSocial } from './social-wire.js?v=144';
-import { mountCinemaFx } from './cinema-fx.js?v=144';
-import { mountBingo } from './session-bingo.js?v=144';
-import { mountStudio } from './studio-room.js?v=144';
-import { mountKamiBoxController } from './kamibox-controller.js?v=144';
-import { mountKamiVoice } from './kami-voice.js?v=144';
-import { mountParty } from './party-room.js?v=144';
-import { getStudioStamp } from './gacha-cosmetics.js?v=144';
+import { createAvatarElement } from './profile-avatar.js?v=145';
+import { finishBox } from './kami-wallet.js?v=145';
+import { sendSocial } from './social-wire.js?v=145';
+import { mountCinemaFx } from './cinema-fx.js?v=145';
+import { mountBingo } from './session-bingo.js?v=145';
+import { mountStudio } from './studio-room.js?v=145';
+import { mountKamiBoxController } from './kamibox-controller.js?v=145';
+import { mountKamiVoice } from './kami-voice.js?v=145';
+import { mountParty } from './party-room.js?v=145';
+import { getStudioStamp } from './gacha-cosmetics.js?v=145';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 

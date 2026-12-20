@@ -7,7 +7,7 @@ import {
   normalizeRoomCode,
   openEnvelope,
   sealEnvelope,
-} from './kh02-protocol.js?v=144';
+} from './kh02-protocol.js?v=145';
 
 export const DEFAULT_WSS_BROKERS = Object.freeze([
   'wss://broker.emqx.io:8084/mqtt',

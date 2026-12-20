@@ -2,8 +2,8 @@
 // Paridade byte-a-byte com `crates/kamihub-daemon/src/rendezvous.rs` e `kamihub_net::normalize_room_id`.
 // Invariante de segurança: o código da sala trafega EXCLUSIVAMENTE no fragmento `#CODIGO` da URL.
 
-import { blake3, blake3Hex, bytesToHex, hexToBytes } from './blake3-lite.js?v=144';
-import { decryptChaCha20Poly1305, encryptChaCha20Poly1305 } from './chacha20poly1305.js?v=144';
+import { blake3, blake3Hex, bytesToHex, hexToBytes } from './blake3-lite.js?v=145';
+import { decryptChaCha20Poly1305, encryptChaCha20Poly1305 } from './chacha20poly1305.js?v=145';
 
 export { blake3, blake3Hex, bytesToHex, hexToBytes };
 

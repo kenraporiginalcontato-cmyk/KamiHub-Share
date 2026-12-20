@@ -1,7 +1,7 @@
-import { drawLook, PLUSHIES } from './wardrobe-art.js?v=144';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=144';
-import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=144';
-import { validatePlushie } from './kami_plushie_forge.js?v=144';
+import { drawLook, PLUSHIES } from './wardrobe-art.js?v=145';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=145';
+import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=145';
+import { validatePlushie } from './kami_plushie_forge.js?v=145';
 
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };
 const stages = ['Filhote','Companheiro','Guardião','Estrela da sala'];
