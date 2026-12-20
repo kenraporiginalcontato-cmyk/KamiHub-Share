@@ -1,9 +1,9 @@
-import { statesEqual } from './pad-mapping.js?v=142';
-import { padArt } from './pad-art.js?v=142';
+import { statesEqual } from './pad-mapping.js?v=143';
+import { padArt } from './pad-art.js?v=143';
 import {
   ACTIONS, STICKS, PRESETS, PROFILE_STORE, createProfile, loadProfiles, controlBox,
   controlName, faceLabel, profileName, clamp, stickMotion, touchesToState,
-} from './pad-layout.js?v=142';
+} from './pad-layout.js?v=143';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -77,7 +77,7 @@ function renderArt(action, kind) {
   return { face, cap };
 }
 
-export function createPadEditor({ stage, onState, onMode, bindDevices }) {
+export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButton }) {
   let stored;
   try { stored = JSON.parse(localStorage.getItem(PROFILE_STORE)); } catch {}
   const store = loadProfiles(stored);
@@ -218,6 +218,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
   });
   full.hidden = !document.fullscreenEnabled || !stage.parentElement.requestFullscreen;
   const hudBar = group('pad-hud-bar', button('Layout', open), full, button('Sair', close));
+  if (mediaButton) hudBar.prepend(mediaButton);
   const hudField = group('pad-hud-field');
   const hud = group('pad-hud', hudBar, hudField);
   hud.hidden = true;
@@ -616,7 +617,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
     fit();
   });
   listen(window, 'keydown', event => {
-    if (event.key === 'Escape' && mode === 'play') {
+    if (event.key === 'Escape' && mode === 'play' && !hud.inert) {
       event.preventDefault();
       open();
     }
@@ -628,6 +629,14 @@ export function createPadEditor({ stage, onState, onMode, bindDevices }) {
     open,
     showDevices() { open(); panel(true); },
     close,
+    setMediaPaused(paused) {
+      if (paused) {
+        release();
+        sender.reset();
+      }
+      hud.inert = paused;
+      stage.classList.toggle('pad-media-paused', paused);
+    },
     setGrant(next) {
       if (!Number.isInteger(next?.slot) || next.slot < 1 || next.slot > 4) next = null;
       if (mode === 'play' && (!next || ['slot', 'role', 'peerId', 'epoch', 'kind'].some(key => grant?.[key] !== next[key]))) close();

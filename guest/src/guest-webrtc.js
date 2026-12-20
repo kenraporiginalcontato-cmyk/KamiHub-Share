@@ -1,24 +1,24 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=142';
-import { applyKamiDelta } from './kami-stream.js?v=142';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=143';
+import { applyKamiDelta } from './kami-stream.js?v=143';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=142';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=142';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=143';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=143';
 import {
   checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
-} from './native-media.js?v=142';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=142';
-import { receiveSocial } from './social-wire.js?v=142';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=142';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=142';
+} from './native-media.js?v=143';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=143';
+import { receiveSocial } from './social-wire.js?v=143';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=143';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=143';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=142';
+} from './mqtt-wss.js?v=143';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,10 +36,11 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=142';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=143';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=142';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=142';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=143';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=143';
+import { StageMediaControl } from './stage-media-control.js?v=143';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -195,6 +196,7 @@ export function detectGuestCapabilities(env = null) {
 
   return {
     clientPlatform,
+    stageMedia: true,
     hwDecoders,
     maxDecodeRes,
     viewport: {
@@ -497,10 +499,21 @@ export class GuestWebRtcClient {
     this._statsTimer = null;
     this._laserTimestamps = [];
     this._joined = false;
+    this.stageMedia = new StageMediaControl(this);
+  }
+
+  getLocalCapabilities() {
+    return detectGuestCapabilities();
   }
 
   getCapabilities() {
-    return detectGuestCapabilities();
+    return this.getLocalCapabilities();
+  }
+
+  _updatePeerCapabilities(peer, caps) {
+    if (peer.closed || this.peers.get(peer.id) !== peer || !caps || typeof caps !== 'object') return;
+    peer.capabilities = { stageMedia: caps.stageMedia === true };
+    this.stageMedia?.syncPeer(peer);
   }
 
   /**
@@ -617,7 +630,9 @@ export class GuestWebRtcClient {
     if (!this.roomGate.allow(msg)) return;
     if ((msg.type === 'hello' || msg.type === 'welcome') && msg.roomOwner === true && !this.roomOwnerPeerId) {
       this.roomOwnerPeerId = from;
-      if (this.peers.get(from)?.controlDc?.readyState === 'open') this.requestKamiContext();
+      const owner = this.peers.get(from);
+      if (owner) this.stageMedia?.syncPeer(owner);
+      if (owner?.controlDc?.readyState === 'open') this.requestKamiContext();
     }
 
     if (msg.type === 'chat') {
@@ -641,6 +656,7 @@ export class GuestWebRtcClient {
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
       rememberPeerAvatar(safeAvatar, msg.avatarSprite);
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
+      this._updatePeerCapabilities(peer, msg.capabilities);
       peer.lastSeen = Date.now();
       if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.displayStreamId) {
@@ -670,6 +686,7 @@ export class GuestWebRtcClient {
       const safeAvatar = sanitizeAvatarId(msg.avatarId, '');
       rememberPeerAvatar(safeAvatar, msg.avatarSprite);
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
+      this._updatePeerCapabilities(peer, msg.capabilities);
       peer.remoteRelay = msg.relayAvailable === true;
       peer.lastSeen = Date.now();
       if (msg.profile) this._setVideoMode(peer, msg.profile);
@@ -756,6 +773,8 @@ export class GuestWebRtcClient {
       p2pTimer: null,
       controlDc: null,
       hidDc: null,
+      stageMediaDc: null,
+      capabilities: null,
       voiceSender: null,
       remoteDisplayStreamId: null,
       remoteProfile: 'coop',
@@ -786,10 +805,12 @@ export class GuestWebRtcClient {
       send: payload => this._publishSignal(payload),
       interrupt: wasConnected => {
         this._resetVideoSamples(peer);
+        this.stageMedia?.interruptPeer(peer);
         this._refreshPadGrant();
         this.callbacks.onPeerInterrupted?.(peer.id, peer.name, wasConnected);
       },
       resume: () => {
+        this.stageMedia?.syncPeer(peer);
         this._refreshPadGrant();
         this.callbacks.onPeerRestored?.(peer.id, peer.name);
       },
@@ -877,11 +898,14 @@ export class GuestWebRtcClient {
       this._bindDataChannel(peer, control);
       const hid = peer.pc.createDataChannel('hid', { ordered: false, maxRetransmits: 0 });
       this._bindDataChannel(peer, hid);
+      const stageMedia = peer.pc.createDataChannel('stage-media', { ordered: true });
+      this._bindDataChannel(peer, stageMedia);
     } catch {}
   }
 
   _bindDataChannel(peer, dc) {
     if (!dc) return;
+    if (dc.label === 'stage-media') return this.stageMedia?.bind(peer, dc);
     if (dc.label === 'control') {
       peer.padGrant = null;
       peer.controlDc = dc;
@@ -929,6 +953,7 @@ export class GuestWebRtcClient {
 
   _handleControlMessage(peer, msg) {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'peer-capabilities') return this._updatePeerCapabilities(peer, msg.capabilities);
     if (msg.type === 'native-rtc') return receiveNativeMedia(this, peer, msg, tuneOpusSdp);
     if (msg.type === 'voice-muted') return receiveMicMute(this, peer, msg);
     if (msg.type === 'social-1') return receiveSocial(this, peer, msg);
@@ -2009,13 +2034,14 @@ export class GuestWebRtcClient {
 
   _removePeer(remotePeerId, reason = '') {
     this.roomGate.forget(remotePeerId);
+    const peer = this.peers.get(remotePeerId);
+    if (peer) this.stageMedia?.closePeer(peer);
     if (this.roomOwnerPeerId === remotePeerId) {
       this.roomOwnerPeerId = null;
       this._refreshPadGrant();
       this.callbacks.onKamiTyping?.(false);
       this.callbacks.onKamiContext?.();
     }
-    const peer = this.peers.get(remotePeerId);
     if (!peer) return;
     closeNativeReceiver(this, peer);
     peer.closed = true;
@@ -2081,6 +2107,7 @@ export class GuestWebRtcClient {
     for (const peerId of [...this.peers.keys()]) {
       this._removePeer(peerId, 'saiu da sala');
     }
+    this.stageMedia?.reset();
     this.remoteStreamsByPeer.clear();
     this.focusedRemotePeerId = null;
 

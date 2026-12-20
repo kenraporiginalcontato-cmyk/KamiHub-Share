@@ -1,0 +1,231 @@
+/* A camada termina na área útil do vídeo. A ferramenta tática (8) tem
+   prioridade enquanto ativa. A mira fica abaixo da barra do espectador (10). */
+.stage-media-layer {
+  --sm-ink: var(--contorno, #1a1020);
+  --sm-surface: var(--painel, #121b3a);
+  --sm-edge: var(--borda, #34447d);
+  --sm-accent: var(--ponto-dia, #ffd23c);
+  position: absolute;
+  z-index: 7;
+  overflow: hidden;
+  contain: layout paint;
+  container-type: inline-size;
+  pointer-events: none;
+  user-select: none;
+  color: var(--branco, #fff4dc);
+  font: 16px/1 var(--fonte-texto, "VT323", monospace);
+}
+
+[data-tema="terror"] .stage-media-layer {
+  --sm-accent: #ff8585;
+  --sm-edge: #a01828;
+  --sm-surface: #2a0a10;
+}
+
+.stage-media-layer[hidden],
+.stage-media-layer [hidden] { display: none !important; }
+
+.stage-media-card, .stage-media-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: transparent;
+  outline: 1px solid var(--sm-ink);
+  box-shadow: 2px 2px 0 #07041080;
+}
+
+.stage-media-card {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.stage-media-card[data-editable="true"] { cursor: grab; }
+.stage-media-card.is-dragging { cursor: grabbing; }
+.stage-media-card:focus-within { z-index: 1; }
+.stage-media-card:hover, .stage-media-card.is-dragging { z-index: 2; }
+
+.stage-media-card:is(:hover, :focus-within, .is-dragging) {
+  outline: 1px solid var(--sm-accent);
+  box-shadow: 0 0 0 2px var(--sm-ink), 3px 3px 0 #07041080;
+}
+
+.stage-media-frame, .stage-media-frame > .stage-media-content {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.stage-media-frame { overflow: hidden; }
+.stage-media-card > .stage-media-frame { animation: stage-media-pop 135ms steps(5); }
+.stage-media-sprite {
+  width: calc(100% * var(--sm-frames, 1));
+  height: 100%;
+  background: var(--sm-sheet) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: stage-media-frames 1s steps(var(--sm-frames, 1)) infinite;
+}
+
+[data-tema="terror"] .stage-media-sprite { background-image: var(--sm-fear); }
+.stage-media-card[data-paused="true"] .stage-media-sprite { animation-play-state: paused; }
+@keyframes stage-media-frames { to { transform: translateX(-100%); } }
+@keyframes stage-media-pop { from { scale: .8; opacity: .4; } 70% { scale: 1.04; } }
+
+.stage-media-author,
+.stage-media-tools,
+.stage-media-button[data-action="resize"],
+.stage-media-ttl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+}
+
+.stage-media-author {
+  overflow: hidden;
+  max-width: 84px;
+  height: 18px;
+  padding: 0 4px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  color: #fff4dc;
+  background: var(--sm-ink);
+  border-left: 3px solid var(--sm-accent);
+  pointer-events: none;
+}
+
+.stage-media-ttl {
+  width: 100%;
+  height: 2px;
+  background: var(--sm-accent);
+  transform-origin: left;
+  box-shadow: 0 1px var(--sm-ink);
+  pointer-events: none;
+}
+
+.stage-media-tools,
+.stage-media-button[data-action="resize"] {
+  visibility: hidden;
+}
+
+.stage-media-card:is(:hover, :focus-within, .is-dragging) :is(.stage-media-tools, [data-action="resize"]) {
+  visibility: visible;
+}
+
+.stage-media-tools, .stage-media-banner {
+  display: flex;
+  align-items: center;
+  background: var(--sm-ink);
+  box-shadow: 1px 1px var(--sm-ink);
+  padding: 2px;
+  gap: 2px;
+}
+
+.stage-media-tools {
+  height: 26px;
+  width: max-content;
+  gap: 0;
+}
+
+/* Ponte de hover para alcançar a barra mesmo com a mídia quase fora da tela. */
+.stage-media-tools::before {
+  content: "";
+  position: absolute;
+  inset: -16px 0;
+  z-index: -1;
+}
+
+.stage-media-layer .stage-media-button {
+  display: inline-grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  border: 1px solid var(--sm-edge);
+  background: var(--sm-surface);
+  color: #fff4dc;
+  cursor: pointer;
+  box-shadow: inset 0 1px #ffffff21, inset 0 -2px #0003;
+}
+
+.stage-media-tools .stage-media-button { width: 24px; height: 22px; }
+.stage-media-button .px-ico { width: 16px; height: 16px; pointer-events: none; }
+.stage-media-layer .stage-media-button[aria-pressed="true"] {
+  background: var(--sm-edge);
+  border-color: var(--sm-accent);
+}
+
+.stage-media-layer .stage-media-button[data-action="resize"] {
+  width: 18px;
+  height: 18px;
+  color: var(--sm-ink);
+  background: var(--sm-accent);
+  border-color: var(--sm-ink);
+  font: bold 15px/1 "Segoe UI Symbol", monospace;
+  cursor: nwse-resize;
+}
+
+.stage-media-layer .stage-media-button:disabled { opacity: .55; cursor: not-allowed; }
+.stage-media-layer .stage-media-button:hover:enabled {
+  color: var(--sm-ink);
+  background: var(--sm-accent);
+  border-color: var(--sm-ink);
+}
+.stage-media-layer .stage-media-button:active:enabled { box-shadow: inset 2px 2px #0005; }
+.stage-media-layer :is(.stage-media-card, .stage-media-button):focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffe86a);
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.stage-media-layer.is-aiming { z-index: 9; }
+.stage-media-aim {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 2px var(--sm-accent), inset 0 0 0 3px var(--sm-ink);
+}
+
+.stage-media-ghost {
+  pointer-events: none;
+  opacity: .68;
+  outline: 2px dashed var(--sm-accent);
+  box-shadow: 0 0 0 3px var(--sm-ink);
+}
+
+.stage-media-banner {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  width: max-content;
+  color: #fff4dc;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.stage-media-instruction { padding-inline: 6px; }
+.stage-media-banner .stage-media-button { pointer-events: auto; padding: 3px 6px; }
+.stage-media-banner [data-action="center"] { background: var(--sm-accent); color: var(--sm-ink); }
+.stage-media-aim.is-dragging .stage-media-banner { visibility: hidden; }
+@container (max-width: 550px) {
+  .stage-media-instruction { display: none; }
+}
+@container (max-width: 230px) {
+  .stage-media-banner .stage-media-button { font-size: 15px; padding-inline: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-media-card:not(.is-dragging) { transition: transform 40ms linear; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-media-card > .stage-media-frame { animation: none; }
+}

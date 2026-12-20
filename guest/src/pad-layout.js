@@ -1,6 +1,6 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=142';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=143';
 
 export const PRESETS = { full: 'Completo', gba: 'GBA', ps2: 'PS2', fight: 'Luta' };
 export const PROFILE_STORE = 'kamihub.guest.touch.v1';

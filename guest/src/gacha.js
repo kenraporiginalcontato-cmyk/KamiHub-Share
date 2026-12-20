@@ -1,9 +1,9 @@
 import { ITEMS, MACHINES, TYPES, RARITIES, duplicates, collectionSize, equip, fridayBonus,
-  trade, validMyth, findItem } from './gacha-catalog.js?v=142';
-import { PAYOUTS, REFUNDS, rarityOdds, spin, spinPrice, wardrobe, shopItem, toggleStage, wear } from './wardrobe-store.js?v=142';
-import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=142';
-import { renderWorld, worldCanvas } from './kami_world_assets.js?v=142';
-import { localPlushie, renderPlushie } from './kami_plushie_forge.js?v=142';
+  trade, validMyth, findItem } from './gacha-catalog.js?v=143';
+import { PAYOUTS, REFUNDS, rarityOdds, spin, spinPrice, wardrobe, shopItem, toggleStage, wear } from './wardrobe-store.js?v=143';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=143';
+import { renderWorld, worldCanvas } from './kami_world_assets.js?v=143';
+import { localPlushie, renderPlushie } from './kami_plushie_forge.js?v=143';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const code=m=>m.id.slice(0,6).toUpperCase();

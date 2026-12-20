@@ -1,5 +1,5 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=142';
-import { mountPhoneFrame } from './android-frame.js?v=142';
+import { recoverAndroidRoom } from './android-recovery.js?v=143';
+import { mountPhoneFrame } from './android-frame.js?v=143';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -59,11 +59,11 @@ function button(parent,text,fn,id) {
 }
 
 export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJoinNotice,setDrawerOpen,
-    box,getClient,toast,pause,frameChanged,stopDrawing}) {
+    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia}) {
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=142',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=143',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -170,6 +170,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     if(dialog) return ()=>{
       if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})) && dialog.open) dialog.close();
     };
+    if(closeStageMedia?.()) return ()=>{};
     if(box()) return null;
     const toolbar=document.getElementById('social-toolbar');
     if(toolbar && !toolbar.hidden) return ()=>toolbar.querySelector('.social-close')?.click();

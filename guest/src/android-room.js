@@ -2,6 +2,10 @@
 // armazenamento, para a sala KH02 nem para atributos ou eventos do DOM.
 const ORIGIN = 'https://appassets.androidplatform.net';
 const COMMAND = /^kh2\|([a-f0-9]{32})\|(?:hello|([1-9]\d{0,8})\|(mute|unmute|leave|pad\|[01]))$/;
+const CLIP_TYPES = new Map([
+  ['image/png','png'], ['image/jpeg','jpg'], ['image/gif','gif'],
+  ['image/webp','webp'], ['video/mp4','mp4'], ['video/webm','webm'],
+]);
 
 export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, host = window) {
   const local = () => host === host.top && host.location.origin === ORIGIN &&
@@ -11,6 +15,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
   const bridge = host.KamiAndroid;
   let token = '', code = '', last = '', visit = 0;
   let saving = null;
+  let paste = null;
   let features;
   const ui = cmd => {
     if (!local() || host.KamiAndroid !== bridge || !token ||
@@ -18,6 +23,60 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
     try { return bridge.postMessage('kh2|' + token + '|ui|' + visit + '|' + cmd) === true; }
     catch { return false; }
   };
+
+  // A colagem é solicitada somente pelo botão, na visita atual. Cada parte
+  // chega por postWebMessage e a próxima só é pedida depois de validar a anterior.
+  function finishPaste(error, file) {
+    if (!paste) return;
+    const task = paste;
+    paste = null;
+    clearTimeout(task.timer);
+    if (error) task.reject(Error(error));
+    else task.resolve(file);
+  }
+  function requestPart() {
+    const op = paste.offset ? 'paste_next|'+paste.id+'|'+paste.offset : 'paste_media|'+paste.id;
+    try {
+      if (local() && host.KamiAndroid === bridge && !host.document.hidden &&
+          bridge.postMessage('kh2|'+token+'|ui|'+visit+'|'+op) === true) return;
+    } catch { /* Activity fechada */ }
+    finishPaste('Não consegui colar. Tente escolher um arquivo no aparelho.');
+  }
+  async function pasteMedia() {
+    if (!code || !token || paste || host.navigator?.userActivation?.isActive !== true) {
+      throw Error('Toque em Colar na sala para importar uma mídia.');
+    }
+    return new Promise((resolve, reject) => {
+      paste = {id:crypto.randomUUID().slice(0,8), offset:0, resolve, reject,
+        timer:setTimeout(()=>finishPaste('A colagem demorou demais. Tente novamente.'), 22000)};
+      requestPart();
+    });
+  }
+  function receivePart(data) {
+    if (data === 'empty') return finishPaste('Nenhuma imagem ou GIF copiado na área de transferência.');
+    if (data === 'cancel') return finishPaste('Colagem cancelada.');
+    if (data === 'denied') return finishPaste('Toque em Colar novamente com o KamiHub aberto.');
+    const bad = 'Confira o formato e o tamanho da mídia copiada (até 8 MB).';
+    const [mime, start, total, encoded, extra] = data.split('|', 5);
+    if (extra !== undefined || !CLIP_TYPES.has(mime) || start !== String(paste.offset) ||
+        !/^[1-9]\d{0,6}$/.test(total) || Number(total) > 8*1024*1024 ||
+        (paste.offset && (mime !== paste.mime || Number(total) !== paste.bytes.length))) return finishPaste(bad);
+    const n = Math.min(36864, Number(total) - paste.offset);
+    if (encoded?.length !== 4 * Math.ceil(n / 3)) return finishPaste(bad);
+    try {
+      const part = atob(encoded);
+      if (part.length !== n) return finishPaste(bad);
+      if (!paste.offset) {
+        paste.mime = mime;
+        paste.bytes = new Uint8Array(Number(total));
+      }
+      for (let i = 0; i < n; i++) paste.bytes[paste.offset++] = part.charCodeAt(i);
+      if (paste.offset === paste.bytes.length) {
+        return finishPaste(null, new File([paste.bytes], 'colagem.'+CLIP_TYPES.get(mime), {type:mime}));
+      }
+      requestPart();
+    } catch { finishPaste(bad); }
+  }
 
   // Uma transferência por vez. Não repassar URLs blob, caminhos ou URIs à Activity.
   async function saveFile(blob, name) {
@@ -81,6 +140,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
 
   function leave() {
     if (!code) return;
+    finishPaste('Colagem cancelada ao sair da sala.');
     code = last = '';
     send('leave');
   }
@@ -90,7 +150,12 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
     // postMessage da própria página não tem permissão para comandar o mic.
     if (!local() || event.isTrusted !== true || event.source !== null ||
         (event.origin && event.origin !== 'null' && event.origin !== ORIGIN) ||
-        typeof event.data !== 'string' || event.data.length > 66) return;
+        typeof event.data !== 'string' || event.data.length > 49300) return;
+    if (paste && code) {
+      const header = 'kh2|'+token+'|clip|'+visit+'|'+paste.id+'|';
+      if (event.data.startsWith(header)) return receivePart(event.data.slice(header.length));
+    }
+    if (event.data.length > 66) return;
     const receipt = /^kh2\|([a-f0-9]{32})\|saved\|([a-f0-9]{8})\|(ok|chosen|cancel|error)$/.exec(event.data);
     if (receipt) {
       if (receipt[1] === token && receipt[2] === saving?.id) saving.resolve(receipt[3]);
@@ -105,6 +170,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
     if (!match) return;
     const [, nonce, round, action] = match;
     if (!action) {
+      if (token !== nonce) finishPaste('Colagem cancelada.');
       token = nonce;
       sync(true);
       features?.('ready');
@@ -144,7 +210,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
       code = next;
       sync();
     },
-    sync, leave, saveFile, ui,
+    sync, leave, saveFile, pasteMedia, ui,
     bindFeatures(fn) {
       features = fn;
       if (token) features('ready');

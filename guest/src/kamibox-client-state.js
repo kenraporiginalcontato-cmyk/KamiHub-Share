@@ -1,11 +1,11 @@
 // Controle sem DOM. O adaptador injeta o canal ordenado, o dono da sala e
 // armazenamento por aba. Cartas e respostas nunca são persistidas.
-import { blake3Hex } from './blake3-lite.js?v=142';
-import { hexSize } from './room-identity.js?v=142';
+import { blake3Hex } from './blake3-lite.js?v=143';
+import { hexSize } from './room-identity.js?v=143';
 import {
   KAMIBOX_VERSION, REACTION_MS, randomId, kamiBoxCommand, kamiBoxProof,
   validKamiBoxPacket, validKamiBoxAnswer,
-} from './kamibox-protocol.js?v=142';
+} from './kamibox-protocol.js?v=143';
 
 const privateState = () => ({ role: null, id: null, prompt: null, answer: null, vote: null, memoryUntil: 0 });
 const empty = () => ({

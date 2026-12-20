@@ -1,4 +1,4 @@
-import { saveCanvas } from './guest-profile.js?v=142';
+import { saveCanvas } from './guest-profile.js?v=143';
 
 function timestamp(input) {
   const m = /^(?:(\d{1,3}):)?([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(input);
@@ -203,7 +203,7 @@ export function mountGuestCinema({dom,state,android,pause,session,applySync,read
     opt.disabled=true;
     const stream=dom.video.srcObject;
     try {
-      const {createInstantRewind}=await import('./instant-rewind.js?v=142');
+      const {createInstantRewind}=await import('./instant-rewind.js?v=143');
       if (!dialog.open || stream!==dom.video.srcObject || !canRecord()) return;
       const buffer=createInstantRewind();
       buffer.setOptIn(true);
@@ -240,7 +240,7 @@ export function mountGuestCinema({dom,state,android,pause,session,applySync,read
     const id=++drawing;
     art=tool;
     save.hidden=true;
-    const {render,toCanvas}=await import('./kami_ai_studio.js?v=142');
+    const {render,toCanvas}=await import('./kami_ai_studio.js?v=143');
     if (!dialog.open || id!==drawing) return;
     const theme=document.documentElement.dataset.tema;
     const canvas=toCanvas(render({tool,title:title.value.trim()||'Noite de cinema',

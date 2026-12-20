@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "stickers": [
+    {
+      "id": "olha-aqui",
+      "label": "Olha aqui!",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 9,
+      "file": "olha-aqui.png",
+      "preview": "olha-aqui-preview.png",
+      "terrorFile": "olha-aqui-terror.png",
+      "terrorPreview": "olha-aqui-terror-preview.png"
+    },
+    {
+      "id": "lupa-zoom",
+      "label": "Olha esse detalhe",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 7,
+      "file": "lupa-zoom.png",
+      "preview": "lupa-zoom-preview.png",
+      "terrorFile": "lupa-zoom-terror.png",
+      "terrorPreview": "lupa-zoom-terror-preview.png"
+    },
+    {
+      "id": "gg-trofeu",
+      "label": "GG!",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 7,
+      "file": "gg-trofeu.png",
+      "preview": "gg-trofeu-preview.png",
+      "terrorFile": "gg-trofeu-terror.png",
+      "terrorPreview": "gg-trofeu-terror-preview.png"
+    },
+    {
+      "id": "f-respeito",
+      "label": "F de respeito",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 8,
+      "file": "f-respeito.png",
+      "preview": "f-respeito-preview.png",
+      "terrorFile": "f-respeito-terror.png",
+      "terrorPreview": "f-respeito-terror-preview.png"
+    },
+    {
+      "id": "risada-hahaha",
+      "label": "KJKJ HAHA",
+      "category": "Reações",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 9,
+      "file": "risada-hahaha.png",
+      "preview": "risada-hahaha-preview.png",
+      "terrorFile": "risada-hahaha-terror.png",
+      "terrorPreview": "risada-hahaha-terror-preview.png"
+    },
+    {
+      "id": "susto-terror",
+      "label": "Que susto!",
+      "category": "Reações",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 9,
+      "file": "susto-terror.png",
+      "preview": "susto-terror-preview.png",
+      "terrorFile": "susto-terror-terror.png",
+      "terrorPreview": "susto-terror-terror-preview.png"
+    },
+    {
+      "id": "pipoca-cinema",
+      "label": "Pipoca de cinema",
+      "category": "Cinema",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 8,
+      "file": "pipoca-cinema.png",
+      "preview": "pipoca-cinema-preview.png",
+      "terrorFile": "pipoca-cinema-terror.png",
+      "terrorPreview": "pipoca-cinema-terror-preview.png"
+    },
+    {
+      "id": "pausa-cafe",
+      "label": "Já volto",
+      "category": "Cinema",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 6,
+      "file": "pausa-cafe.png",
+      "preview": "pausa-cafe-preview.png",
+      "terrorFile": "pausa-cafe-terror.png",
+      "terrorPreview": "pausa-cafe-terror-preview.png"
+    },
+    {
+      "id": "coracao-combo",
+      "label": "Coração em combo",
+      "category": "Reações",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 7,
+      "file": "coracao-combo.png",
+      "preview": "coracao-combo-preview.png",
+      "terrorFile": "coracao-combo-terror.png",
+      "terrorPreview": "coracao-combo-terror-preview.png"
+    },
+    {
+      "id": "alerta-perigo",
+      "label": "Cuidado!",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 6,
+      "file": "alerta-perigo.png",
+      "preview": "alerta-perigo-preview.png",
+      "terrorFile": "alerta-perigo-terror.png",
+      "terrorPreview": "alerta-perigo-terror-preview.png"
+    },
+    {
+      "id": "lag-caracol",
+      "label": "Calma, tá carregando",
+      "category": "Jogo",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 5,
+      "file": "lag-caracol.png",
+      "preview": "lag-caracol-preview.png",
+      "terrorFile": "lag-caracol-terror.png",
+      "terrorPreview": "lag-caracol-terror-preview.png"
+    },
+    {
+      "id": "aplausos",
+      "label": "Aplausos",
+      "category": "Reações",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 8,
+      "file": "aplausos.png",
+      "preview": "aplausos-preview.png",
+      "terrorFile": "aplausos-terror.png",
+      "terrorPreview": "aplausos-terror-preview.png"
+    },
+    {
+      "id": "natal-presente",
+      "label": "Presente de Natal",
+      "category": "Natal",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 6,
+      "file": "natal-presente.png",
+      "preview": "natal-presente-preview.png",
+      "terrorFile": "natal-presente-terror.png",
+      "terrorPreview": "natal-presente-terror-preview.png"
+    },
+    {
+      "id": "mascote-joinha",
+      "label": "Joinha do pinguim",
+      "category": "Reações",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 7,
+      "file": "mascote-joinha.png",
+      "preview": "mascote-joinha-preview.png",
+      "terrorFile": "mascote-joinha-terror.png",
+      "terrorPreview": "mascote-joinha-terror-preview.png"
+    }
+  ],
+  "icons": {
+    "colorido": {
+      "1x": "midias-colorido-1x.png",
+      "2x": "midias-colorido-2x.png",
+      "4x": "midias-colorido-4x.png"
+    },
+    "branco": {
+      "1x": "midias-branco-1x.png",
+      "2x": "midias-branco-2x.png",
+      "4x": "midias-branco-4x.png"
+    },
+    "dourado": {
+      "1x": "midias-dourado-1x.png",
+      "2x": "midias-dourado-2x.png",
+      "4x": "midias-dourado-4x.png"
+    },
+    "terror": {
+      "1x": "midias-terror-1x.png",
+      "2x": "midias-terror-2x.png",
+      "4x": "midias-terror-4x.png"
+    },
+    "verde": {
+      "1x": "midias-verde-1x.png",
+      "2x": "midias-verde-2x.png",
+      "4x": "midias-verde-4x.png"
+    },
+    "rosa": {
+      "1x": "midias-rosa-1x.png",
+      "2x": "midias-rosa-2x.png",
+      "4x": "midias-rosa-4x.png"
+    }
+  }
+}

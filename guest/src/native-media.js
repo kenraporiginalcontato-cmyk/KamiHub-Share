@@ -1,4 +1,4 @@
-import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=142';
+import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=143';
 
 // Os canais desta conexão terminam no daemon. A ACL recebida da sala só habilita
 // a interface. O epoch aceito no fio vem exclusivamente do control nativo.

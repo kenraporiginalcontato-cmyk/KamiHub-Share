@@ -1,20 +1,21 @@
-import { createPadEditor } from './pad-editor.js?v=142';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=142';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=142';
+import { createPadEditor } from './pad-editor.js?v=143';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=143';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=143';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
-export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndroidRumble }) {
+export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndroidRumble, mediaButton }) {
   let editor, devices;
   let grant = null;
   let blocked = false;
   let playing = false;
+  let mediaPaused = false;
   let touch = NEUTRAL_GAMEPAD_STATE;
   let hardware = NEUTRAL_GAMEPAD_STATE;
   let detachRumble;
 
-  function authorizedHost() {
-    if (!playing || blocked || !grant || document.hidden) return null;
+  function currentHost() {
+    if (blocked || !grant || document.hidden) return null;
     const client = getClient();
     if (client?.padGrant !== grant || client.roomOwnerPeerId !== grant.peerId) return null;
     const peer = client.peers.get(grant.peerId);
@@ -23,6 +24,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
         peer.padGrant.epoch !== grant.epoch) return null;
     return peer;
   }
+  function authorizedHost() { return playing ? currentHost() : null; }
 
   function listenForRumble() {
     if (typeof onAndroidRumble !== 'function') return;
@@ -54,6 +56,10 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
 
   function stop() {
     playing = false;
+    if (mediaPaused) {
+      mediaPaused = false;
+      editor?.setMediaPaused(false);
+    }
     detachRumble?.();
     getClient()?.releasePad();
     touch = hardware = NEUTRAL_GAMEPAD_STATE;
@@ -61,9 +67,25 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
   }
 
   function pause() {
-    if (!playing) return;
+    if (!playing && !mediaPaused) return;
     stop();
     editor?.close();
+  }
+
+  // Mantém a geometria do vídeo enquanto o teclado, toque e controle físico
+  // ficam neutros. Perder a permissão ou sair da sala cancela a retomada.
+  function setMediaPaused(active) {
+    if (active) {
+      if (!playing) return;
+      stop();
+      mediaPaused = true;
+      editor.setMediaPaused(true);
+    } else if (mediaPaused) {
+      mediaPaused = false;
+      editor.setMediaPaused(false);
+      if (currentHost()) onMode('play');
+      else editor.close();
+    }
   }
 
   function onMode(mode) {
@@ -103,6 +125,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     if (!editor) {
       editor = createPadEditor({
         stage,
+        mediaButton,
         onMode,
         onState: state => updateState('touch', state),
         bindDevices: container => {
@@ -122,12 +145,14 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     if (document.hidden) pause();
   });
   document.addEventListener('focusin', event => {
-    if (!stage.contains(event.target) && event.target.matches?.('input,textarea,select,[contenteditable]')) pause();
+    if (!stage.contains(event.target) && !event.target.closest?.('.stage-media-tray') &&
+        event.target.matches?.('input,textarea,select,[contenteditable]')) pause();
   });
 
   return {
     setGrant,
     pause,
+    setMediaPaused,
     androidButtonB(down) {
       if (typeof down === 'boolean' && authorizedHost()) devices?.androidButtonB(down);
     },
