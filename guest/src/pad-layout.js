@@ -1,9 +1,120 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=152';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=153';
 
 export const PRESETS = { full: 'Completo', gba: 'GBA', ps2: 'PS2', fight: 'Luta' };
 export const PROFILE_STORE = 'kamihub.guest.touch.v1';
+
+// Grupos lógicos de botões para mover, redimensionar e alinhar em conjunto no Editor.
+export const PAD_GROUPS = Object.freeze({
+  face: Object.freeze({ id: 'face', label: 'A / B / X / Y', ps2Label: '× / ○ / □ / △', items: Object.freeze(['a', 'b', 'x', 'y']), mode: 'translate' }),
+  triggers: Object.freeze({ id: 'triggers', label: 'LT + RT (L2 / R2)', ps2Label: 'L2 + R2', items: Object.freeze(['lt', 'rt']), mode: 'mirror' }),
+  bumpers: Object.freeze({ id: 'bumpers', label: 'LB + RB (L1 / R1)', ps2Label: 'L1 + R1', items: Object.freeze(['lb', 'rb']), mode: 'mirror' }),
+  menu: Object.freeze({ id: 'menu', label: 'Select + Start', ps2Label: 'Share + Options', items: Object.freeze(['back', 'start']), mode: 'translate' }),
+  stickClicks: Object.freeze({ id: 'stickClicks', label: 'L3 + R3', ps2Label: 'L3 + R3', items: Object.freeze(['l3', 'r3']), mode: 'mirror' }),
+  sticks: Object.freeze({ id: 'sticks', label: 'Analógicos E + D', ps2Label: 'Analógicos E + D', items: Object.freeze(['ls', 'rs']), mode: 'mirror' }),
+  dpad: Object.freeze({ id: 'dpad', label: 'Direcional', ps2Label: 'Direcional', items: Object.freeze(['dpad']), mode: 'translate' }),
+});
+
+export function padGroupFor(id) {
+  for (const group of Object.values(PAD_GROUPS)) {
+    if (group.items.includes(id)) return group;
+  }
+  return null;
+}
+
+export function padGroupLabel(group, kind = 'xbox360') {
+  if (!group) return '';
+  return kind === 'ds4' ? group.ps2Label : group.label;
+}
+
+/**
+ * Calcula novas posições percentuais para um grupo de botões a partir de um snapshot inicial,
+ * preservando alinhamento rígido (cluster) ou simetria esquerda/direita (pares L/R).
+ */
+export function applyPadGroupDrag(startPositions, primaryId, dxPct, dyPct, mode = 'translate') {
+  const entries = Object.entries(startPositions);
+  if (!entries.length) return {};
+  const result = {};
+
+  if (mode === 'mirror' && entries.length === 2) {
+    const primary = startPositions[primaryId];
+    const otherEntry = entries.find(([k]) => k !== primaryId);
+    if (primary && otherEntry) {
+      const [otherId, other] = otherEntry;
+      // Limita dy para ambos e dx espelhado para nenhum cruzar 0..100
+      let loY = -Infinity, hiY = Infinity;
+      for (const [, pos] of entries) {
+        loY = Math.max(loY, -pos.y);
+        hiY = Math.min(hiY, 100 - pos.y);
+      }
+      const cdy = clamp(dyPct, loY, hiY);
+      const loX = Math.max(-primary.x, other.x - 100);
+      const hiX = Math.min(100 - primary.x, other.x);
+      const cdx = clamp(dxPct, loX, hiX);
+      result[primaryId] = { x: clamp(primary.x + cdx, 0, 100), y: clamp(primary.y + cdy, 0, 100) };
+      result[otherId] = { x: clamp(other.x - cdx, 0, 100), y: clamp(other.y + cdy, 0, 100) };
+      return result;
+    }
+  }
+
+  // Modo cluster rígido: limita o deslocamento comum para que nenhum botão esmague na borda
+  let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+  for (const [, pos] of entries) {
+    minDx = Math.max(minDx, -pos.x);
+    maxDx = Math.min(maxDx, 100 - pos.x);
+    minDy = Math.max(minDy, -pos.y);
+    maxDy = Math.min(maxDy, 100 - pos.y);
+  }
+  const cdx = clamp(dxPct, minDx, maxDx);
+  const cdy = clamp(dyPct, minDy, maxDy);
+  for (const [id, pos] of entries) {
+    result[id] = { x: clamp(pos.x + cdx, 0, 100), y: clamp(pos.y + cdy, 0, 100) };
+  }
+  return result;
+}
+
+/**
+ * Alinha os botões visíveis do grupo no eixo/geometria ideal em torno do centro atual.
+ */
+export function alignPadGroup(items, group, orientation) {
+  if (!group) return false;
+  const visible = group.items.filter(id => items[id]?.shown);
+  if (visible.length < 2) return false;
+
+  if (group.id === 'face' && visible.length === 4) {
+    const cx = visible.reduce((s, id) => s + items[id][orientation].x, 0) / 4;
+    const cy = visible.reduce((s, id) => s + items[id][orientation].y, 0) / 4;
+    const rx = orientation === 'tall' ? 14 : 6;
+    const ry = orientation === 'tall' ? 13 : 16;
+    const bx = clamp(cx, rx + 4, 96 - rx);
+    const by = clamp(cy, ry + 4, 96 - ry);
+    items.a[orientation] = { x: bx, y: clamp(by + ry, 0, 100) };
+    items.y[orientation] = { x: bx, y: clamp(by - ry, 0, 100) };
+    items.x[orientation] = { x: clamp(bx - rx, 0, 100), y: by };
+    items.b[orientation] = { x: clamp(bx + rx, 0, 100), y: by };
+    return true;
+  }
+
+  if (group.mode === 'mirror' && visible.length === 2) {
+    const [leftId, rightId] = visible;
+    const avgY = clamp((items[leftId][orientation].y + items[rightId][orientation].y) / 2, 0, 100);
+    const distFromEdge = clamp((items[leftId][orientation].x + (100 - items[rightId][orientation].x)) / 2, 4, 46);
+    items[leftId][orientation] = { x: distFromEdge, y: avgY };
+    items[rightId][orientation] = { x: 100 - distFromEdge, y: avgY };
+    return true;
+  }
+
+  // Fallback horizontal limpo (ex: Select + Start ou GBA A + B)
+  const avgY = clamp(visible.reduce((s, id) => s + items[id][orientation].y, 0) / visible.length, 0, 100);
+  const cx = visible.reduce((s, id) => s + items[id][orientation].x, 0) / visible.length;
+  const gap = orientation === 'tall' ? 22 : 12;
+  const startX = clamp(cx - ((visible.length - 1) * gap) / 2, 6, 94 - (visible.length - 1) * gap);
+  visible.forEach((id, i) => {
+    items[id][orientation] = { x: clamp(startX + i * gap, 0, 100), y: avgY };
+  });
+  return true;
+}
 export const BUTTONS = {
   a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT',
   l3: 'L3', r3: 'R3', back: 'Select', start: 'Start',

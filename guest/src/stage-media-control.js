@@ -1,11 +1,11 @@
 // Terceiro canal da malha social. Só o dono da sala decide quais itens
 // entram no palco. Nem metadados nem blocos passam por control ou hid.
-import { stageMediaItem, validStageId, validStageHash, validStagePosition } from './stage-media-overlay.js?v=152';
-import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=152';
+import { stageMediaItem, validStageId, validStageHash, validStagePosition } from './stage-media-overlay.js?v=153';
+import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=153';
 import {
   CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, createSha256, decodeChunk,
   newTransferId, sendChunks, sha256Hex, validTransfer,
-} from './stage-media-wire.js?v=152';
+} from './stage-media-wire.js?v=153';
 
 const RX_PART_BYTES = 4 * 1024 * 1024;
 const GIF_MAX_BYTES = 64 * 1024 * 1024;

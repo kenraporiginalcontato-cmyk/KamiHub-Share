@@ -1,9 +1,10 @@
-import { statesEqual } from './pad-mapping.js?v=152';
-import { padArt } from './pad-art.js?v=152';
+import { statesEqual } from './pad-mapping.js?v=153';
+import { padArt } from './pad-art.js?v=153';
 import {
   ACTIONS, STICKS, PRESETS, PROFILE_STORE, createProfile, loadProfiles, controlBox,
   controlName, faceLabel, profileName, clamp, stickMotion, touchesToState,
-} from './pad-layout.js?v=152';
+  padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
+} from './pad-layout.js?v=153';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -84,6 +85,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   const current = () => store.profiles[store.active];
   let mode = 'off';
   let testing = false;
+  let groupMode = false;
   let grant = null;
   let drag = null;
   let selected = 'a';
@@ -113,7 +115,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   const status = element('span', 'pad-status');
   status.setAttribute('role', 'status');
   const hint = element('span', 'pad-tip');
-  const editTip = 'Toque para editar ou arraste para mover';
+  const editTipSingle = 'Toque para editar ou arraste para mover';
+  const editTipGroup = 'Modo Grupo: arraste 1 botão para mover e alinhar o conjunto inteiro';
+  const currentEditTip = () => groupMode ? editTipGroup : editTipSingle;
   let tipTimer;
   const back = button('Desfazer', () => history(undo, redo));
   const forward = button('Refazer', () => history(redo, undo));
@@ -123,6 +127,11 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     node.dataset.sign = sign;
     node.replaceChildren(element('span', '', node.title));
   }
+  const modeSingleBtn = button('1 por 1', () => setGroupMode(false), 'pad-mode-btn');
+  const modeGroupBtn = button('🔗 Grupo', () => setGroupMode(true), 'pad-mode-btn');
+  modeSingleBtn.title = 'Editar um botão por vez';
+  modeGroupBtn.title = 'Selecionar e mover conjuntos (A/B/X/Y, L2+R2, Select+Start…) juntos';
+  const modeSwitch = group('pad-mode-switch', modeSingleBtn, modeGroupBtn);
   const test = button('Testar', () => setTesting(!testing));
   const canvas = group('pad-layout-board');
   const viewport = group('pad-preview', canvas);
@@ -145,18 +154,33 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   });
   const show = checkbox('Mostrar', shown => {
     record();
-    active().shown = shown;
+    for (const id of targetIds()) current().items[id].shown = shown;
     refresh();
     save();
   });
   const invert = checkbox('Inverter eixo Y', flip => {
     record();
-    active().flipY = flip;
+    for (const id of targetIds()) {
+      if (STICKS[id]) current().items[id].flipY = flip;
+    }
     save();
   });
+  const groupBanner = element('div', 'pad-group-banner');
+  groupBanner.hidden = true;
+  const alignGroupBtn = button('⊞ Alinhar grupo', () => {
+    const grp = padGroupFor(selected);
+    if (!grp) return;
+    record();
+    if (alignPadGroup(current().items, grp, orientation)) {
+      for (const id of grp.items) place(id);
+      save();
+    }
+  }, 'pad-align-btn');
+  alignGroupBtn.hidden = true;
   const restore = button('Restaurar botão', () => {
     record();
-    current().items[selected] = createProfile(current().preset).items[selected];
+    const defaults = createProfile(current().preset).items;
+    for (const id of targetIds()) current().items[id] = defaults[id];
     refresh();
     save();
   });
@@ -174,8 +198,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       if (!changing) record();
       changing = true;
       value.textContent = range.value + '%';
-      active()[key] = range.valueAsNumber;
-      place(selected);
+      for (const id of targetIds()) {
+        const item = current().items[id];
+        if (Object.hasOwn(item, key)) {
+          item[key] = range.valueAsNumber;
+          place(id);
+        }
+      }
     };
     range.onchange = () => {
       changing = false;
@@ -187,15 +216,16 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   const axes = group('pad-axis-adjust',
     slider('deadzone', 'Zona morta', 0, 45), slider('gain', 'Resposta', 50, 175, 5), invert);
   inspector.append(
+    groupBanner,
     group('pad-choice', label('Botão', control), show),
     label('Enviar comando', action),
     slider('scale', 'Tamanho', 60, 180, 5),
     slider('opacity', 'Opacidade', 15, 100, 5),
-    axes, restore,
+    axes, alignGroupBtn, restore,
   );
   const readout = element('p', 'pad-readout');
   readout.setAttribute('role', 'status');
-  const toolbar = group('pad-tool-row', skin, group('pad-history', back, forward), test);
+  const toolbar = group('pad-tool-row', skin, modeSwitch, group('pad-history', back, forward), test);
   touchPanel.append(group('pad-preview-col', toolbar, viewport, hint), inspector, readout);
   const devicePanel = group('pad-device-panel');
   const devices = bindDevices(devicePanel);
@@ -225,6 +255,21 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   stage.append(hud, dialog, profiles);
 
   function active() { return current().items[selected]; }
+  function targetIds() {
+    if (!groupMode) return [selected];
+    const grp = padGroupFor(selected);
+    return grp ? grp.items.filter(id => Object.hasOwn(current().items, id)) : [selected];
+  }
+  function setGroupMode(next) {
+    if (testing) return;
+    groupMode = Boolean(next);
+    modeSingleBtn.setAttribute('aria-pressed', String(!groupMode));
+    modeGroupBtn.setAttribute('aria-pressed', String(groupMode));
+    if (!testing) hint.textContent = currentEditTip();
+    choose(selected);
+  }
+  modeSingleBtn.setAttribute('aria-pressed', 'true');
+  modeGroupBtn.setAttribute('aria-pressed', 'false');
   function save() {
     clearTimeout(tipTimer);
     try {
@@ -232,7 +277,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       status.textContent = 'Salvo neste aparelho';
       if (mode === 'edit' && !testing && !status.clientWidth) {
         hint.textContent = status.textContent;
-        tipTimer = setTimeout(() => { hint.textContent = editTip; }, 1600);
+        tipTimer = setTimeout(() => { hint.textContent = currentEditTip(); }, 1600);
       }
     } catch {
       status.textContent = 'Só nesta sessão';
@@ -338,8 +383,12 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   function choose(id) {
     selected = id;
     const item = active();
+    const grp = groupMode ? padGroupFor(id) : null;
+    const members = targetIds();
+    const isMulti = groupMode && members.length > 1;
+    const visibleMembers = members.filter(k => current().items[k]?.shown);
     control.value = id;
-    show.querySelector('input').checked = item.shown;
+    show.querySelector('input').checked = isMulti ? members.some(k => current().items[k].shown) : item.shown;
     axes.hidden = !STICKS[id];
     invert.querySelector('input').checked = Boolean(item.flipY);
     for (const [name, refs] of sliders) {
@@ -350,8 +399,19 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     const ids = Object.keys(STICKS[id] ? STICKS : ACTIONS);
     action.replaceChildren(...ids.map(target => new Option(menuLabel(target), target)));
     action.value = item.action;
+    action.disabled = isMulti;
+    groupBanner.hidden = !isMulti;
+    if (isMulti && grp) {
+      const tag = grp.mode === 'mirror' ? 'Simétrico' : 'Conjunto';
+      groupBanner.textContent = `🔗 ${padGroupLabel(grp, current().kind)} · ${tag}`;
+    }
+    alignGroupBtn.hidden = !(isMulti && visibleMembers.length >= 2);
+    restore.textContent = isMulti ? 'Restaurar grupo' : 'Restaurar botão';
+    const memberSet = new Set(members);
     for (const [key, node] of keys) {
-      node.button.classList.toggle('is-chosen', !testing && mode === 'edit' && selected === key);
+      const editingNow = !testing && mode === 'edit';
+      node.button.classList.toggle('is-chosen', editingNow && selected === key);
+      node.button.classList.toggle('is-group-member', editingNow && isMulti && memberSet.has(key) && selected !== key);
     }
   }
   function labels() {
@@ -393,7 +453,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     readout.hidden = !testing;
     inspector.hidden = testing;
     readout.textContent = 'Toque nos botões para testar aqui.';
-    hint.textContent = testing ? 'Teste local · comandos pausados' : editTip;
+    hint.textContent = testing ? 'Teste local · comandos pausados' : currentEditTip();
+    modeSingleBtn.disabled = testing;
+    modeGroupBtn.disabled = testing;
     updateHistory();
     choose(selected);
   }
@@ -433,10 +495,17 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     choose(id);
     record();
     const sign = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
-    const axis = ['ArrowUp', 'ArrowDown'].includes(event.key) ? 'y' : 'x';
-    const pos = active()[orientation];
-    pos[axis] = clamp(pos[axis] + sign * (event.shiftKey ? 5 : 1), 0, 100);
-    place(id);
+    const step = sign * (event.shiftKey ? 5 : 1);
+    const isY = ['ArrowUp', 'ArrowDown'].includes(event.key);
+    const members = targetIds().filter(k => current().items[k]?.shown || k === id);
+    const grp = groupMode ? padGroupFor(id) : null;
+    const startPositions = {};
+    for (const k of members) startPositions[k] = { ...current().items[k][orientation] };
+    const nextPositions = applyPadGroupDrag(startPositions, id, isY ? 0 : step, isY ? step : 0, grp?.mode || 'translate');
+    for (const [k, pos] of Object.entries(nextPositions)) {
+      current().items[k][orientation] = pos;
+      place(k);
+    }
     save();
   }
   function place(id) {
@@ -473,7 +542,20 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     if (mode === 'edit' && !testing) {
       if (drag) return;
       choose(id);
-      drag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, box: ref.box, moved: false };
+      const members = targetIds().filter(k => current().items[k]?.shown || k === id);
+      const grp = groupMode ? padGroupFor(id) : null;
+      const startPositions = {};
+      for (const k of members) startPositions[k] = { ...current().items[k][orientation] };
+      drag = {
+        id,
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        box: ref.box,
+        startPositions,
+        groupMoveMode: grp?.mode || 'translate',
+        moved: false,
+      };
       return;
     }
     if (mode === 'play' && (!grant || !current().touch)) return;
@@ -494,10 +576,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       if (!drag.moved && Math.hypot(dx, dy) < 3) return;
       if (!drag.moved) record();
       drag.moved = true;
-      const position = current().items[drag.id][orientation];
-      position.x = clamp(100 * (drag.box.x + dx) / canvas.clientWidth, 0, 100);
-      position.y = clamp(100 * (drag.box.y + dy) / canvas.clientHeight, 0, 100);
-      place(drag.id);
+      const dxPct = 100 * dx / Math.max(1, canvas.clientWidth);
+      const dyPct = 100 * dy / Math.max(1, canvas.clientHeight);
+      const nextPositions = applyPadGroupDrag(drag.startPositions, drag.id, dxPct, dyPct, drag.groupMoveMode);
+      for (const [k, pos] of Object.entries(nextPositions)) {
+        current().items[k][orientation] = pos;
+        place(k);
+      }
       return;
     }
     const touch = touches.get(id);

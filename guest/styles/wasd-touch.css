@@ -116,6 +116,13 @@
   box-shadow: 0 0 0 2px var(--contorno, #080b14);
 }
 
+.wt-overlay.is-editing .wt-widget.is-group-member {
+  outline: 2px solid var(--ciano, #68e1fd);
+  outline-offset: 4px;
+  z-index: 4;
+  box-shadow: 0 0 0 2px rgba(8, 11, 20, 0.78);
+}
+
 .wt-overlay.is-editing .wt-widget.is-dragging-edit {
   cursor: grabbing;
   z-index: 6;
@@ -204,15 +211,15 @@
 /* Painel flutuante do Editor de Layout */
 .wt-editor-dock {
   position: absolute;
-  top: calc(54px + env(safe-area-inset-top, 0px));
+  top: calc(52px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  width: min(600px, calc(100vw - 16px));
-  padding: 6px 8px;
+  gap: 4px;
+  width: min(680px, calc(100vw - 16px));
+  padding: 5px 7px;
   background: rgba(12, 19, 41, 0.96);
   border: 2px solid var(--ouro, #f5c84c);
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 4px 4px 0 var(--contorno, #080b14);
@@ -231,6 +238,26 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.wt-ed-seg {
+  display: inline-flex;
+  border: 2px solid var(--contorno, #080b14);
+  background: var(--noite, #0c1329);
+}
+
+.wt-ed-seg .wt-ed-btn {
+  border: 0;
+  box-shadow: none;
+}
+
+.wt-ed-seg .wt-ed-btn + .wt-ed-btn {
+  border-left: 2px solid var(--contorno, #080b14);
+}
+
+.wt-ed-btn.is-align {
+  color: var(--ciano, #68e1fd);
+  box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 2px 2px 0 var(--contorno, #080b14);
 }
 
 .wt-ed-lbl {

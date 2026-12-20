@@ -6,7 +6,7 @@ import {
   CODE_TO_SCANCODE,
   computeTrackpadDelta,
   mapTouchToHostNorm,
-} from './remote-desk-input.js?v=152';
+} from './remote-desk-input.js?v=153';
 
 export const WASD_STORAGE_KEY = 'kh.wasd.touch.1';
 const MOVE_COALESCE_MS = 8;
@@ -39,6 +39,82 @@ const HOTBAR_KEYS = Object.freeze(['1', '2', '3', '4', '5']);
 export const WASD_WIDGET_IDS = Object.freeze([
   'stick', 'Space', 'Left', 'Right', 'E', 'Shift', 'Ctrl', 'Q', 'R', 'F', 'Esc', 'Tab', 'hotbar', 'wheel',
 ]);
+
+// Grupos lógicos do Controle WASD para mover, redimensionar e alinhar botões em conjunto.
+export const WASD_WIDGET_GROUPS = Object.freeze({
+  mouse: Object.freeze({ id: 'mouse', label: 'Mouse (Esq + Dir)', items: Object.freeze(['Left', 'Right']) }),
+  actions: Object.freeze({ id: 'actions', label: 'Ações (E + Q + R + F)', items: Object.freeze(['E', 'Q', 'R', 'F']) }),
+  movement: Object.freeze({ id: 'movement', label: 'Movimento (Pulo + Shift + Ctrl)', items: Object.freeze(['Space', 'Shift', 'Ctrl']) }),
+  system: Object.freeze({ id: 'system', label: 'Sistema (Esc + Tab)', items: Object.freeze(['Esc', 'Tab']) }),
+  items: Object.freeze({ id: 'items', label: 'Itens (Hotbar + Roda)', items: Object.freeze(['hotbar', 'wheel']) }),
+  stick: Object.freeze({ id: 'stick', label: 'Analógico WASD', items: Object.freeze(['stick']) }),
+});
+
+export function wasdGroupFor(id) {
+  for (const grp of Object.values(WASD_WIDGET_GROUPS)) {
+    if (grp.items.includes(id)) return grp;
+  }
+  return null;
+}
+
+/**
+ * Desloca todos os widgets de um grupo mantendo espaçamento rígido dentro dos limites da tela.
+ */
+export function applyWasdGroupDrag(startPositions, dxPct, dyPct) {
+  const entries = Object.entries(startPositions);
+  if (!entries.length) return {};
+  let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+  for (const [, pos] of entries) {
+    minDx = Math.max(minDx, 4 - pos.x);
+    maxDx = Math.min(maxDx, 96 - pos.x);
+    minDy = Math.max(minDy, 12 - pos.y);
+    maxDy = Math.min(maxDy, 95 - pos.y);
+  }
+  const cdx = clampNum(dxPct, minDx, maxDx, 0);
+  const cdy = clampNum(dyPct, minDy, maxDy, 0);
+  const out = {};
+  for (const [id, pos] of entries) {
+    out[id] = {
+      x: Math.round(clampNum(pos.x + cdx, 4, 96, pos.x) * 2) / 2,
+      y: Math.round(clampNum(pos.y + cdy, 12, 95, pos.y) * 2) / 2,
+    };
+  }
+  return out;
+}
+
+/**
+ * Alinha os botões visíveis de um grupo WASD (linha limpa ou grade 2x2 para 4 teclas de ação).
+ */
+export function alignWasdGroup(widgets, group) {
+  if (!group) return false;
+  const visible = group.items.filter((id) => widgets[id]?.visible);
+  if (visible.length < 2) return false;
+  const cx = visible.reduce((s, id) => s + widgets[id].x, 0) / visible.length;
+  const cy = visible.reduce((s, id) => s + widgets[id].y, 0) / visible.length;
+
+  if (visible.length === 4) {
+    const dx = 5.5;
+    const dy = 8.5;
+    const bx = clampNum(cx, 4 + dx, 96 - dx, cx);
+    const by = clampNum(cy, 12 + dy, 95 - dy, cy);
+    const offsets = [[-dx, -dy], [dx, -dy], [-dx, dy], [dx, dy]];
+    visible.forEach((id, i) => {
+      widgets[id].x = Math.round(clampNum(bx + offsets[i][0], 4, 96, bx) * 2) / 2;
+      widgets[id].y = Math.round(clampNum(by + offsets[i][1], 12, 95, by) * 2) / 2;
+    });
+    return true;
+  }
+
+  const gap = group.id === 'system' ? 9 : group.id === 'items' ? 24 : 12;
+  const span = (visible.length - 1) * gap;
+  const startX = clampNum(cx - span / 2, 6, 94 - span, 10);
+  const rowY = Math.round(clampNum(cy, 14, 93, cy) * 2) / 2;
+  visible.forEach((id, i) => {
+    widgets[id].x = Math.round(clampNum(startX + i * gap, 4, 96, startX) * 2) / 2;
+    widgets[id].y = rowY;
+  });
+  return true;
+}
 
 const WIDGET_LABELS = Object.freeze({
   stick: 'Analógico WASD',
@@ -292,6 +368,7 @@ export function createWasdTouch({
   let grant = null;
   let active = false;
   let editing = false;
+  let groupEditMode = false;
   let selectedWidgetId = 'Space';
   let mode = prefs.mode;
   let autoSprint = prefs.autoSprint;
@@ -610,6 +687,37 @@ export function createWasdTouch({
     presetGroup.append(pb);
   }
 
+  const modeEditSeg = document.createElement('div');
+  modeEditSeg.className = 'wt-ed-seg';
+  modeEditSeg.setAttribute('role', 'group');
+  modeEditSeg.setAttribute('aria-label', 'Seleção individual ou em grupo');
+
+  const edSingleBtn = document.createElement('button');
+  edSingleBtn.id = 'wt-ed-mode-single';
+  edSingleBtn.type = 'button';
+  edSingleBtn.className = 'wt-ed-btn';
+  edSingleBtn.textContent = '1 por 1';
+  edSingleBtn.title = 'Editar um botão por vez';
+  edSingleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    groupEditMode = false;
+    refreshEditorSelection();
+  });
+
+  const edGroupBtn = document.createElement('button');
+  edGroupBtn.id = 'wt-ed-mode-group';
+  edGroupBtn.type = 'button';
+  edGroupBtn.className = 'wt-ed-btn';
+  edGroupBtn.textContent = '🔗 Grupo';
+  edGroupBtn.title = 'Mover e alinhar conjuntos (Mouse, Ações, Movimento, Esc+Tab…)';
+  edGroupBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    groupEditMode = true;
+    refreshEditorSelection();
+  });
+
+  modeEditSeg.append(edSingleBtn, edGroupBtn);
+
   const actionsEdGroup = document.createElement('div');
   actionsEdGroup.className = 'wt-ed-group';
 
@@ -622,7 +730,7 @@ export function createWasdTouch({
     layout = normalizeWasdLayout(null, layout.preset);
     persist();
     applyLayoutToDom();
-    refreshEditorDock();
+    refreshEditorSelection();
     showToast('Layout restaurado ao padrão do preset.');
   });
 
@@ -638,7 +746,7 @@ export function createWasdTouch({
   });
 
   actionsEdGroup.append(resetEdBtn, saveEdBtn);
-  dockRowTop.append(presetGroup, actionsEdGroup);
+  dockRowTop.append(presetGroup, modeEditSeg, actionsEdGroup);
 
   const dockRowMid = document.createElement('div');
   dockRowMid.className = 'wt-ed-row';
@@ -653,7 +761,7 @@ export function createWasdTouch({
   sizeDownBtn.type = 'button';
   sizeDownBtn.className = 'wt-ed-btn';
   sizeDownBtn.textContent = '−';
-  sizeDownBtn.title = 'Diminuir botão selecionado';
+  sizeDownBtn.title = 'Diminuir selecionado';
 
   const sizeVal = document.createElement('span');
   sizeVal.className = 'wt-ed-val';
@@ -663,14 +771,22 @@ export function createWasdTouch({
   sizeUpBtn.type = 'button';
   sizeUpBtn.className = 'wt-ed-btn';
   sizeUpBtn.textContent = '+';
-  sizeUpBtn.title = 'Aumentar botão selecionado';
+  sizeUpBtn.title = 'Aumentar selecionado';
+
+  const alignGroupBtn = document.createElement('button');
+  alignGroupBtn.id = 'wt-ed-align-group';
+  alignGroupBtn.type = 'button';
+  alignGroupBtn.className = 'wt-ed-btn is-align';
+  alignGroupBtn.textContent = '⊞ Alinhar';
+  alignGroupBtn.title = 'Alinhar todos os botões deste grupo automaticamente';
+  alignGroupBtn.hidden = true;
 
   const hideSelBtn = document.createElement('button');
   hideSelBtn.type = 'button';
   hideSelBtn.className = 'wt-ed-btn is-warn';
   hideSelBtn.textContent = 'Ocultar';
 
-  sizeGroup.append(sizeDownBtn, sizeVal, sizeUpBtn, hideSelBtn);
+  sizeGroup.append(sizeDownBtn, sizeVal, sizeUpBtn, alignGroupBtn, hideSelBtn);
 
   const opGroup = document.createElement('div');
   opGroup.className = 'wt-ed-group';
@@ -716,14 +832,15 @@ export function createWasdTouch({
       e.stopPropagation();
       selectedWidgetId = id;
       const rect = overlay.getBoundingClientRect();
-      const cfg = layout.widgets[id];
+      const dragIds = activeEditIds().filter((k) => layout.widgets[k]?.visible || k === id);
+      const startPositions = {};
+      for (const k of dragIds) startPositions[k] = { x: layout.widgets[k].x, y: layout.widgets[k].y };
       editDrag = {
         id,
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        startPctX: cfg.x,
-        startPctY: cfg.y,
+        startPositions,
         rect,
       };
       wrap.setPointerCapture?.(e.pointerId);
@@ -737,10 +854,12 @@ export function createWasdTouch({
       e.stopPropagation();
       const dxPct = ((e.clientX - editDrag.startX) / Math.max(1, editDrag.rect.width)) * 100;
       const dyPct = ((e.clientY - editDrag.startY) / Math.max(1, editDrag.rect.height)) * 100;
-      const cfg = layout.widgets[id];
-      cfg.x = Math.round(clampNum(editDrag.startPctX + dxPct, 4, 96, cfg.x) * 2) / 2;
-      cfg.y = Math.round(clampNum(editDrag.startPctY + dyPct, 12, 95, cfg.y) * 2) / 2;
-      applySingleWidgetStyle(id);
+      const next = applyWasdGroupDrag(editDrag.startPositions, dxPct, dyPct);
+      for (const [k, pos] of Object.entries(next)) {
+        layout.widgets[k].x = pos.x;
+        layout.widgets[k].y = pos.y;
+        applySingleWidgetStyle(k);
+      }
     }, true);
 
     function finishEditDrag(e) {
@@ -947,9 +1066,18 @@ export function createWasdTouch({
     }
   }
 
+  function activeEditIds() {
+    if (!groupEditMode) return [selectedWidgetId];
+    const grp = wasdGroupFor(selectedWidgetId);
+    return grp ? [...grp.items] : [selectedWidgetId];
+  }
+
   function refreshEditorSelection() {
+    const members = new Set(activeEditIds());
+    const isMulti = groupEditMode && members.size > 1;
     for (const [id, entry] of widgetEls.entries()) {
       entry.wrap.classList.toggle('is-selected-widget', editing && id === selectedWidgetId);
+      entry.wrap.classList.toggle('is-group-member', editing && isMulti && members.has(id) && id !== selectedWidgetId);
     }
     refreshEditorDock();
   }
@@ -962,18 +1090,28 @@ export function createWasdTouch({
     editLayoutBtn.textContent = editing ? '✓ Pronto' : '✎ Editar';
     if (!editing) return;
 
+    edSingleBtn.setAttribute('aria-pressed', String(!groupEditMode));
+    edGroupBtn.setAttribute('aria-pressed', String(groupEditMode));
     for (const [pid, btn] of presetBtns.entries()) {
       btn.setAttribute('aria-pressed', String(layout.preset === pid));
     }
 
+    const grp = groupEditMode ? wasdGroupFor(selectedWidgetId) : null;
+    const members = activeEditIds();
+    const visibleMembers = members.filter((id) => layout.widgets[id]?.visible);
+    const isMulti = groupEditMode && members.length > 1;
     const selCfg = layout.widgets[selectedWidgetId];
-    selName.textContent = WIDGET_LABELS[selectedWidgetId] || selectedWidgetId;
+    selName.textContent = isMulti && grp
+      ? `🔗 ${grp.label}`
+      : (WIDGET_LABELS[selectedWidgetId] || selectedWidgetId);
     sizeVal.textContent = `Tam ${Math.round((selCfg?.scale || 1) * 100)}%`;
     opVal.textContent = `Opac ${Math.round(layout.opacity * 100)}%`;
-    hideSelBtn.disabled = selectedWidgetId === 'stick';
-    hideSelBtn.title = selectedWidgetId === 'stick'
+    alignGroupBtn.hidden = !(isMulti && visibleMembers.length >= 2);
+    hideSelBtn.disabled = members.includes('stick');
+    hideSelBtn.textContent = isMulti ? 'Ocultar grupo' : 'Ocultar';
+    hideSelBtn.title = members.includes('stick')
       ? 'O analógico WASD fica sempre visível'
-      : 'Ocultar este botão da tela';
+      : isMulti ? 'Ocultar todos os botões deste grupo' : 'Ocultar este botão da tela';
 
     hiddenRow.replaceChildren();
     const hiddenIds = WASD_WIDGET_IDS.filter((id) => !layout.widgets[id].visible);
@@ -1003,28 +1141,45 @@ export function createWasdTouch({
 
   sizeDownBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const cfg = layout.widgets[selectedWidgetId];
-    if (!cfg) return;
-    cfg.scale = Math.round(clampNum(cfg.scale - 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+    for (const id of activeEditIds()) {
+      const cfg = layout.widgets[id];
+      if (!cfg) continue;
+      cfg.scale = Math.round(clampNum(cfg.scale - 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+      applySingleWidgetStyle(id);
+    }
     persist();
-    applySingleWidgetStyle(selectedWidgetId);
     refreshEditorDock();
   });
 
   sizeUpBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const cfg = layout.widgets[selectedWidgetId];
-    if (!cfg) return;
-    cfg.scale = Math.round(clampNum(cfg.scale + 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+    for (const id of activeEditIds()) {
+      const cfg = layout.widgets[id];
+      if (!cfg) continue;
+      cfg.scale = Math.round(clampNum(cfg.scale + 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+      applySingleWidgetStyle(id);
+    }
     persist();
-    applySingleWidgetStyle(selectedWidgetId);
     refreshEditorDock();
+  });
+
+  alignGroupBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const grp = wasdGroupFor(selectedWidgetId);
+    if (!grp) return;
+    if (alignWasdGroup(layout.widgets, grp)) {
+      persist();
+      applyLayoutToDom();
+      refreshEditorSelection();
+      showToast(`⊞ Grupo "${grp.label}" alinhado!`);
+    }
   });
 
   hideSelBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (selectedWidgetId === 'stick') return;
-    layout.widgets[selectedWidgetId].visible = false;
+    const ids = activeEditIds();
+    if (ids.includes('stick')) return;
+    for (const id of ids) layout.widgets[id].visible = false;
     selectedWidgetId = WASD_WIDGET_IDS.find((id) => layout.widgets[id].visible) || 'stick';
     persist();
     applyLayoutToDom();
@@ -1535,6 +1690,10 @@ export function createWasdTouch({
     isActive: () => active,
     isEditing: () => editing,
     setEditing,
+    setGroupEditMode(on) {
+      groupEditMode = Boolean(on);
+      refreshEditorSelection();
+    },
     setInputGrant,
     setActive,
     reset,

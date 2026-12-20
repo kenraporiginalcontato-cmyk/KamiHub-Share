@@ -45,7 +45,7 @@ export function mountLaserPalette({colors,overlay,button,onColor}) {
   };
   const css = make('link',document.head);
   css.rel='stylesheet';
-  css.href=new URL('./laser-art.css?v=152',import.meta.url).href;
+  css.href=new URL('./laser-art.css?v=153',import.meta.url).href;
   let tip = 'colecao', color = 'amarelo';
   const store = 'kami.laser.v1';
   try {
@@ -124,7 +124,7 @@ export function mountLaserPalette({colors,overlay,button,onColor}) {
   button.addEventListener('click',open);
   overlay.setTip(tip);
   selectColor(color);
-  fetch(new URL('./laser-tips.json?v=152',import.meta.url)).then(r=>r.json()).then(data=>{
+  fetch(new URL('./laser-tips.json?v=153',import.meta.url)).then(r=>r.json()).then(data=>{
     sprites=data;
     refresh();
   }).catch(()=>{

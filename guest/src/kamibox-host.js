@@ -3,7 +3,7 @@ import {
   KAMIBOX_VERSION, MAX_PLAYERS, MAX_AUDIENCE, REACTION_MS, randomId,
   kamiBoxProof, kamiBoxPrivate, kamiBoxCommand, validKamiBoxPacket,
   validKamiBoxPrompt, validKamiBoxOptions, validKamiBoxScore, validKamiBoxAnswer, validKamiBoxFinish,
-} from './kamibox-protocol.js?v=152';
+} from './kamibox-protocol.js?v=153';
 
 const validPeer = peer => typeof peer === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(peer);
 const challengeMs = 15000;
