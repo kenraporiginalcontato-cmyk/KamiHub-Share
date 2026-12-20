@@ -11,7 +11,7 @@ Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHu
 <!-- kamihub-android -->
 ## [Baixar KamiHub-Android.apk para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
 
-O KamiHub Android v1.0.5 requer Android 8.0 ou superior. Após instalar, abra o app e leia o QR Code da sala.
+O KamiHub Android v1.1.0 requer Android 8.0 ou superior. Após instalar, abra o app e leia o QR Code da sala.
 
 Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** no Link Web. No app, use **Perfil → Importar backup do perfil** e confirme a prévia.
 

@@ -1,17 +1,18 @@
 {
-    "version":  "1.0.5",
-    "versionCode":  10005,
+    "version":  "1.1.0",
+    "versionCode":  10100,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T18:56:11Z",
-    "sourceCommit":  "b51610a2f7b4ff6f5a3269fa10f3bca22a9e5029",
+    "updatedUtc":  "2026-12-20T20:12:42Z",
+    "sourceCommit":  "2b6c61cf538cab251120dd814de39e161024a8d4",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  2944906,
-                "sha256":  "DDE7DE8CE21409FC0D0DC3D0A58522A5AA88F89C6936781EA22B4BA75BC1318A"
+                "bytes":  3048554,
+                "sha256":  "082171CC5A13E9EE45B8ADDEC86ACF63BAF49EF900386A7B85465CC4138B2C2A"
             },
     "changelog":  [
-                      "Ocultar HUD redesenhado: agora aparece só o ícone do olho e tocar na tela nunca mais reabre o HUD sozinho.",
-                      "Kami-Control 2.0: cursor local de 0 ms sincronizado 1:1 com o Windows, barra no topo sem tampar a barra de tarefas e pílula flutuante arrastável.",
-                      "Duplo clique nativo, clique direito com anel de progresso, faixa lateral de scroll com 1 dedo, zoom 4x com auto-pan e teclado Android com Colar do celular."
+                      "Salas Salvas \u0026 Amigos no celular: entre nas salas favoritas em 1 toque, dê apelidos e salve a sala atual direto da barra.",
+                      "Controle Híbrido WASD + Mouse para jogos de PC sem controle e Turbo, Trava de Gatilho e Combos 1-Toque no controle touch.",
+                      "Tier List 16-bit Ao Vivo com busca online de animes, jogos, filmes e séries, Corrida de Mascotes e 8 interações com os mascotes dos amigos.",
+                      "KamiCam \u0026 KamiMic 16-bit (celular como webcam e microfone reserva sem fio) e Radar Visual de Rota com diagnóstico em 1 toque."
                   ]
 }
