@@ -1,5 +1,5 @@
 // Coordenadas e contrato sem DOM. O ponto de referência de cada mídia é o centro.
-import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=150';
+import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=151';
 
 export const STICKERS = Object.freeze([
   'olha-aqui', 'lupa-zoom', 'gg-trofeu', 'f-respeito', 'risada-hahaha',

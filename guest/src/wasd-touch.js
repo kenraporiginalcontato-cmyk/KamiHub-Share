@@ -6,7 +6,7 @@ import {
   CODE_TO_SCANCODE,
   computeTrackpadDelta,
   mapTouchToHostNorm,
-} from './remote-desk-input.js?v=150';
+} from './remote-desk-input.js?v=151';
 
 export const WASD_STORAGE_KEY = 'kh.wasd.touch.1';
 const MOVE_COALESCE_MS = 8;
@@ -149,13 +149,19 @@ export function diffHeldKeys(prevSet, nextMap) {
   return { press, release };
 }
 
+export const WASD_MODES = Object.freeze(['orbit', 'camera', 'inventory']);
+
+export function normalizeWasdMode(raw) {
+  return raw === 'camera' || raw === 'inventory' || raw === 'orbit' ? raw : 'orbit';
+}
+
 function loadPrefs() {
-  const defaults = { mode: 'camera', autoSprint: true, sensIdx: 1 };
+  const defaults = { mode: 'orbit', autoSprint: true, sensIdx: 1 };
   try {
     const raw = localStorage.getItem(WASD_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
-    const mode = parsed?.mode === 'inventory' ? 'inventory' : 'camera';
+    const mode = normalizeWasdMode(parsed?.mode);
     const autoSprint = typeof parsed?.autoSprint === 'boolean' ? parsed.autoSprint : true;
     const idx = Number(parsed?.sensIdx);
     const sensIdx = Number.isInteger(idx) && idx >= 0 && idx < WASD_SENSITIVITIES.length ? idx : 1;
@@ -280,7 +286,8 @@ export function createWasdTouch({
   function syncCombinedMouseButtons() {
     const wantLeft = [...mouseBtnPointers.values()].some((p) => p.button === 'Left')
       || Boolean(lookPointer?.invDragging);
-    const wantRight = [...mouseBtnPointers.values()].some((p) => p.button === 'Right');
+    const wantRight = [...mouseBtnPointers.values()].some((p) => p.button === 'Right')
+      || Boolean(lookPointer?.orbitDragging);
     if (wantLeft && !transmittedMouse.has('Left')) sendMouseButtonEdge('Left', true);
     if (!wantLeft && transmittedMouse.has('Left')) sendMouseButtonEdge('Left', false);
     if (wantRight && !transmittedMouse.has('Right')) sendMouseButtonEdge('Right', true);
@@ -402,19 +409,28 @@ export function createWasdTouch({
   modeSeg.setAttribute('role', 'group');
   modeSeg.setAttribute('aria-label', 'Modo do mouse no toque');
 
+  const orbitModeBtn = document.createElement('button');
+  orbitModeBtn.id = 'wt-mode-orbit';
+  orbitModeBtn.type = 'button';
+  orbitModeBtn.className = 'wt-top-btn';
+  orbitModeBtn.textContent = '🔄 Órbita';
+  orbitModeBtn.title = 'Câmera 3ª pessoa (Roblox / MMOs): segura botão direito ao girar';
+
   const camModeBtn = document.createElement('button');
   camModeBtn.id = 'wt-mode-cam';
   camModeBtn.type = 'button';
   camModeBtn.className = 'wt-top-btn';
-  camModeBtn.textContent = '🎯 Câmera 3D';
+  camModeBtn.textContent = '🎯 FPS';
+  camModeBtn.title = 'Câmera livre (FPS / Shift-Lock / Minecraft)';
 
   const invModeBtn = document.createElement('button');
   invModeBtn.id = 'wt-mode-inv';
   invModeBtn.type = 'button';
   invModeBtn.className = 'wt-top-btn';
-  invModeBtn.textContent = '🖱 Inventário';
+  invModeBtn.textContent = '🖱 Toque';
+  invModeBtn.title = 'Menus e inventário: toque direto para clicar';
 
-  modeSeg.append(camModeBtn, invModeBtn);
+  modeSeg.append(orbitModeBtn, camModeBtn, invModeBtn);
 
   const sprintBtn = document.createElement('button');
   sprintBtn.id = 'wt-autosprint-btn';
@@ -771,6 +787,28 @@ export function createWasdTouch({
     setTimeout(() => r.remove(), 260);
   }
 
+  let lookHintTimer = null;
+  function flashLookHint() {
+    if (lookHintTimer) {
+      clearTimeout(lookHintTimer);
+      lookHintTimer = null;
+    }
+    lookHint.hidden = false;
+    lookHintTimer = setTimeout(() => {
+      lookHintTimer = null;
+      lookHint.hidden = true;
+    }, 10000);
+  }
+
+  function centerCursorInViewport() {
+    const video = getVideo?.();
+    if (!video) return;
+    const rect = video.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const norm = mapClientToHost(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+    if (norm) queueMouseMoveAbs(norm, true);
+  }
+
   lookpad.addEventListener('pointerdown', (e) => {
     if (!active || lookPointer) return;
     e.preventDefault();
@@ -787,6 +825,7 @@ export function createWasdTouch({
       lastT: now,
       moved: false,
       invDragging: false,
+      orbitDragging: false,
     };
 
     if (mode === 'inventory' && grant?.mouse) {
@@ -808,7 +847,24 @@ export function createWasdTouch({
     lookPointer.lastT = now;
 
     const totalDist = Math.hypot(e.clientX - lookPointer.startX, e.clientY - lookPointer.startY);
-    if (totalDist > 7) lookPointer.moved = true;
+    if (totalDist > 4) lookPointer.moved = true;
+
+    if (mode === 'orbit') {
+      if (!grant?.mouse) return;
+      if (!lookPointer.orbitDragging && totalDist > 3) {
+        centerCursorInViewport();
+        lookPointer.orbitDragging = true;
+        syncCombinedMouseButtons();
+      }
+      if (lookPointer.orbitDragging) {
+        const sens = WASD_SENSITIVITIES[sensIdx]?.value || 1.35;
+        const delta = computeTrackpadDelta(dxPx, dyPx, dtMs, sens);
+        if (delta.dx !== 0 || delta.dy !== 0) {
+          queueMouseMoveRel(delta.dx, delta.dy);
+        }
+      }
+      return;
+    }
 
     if (mode === 'camera') {
       if (!grant?.mouse) return;
@@ -836,6 +892,14 @@ export function createWasdTouch({
     if (!lookPointer || lookPointer.id !== e.pointerId) return;
     const lp = lookPointer;
     lookPointer = null;
+
+    if (mode === 'orbit') {
+      flushMouseMoveRel();
+      if (lp.orbitDragging) {
+        syncCombinedMouseButtons();
+      }
+      return;
+    }
 
     if (mode === 'camera') {
       flushMouseMoveRel();
@@ -871,22 +935,33 @@ export function createWasdTouch({
   topbar.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   function setMode(next) {
-    const target = next === 'inventory' ? 'inventory' : 'camera';
+    const target = normalizeWasdMode(next);
     if (mode === target) return;
     flushMouseMoveRel();
     flushMouseMoveAbs();
-    if (lookPointer?.invDragging) {
+    if (lookPointer?.invDragging || lookPointer?.orbitDragging) {
       lookPointer.invDragging = false;
+      lookPointer.orbitDragging = false;
       syncCombinedMouseButtons();
     }
     lookPointer = null;
     mode = target;
     savePrefs({ mode, autoSprint, sensIdx });
     refreshUi();
-    showToast(mode === 'camera'
-      ? '🎯 Câmera 3D ativa: arraste o lado direito para girar a visão.'
-      : '🖱 Inventário ativo: toque no lado direito para clicar diretamente em menus e itens.');
+    flashLookHint();
+    showToast(
+      mode === 'orbit'
+        ? '🔄 Modo Órbita (Roblox): arraste o lado direito para girar a câmera 3D!'
+        : mode === 'camera'
+          ? '🎯 Modo FPS: arraste o lado direito para mirar livremente (Shift-Lock / 1ª pessoa).'
+          : '🖱 Modo Toque: toque direto na tela para menus e inventário.',
+    );
   }
+
+  orbitModeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMode('orbit');
+  });
 
   camModeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -977,6 +1052,7 @@ export function createWasdTouch({
     overlay.hidden = !active;
     if (!active) return;
 
+    orbitModeBtn.setAttribute('aria-pressed', String(mode === 'orbit'));
     camModeBtn.setAttribute('aria-pressed', String(mode === 'camera'));
     invModeBtn.setAttribute('aria-pressed', String(mode === 'inventory'));
     sprintBtn.setAttribute('aria-pressed', String(autoSprint));
@@ -984,7 +1060,11 @@ export function createWasdTouch({
 
     overlay.classList.toggle('is-inventory', mode === 'inventory');
     stickBase.classList.toggle('has-autosprint', autoSprint);
-    lookHint.textContent = mode === 'camera' ? '🎯 ARRASTE P/ OLHAR' : '🖱 TOQUE P/ CLICAR';
+    lookHint.textContent = mode === 'orbit'
+      ? '🔄 ARRASTE P/ GIRAR CÂMERA'
+      : mode === 'camera'
+        ? '🎯 ARRASTE P/ OLHAR'
+        : '🖱 TOQUE P/ CLICAR';
 
     const hasKb = Boolean(grant?.keyboard);
     const hasMouse = Boolean(grant?.mouse);
@@ -1042,7 +1122,15 @@ export function createWasdTouch({
     refreshUi();
     onActiveChanged?.(active);
     if (active) {
-      showToast('🎮 Controle WASD + Mouse ativo! Esquerda = mover · Direita = câmera 3D.');
+      flashLookHint();
+      showToast(
+        mode === 'orbit'
+          ? '🎮 WASD ativo! Esquerda = andar · Direita = girar câmera (Roblox).'
+          : '🎮 Controle WASD + Mouse ativo! Esquerda = mover · Direita = câmera.',
+      );
+    } else if (lookHintTimer) {
+      clearTimeout(lookHintTimer);
+      lookHintTimer = null;
     }
     return active;
   }
@@ -1086,6 +1174,10 @@ export function createWasdTouch({
   }
 
   function destroy() {
+    if (lookHintTimer) {
+      clearTimeout(lookHintTimer);
+      lookHintTimer = null;
+    }
     releaseAll();
     overlay.removeEventListener('pointercancel', onOverlayPointerCancel);
     window.removeEventListener('blur', onBlurOrHide);

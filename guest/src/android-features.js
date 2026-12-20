@@ -1,5 +1,5 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=150';
-import { mountPhoneFrame } from './android-frame.js?v=150';
+import { recoverAndroidRoom } from './android-recovery.js?v=151';
+import { mountPhoneFrame } from './android-frame.js?v=151';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -59,11 +59,11 @@ function button(parent,text,fn,id) {
 }
 
 export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJoinNotice,setDrawerOpen,
-    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia}) {
+    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia,openMedia}) {
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=150',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=151',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -105,7 +105,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   }
   select('Perfil do celular',profiles,'profile');
   select('Orientação',locks,'lock');
-  const frame=mountPhoneFrame(dom,state,settings,frameChanged,toast,stopDrawing);
+  const frame=mountPhoneFrame(dom,state,settings,frameChanged,toast,stopDrawing,openMedia);
   toggle('Vibrar ao tocar nos botões','tactile');
   toggle('Vídeo em janela (PiP)','pip');
   node(settings,'p','O perfil só ajusta esta tela. A economia também pausa a decoração. A vibração do controle físico é independente.');

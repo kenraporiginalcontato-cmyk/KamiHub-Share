@@ -16,7 +16,7 @@ export function phoneFrame(value) {
   return {id,label,fit,ratio,note:note || 'Recorte central em '+id+', sem deformar. Pode deixar faixas.'};
 }
 
-export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawing) {
+export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawing, openMedia) {
   const {stage, stageWrap, video, wpVideo} = dom;
   const mode = () => stageWrap.dataset.phoneFull;
   const hint = 'Toque no olho no canto para mostrar ou ocultar o HUD.';
@@ -40,7 +40,7 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
       try { localStorage.setItem(key, current.id); } catch {}
       apply();
       changed();
-      if (id === 'phone-frame-quick' && mode() && !state.laserActive) {
+      if (id === 'phone-frame-quick' && mode()) {
         setPhoneFull('clean');
       }
     });
@@ -75,6 +75,77 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
   eye.append(shape, slash);
   // Somente o ícone do olho, sem texto "Ocultar HUD".
   hide.append(eye);
+  const leftTools = document.createElement('div');
+  leftTools.className = 'phone-view-left';
+  const cleanTools = document.createElement('div');
+  cleanTools.className = 'phone-clean-tools';
+  cleanTools.setAttribute('role', 'group');
+  cleanTools.setAttribute('aria-label', 'Laser, desenho e mídias com HUD oculto');
+
+  function makeCleanBtn(id, text, title, extraClass = '') {
+    const b = document.createElement('button');
+    b.id = id;
+    b.type = 'button';
+    b.className = extraClass ? `phone-clean-btn ${extraClass}` : 'phone-clean-btn';
+    if (text) b.textContent = text;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.setAttribute('aria-pressed', 'false');
+    return b;
+  }
+
+  const cleanLaser = makeCleanBtn('phone-clean-laser', '✦', 'Apontador laser');
+  const cleanDraw = makeCleanBtn('phone-clean-draw', '✎', 'Desenhar na tela');
+  const cleanColor = makeCleanBtn('phone-clean-color', '', 'Cor e ponta do laser', 'is-color');
+  cleanColor.hidden = true;
+  const cleanMedia = makeCleanBtn('phone-clean-media', '', 'Figurinhas e mídias', 'guest-media-btn');
+
+  cleanLaser.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    dom.laserBtn?.click();
+    syncCleanTools();
+  });
+  cleanDraw.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    dom.drawBtn?.click();
+    syncCleanTools();
+  });
+  cleanColor.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    dom.laserColor?.click();
+  });
+  cleanMedia.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    if (typeof openMedia === 'function') openMedia(cleanMedia);
+    else dom.mediaBtn?.click();
+    syncCleanTools();
+  });
+  cleanTools.append(cleanLaser, cleanDraw, cleanColor, cleanMedia);
+
+  function syncCleanTools() {
+    const laserOn = dom.laserBtn?.getAttribute('aria-pressed') === 'true';
+    const drawOn = dom.drawBtn?.getAttribute('aria-pressed') === 'true';
+    const mediaOn = dom.mediaBtn?.getAttribute('aria-pressed') === 'true';
+    cleanLaser.setAttribute('aria-pressed', String(laserOn));
+    cleanLaser.classList.toggle('is-active', laserOn);
+    cleanDraw.setAttribute('aria-pressed', String(drawOn));
+    cleanDraw.classList.toggle('is-active', drawOn);
+    cleanMedia.setAttribute('aria-pressed', String(mediaOn));
+    cleanMedia.classList.toggle('is-active', mediaOn);
+    cleanColor.hidden = !(laserOn || drawOn);
+    const ink = dom.laserColor?.style.getPropertyValue('--laser-color');
+    if (ink) cleanColor.style.setProperty('--laser-color', ink);
+  }
+
+  const toolSyncObserver = new MutationObserver(syncCleanTools);
+  for (const el of [dom.laserBtn, dom.drawBtn, dom.mediaBtn, dom.laserColor]) {
+    if (el) toolSyncObserver.observe(el, { attributes: true, attributeFilter: ['aria-pressed', 'style'] });
+  }
+
   function syncEyeVisual() {
     const hidden = mode() === 'clean';
     slash.style.display = hidden ? 'none' : '';
@@ -82,6 +153,7 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
     const label = hidden ? 'Mostrar HUD' : 'Ocultar HUD';
     hide.setAttribute('aria-label', label);
     hide.title = label;
+    syncCleanTools();
   }
   function setPhoneFull(next) {
     if (next) stageWrap.dataset.phoneFull = next;
@@ -96,10 +168,10 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
       setPhoneFull('tools');
       return;
     }
-    if (state.laserActive) stopDrawing();
     setPhoneFull('clean');
   });
-  tools.append(hide);
+  leftTools.append(hide, cleanTools);
+  tools.append(leftTools);
   picker(tools, 'phone-frame-quick');
   stageWrap.append(tools);
   function apply() {
@@ -125,8 +197,8 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
         setPhoneFull(null);
         dismissHint();
       }
-    } else if (!mode() || (state.laserActive && mode() === 'clean')) {
-      setPhoneFull(state.laserActive ? 'tools' : 'clean');
+    } else if (!mode()) {
+      setPhoneFull('clean');
     } else {
       syncEyeVisual();
     }

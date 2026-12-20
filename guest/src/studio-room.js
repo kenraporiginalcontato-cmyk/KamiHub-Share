@@ -1,18 +1,18 @@
-import { mountLiveStage } from './live-stage.js?v=150';
-import { studioStore } from './social-profile.js?v=150';
-import { mountShelf } from './memory-shelf.js?v=150';
-import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=150';
-import { blake3Hex } from './blake3-lite.js?v=150';
-import { mountPet, petStage } from './room-pet.js?v=150';
-import { wardrobe } from './wardrobe-store.js?v=150';
-import { mountCapsule } from './time-capsule.js?v=150';
-import { mountWallet } from './kami-wallet.js?v=150';
-import { ITEMS } from './gacha-catalog.js?v=150';
-import { mountGacha } from './gacha.js?v=150';
-import { mountGifts } from './gacha-gifts.js?v=150';
-import { mountCosmetics } from './gacha-cosmetics.js?v=150';
+import { mountLiveStage } from './live-stage.js?v=151';
+import { studioStore } from './social-profile.js?v=151';
+import { mountShelf } from './memory-shelf.js?v=151';
+import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=151';
+import { blake3Hex } from './blake3-lite.js?v=151';
+import { mountPet, petStage } from './room-pet.js?v=151';
+import { wardrobe } from './wardrobe-store.js?v=151';
+import { mountCapsule } from './time-capsule.js?v=151';
+import { mountWallet } from './kami-wallet.js?v=151';
+import { ITEMS } from './gacha-catalog.js?v=151';
+import { mountGacha } from './gacha.js?v=151';
+import { mountGifts } from './gacha-gifts.js?v=151';
+import { mountCosmetics } from './gacha-cosmetics.js?v=151';
 
-import { mountShop } from './kami-shop.js?v=150';
+import { mountShop } from './kami-shop.js?v=151';
 
 const modules={
   shelf:['Pelúcias',ctx=>mountShelf({...ctx,boxArt:{paintProp,boxWorkCanvas,validBoxGrid,blake3Hex}})],
