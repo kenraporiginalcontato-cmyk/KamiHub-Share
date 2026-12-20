@@ -1,4 +1,4 @@
-import { validatePlushie } from './kami_plushie_forge.js?v=145';
+import { validatePlushie } from './kami_plushie_forge.js?v=146';
 
 export const MACHINES = Object.freeze({
   natal: 'Lareira & Natal',

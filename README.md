@@ -18,7 +18,7 @@ Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** 
 Confira o tamanho e o SHA-256 do APK em [ANDROID-VERSION.json](./ANDROID-VERSION.json).
 <!-- /kamihub-android -->
 
-## Novidades da v1.4.5
+## Novidades da v1.4.6
 
 Nova **Biblioteca Visual 16-Bit & PSXVV**: importe pastas de jogos (PS2, PS1, PS3, PSP, GBA, SNES, N64, GC/Wii, NDS, 3DS), baixe **capas e screenshots automaticamente por Serial (SLUS/SCES/BLUS) e título**, vincule sua pasta de **BIOS locais** uma única vez para todas as campanhas e use **Jogar e Transmitir** em 1 clique.
 
@@ -30,7 +30,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.4.5`** · 20.7 MB · 2026-12-20 15:13 UTC
+**Versão `v1.4.6`** · 20.8 MB · 2026-12-20 16:26 UTC
 
 ### Áudio e microfone
 

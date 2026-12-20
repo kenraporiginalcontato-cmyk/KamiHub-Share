@@ -1,13 +1,13 @@
-import { mountStageMedia } from './stage-media-session.js?v=145';
-import { createStageMediaTray } from './stage-media-tray.js?v=145';
-import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=145';
-import { sendTactical } from './tactical-control.js?v=145';
-import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=145';
-import { localRenderDelay } from './video-receiver.js?v=145';
-import { createNativeStatsPanel } from './native-stats.js?v=145';
-import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=145';
-import { blake3Hex } from './blake3-lite.js?v=145';
-import { drawTip } from './gacha-cosmetics.js?v=145';
+import { mountStageMedia } from './stage-media-session.js?v=146';
+import { createStageMediaTray } from './stage-media-tray.js?v=146';
+import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=146';
+import { sendTactical } from './tactical-control.js?v=146';
+import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=146';
+import { localRenderDelay } from './video-receiver.js?v=146';
+import { createNativeStatsPanel } from './native-stats.js?v=146';
+import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=146';
+import { blake3Hex } from './blake3-lite.js?v=146';
+import { drawTip } from './gacha-cosmetics.js?v=146';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -17,26 +17,26 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js?v=145';
+} from './kh02-protocol.js?v=146';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=145';
+} from './mqtt-wss.js?v=146';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
   detectGuestCapabilities,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=145';
-import { mountSocialRoom } from './social-room.js?v=145';
-import { bindGuestPad } from './guest-pad.js?v=145';
-import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=145';
-import { mountGuestCinema } from './guest-cinema.js?v=145';
+} from './guest-webrtc.js?v=146';
+import { mountSocialRoom } from './social-room.js?v=146';
+import { bindGuestPad } from './guest-pad.js?v=146';
+import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=146';
+import { mountGuestCinema } from './guest-cinema.js?v=146';
 
-import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=145';
-import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=145';
-import { createClimateGallery } from './climate-gallery.js?v=145';
+import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=146';
+import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=146';
+import { createClimateGallery } from './climate-gallery.js?v=146';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -195,7 +195,7 @@ if (location.origin === 'https://appassets.androidplatform.net' && window === wi
   };
   window.addEventListener('message', early);
   try {
-    const { bindAndroidRoom } = await import('./android-room.js?v=145');
+    const { bindAndroidRoom } = await import('./android-room.js?v=146');
     androidRoom = bindAndroidRoom({
       stage: dom.stage,
       flags: () => ({
@@ -1747,7 +1747,7 @@ cinema = mountGuestCinema({
 inspectInitialUrl();
 bindEvents();
 if (androidRoom) {
-  const {mountAndroidFeatures} = await import('./android-features.js?v=145');
+  const {mountAndroidFeatures} = await import('./android-features.js?v=146');
   androidUi = mountAndroidFeatures({
     bridge:androidRoom, dom, state, enterRoom, leaveRoom, setJoinNotice, setDrawerOpen,
     frameChanged: () => { resizeLaserCanvas(); socialRoom?.refresh(); clipboardStage?.sync(); },
