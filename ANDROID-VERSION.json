@@ -1,17 +1,16 @@
 {
-    "version":  "1.1.2",
-    "versionCode":  10102,
+    "version":  "1.1.3",
+    "versionCode":  10103,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T21:44:20Z",
-    "sourceCommit":  "820e8a4d6756ed8a5371040f3fa2f2984b034105",
+    "updatedUtc":  "2026-12-20T22:02:54Z",
+    "sourceCommit":  "97719d64c35f34dc4a169fb1651fd45dd87a0754",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3052650,
-                "sha256":  "9D31A895DD07E55A9387F5164145ABFB81EE7033F96E0BB43284CE8DB291CD26"
+                "bytes":  3056746,
+                "sha256":  "D71956E6E3E026402A67B7A91263B4F9248FE78828C89743EB92192993217DB7"
             },
     "changelog":  [
-                      "Fotos, prints e vídeos enviados do celular para o PC agora chegam com nitidez HD (sem pixelação nem compressão agressiva no palco e na projeção nativa).",
-                      "Limite máximo de envio de mídias no palco ampliado de 32 MB para 1 GB com streaming em blocos seguros e SHA-256 incremental.",
-                      "Controle Híbrido WASD + Mouse ganhou novo layout ergonômico (Pulo no polegar direito, presets Roblox / FPS / Limpo) e Editor de Layout interativo para mover, redimensionar, ocultar botões e ajustar transparência."
+                      "Editor do Controle Touch agora traz opção \"1 por 1\" ou \"Grupo\" para mover, redimensionar, mostrar/ocultar e alinhar automaticamente conjuntos inteiros (A/B/X/Y, L2+R2, L1+R1, Select+Start, L3+R3 e Analógicos E+D).",
+                      "Editor do Controle WASD + Mouse também ganhou alternância \"1 por 1\" vs \"Grupo\" e botão \"Alinhar\" para organizar Mouse (Esq+Dir), Ações (E+Q+R+F), Movimento (Pulo+Shift+Ctrl), Sistema (Esc+Tab) e Itens (Hotbar+Roda)."
                   ]
 }
