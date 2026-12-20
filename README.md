@@ -18,9 +18,9 @@ Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** 
 Confira o tamanho e o SHA-256 do APK em [ANDROID-VERSION.json](./ANDROID-VERSION.json).
 <!-- /kamihub-android -->
 
-## Novidades da v1.4.3
+## Novidades da v1.4.4
 
-Abra **Mídias** para posicionar figurinhas, prints, GIFs e vídeos curtos sobre a transmissão. No PC, também dá para colar com **Ctrl+V**. O anfitrião pode ativar **Ver no jogo** e gerenciar os envios em **Permissões**.
+Configure a **Cloudflare Realtime TURN** direto em **Sistema** (1 TB/mês grátis no Brasil) para liberar o acesso de amigos presos em CGNAT ou roteadores restritivos, mantendo a conexão **P2P Direta** com prioridade máxima e zero atraso extra para quem conecta direto.
 
 Na primeira abertura, veja as novidades ilustradas. Para consultar uma imagem ou uma dica depois, abra **Sistema → Ver Novidades da Versão**. Escolha um assunto e clique na imagem para ampliar.
 
@@ -30,7 +30,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.4.3`** · 20.4 MB · 2026-12-20 00:03 UTC
+**Versão `v1.4.4`** · 20.5 MB · 2026-12-20 05:33 UTC
 
 ### Áudio e microfone
 
@@ -76,7 +76,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 22.4 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 22.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

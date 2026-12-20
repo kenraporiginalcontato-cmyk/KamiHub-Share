@@ -1,7 +1,7 @@
 // kamibox-v1. Espelho em social_wire/kamibox.rs. Sem comandos genéricos ou dados de entrada remota.
-import { AVATAR_CATALOG } from './profile-avatar.js?v=143';
-import { blake3Hex } from './blake3-lite.js?v=143';
-import { exact, hexSize, randomId } from './room-identity.js?v=143';
+import { AVATAR_CATALOG } from './profile-avatar.js?v=144';
+import { blake3Hex } from './blake3-lite.js?v=144';
+import { exact, hexSize, randomId } from './room-identity.js?v=144';
 
 export { randomId };
 export const KAMIBOX_VERSION = 'kamibox-v1';

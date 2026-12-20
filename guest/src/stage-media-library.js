@@ -1,7 +1,7 @@
 // Favoritos por origem. Não guardamos URLs temporárias, sala nem identidade de conexão.
-import { STICKERS, validStageHash, stageAuthor } from './stage-media-overlay.js?v=143';
-import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=143';
-import { sniffStageMedia } from './stage-media-codec.js?v=143';
+import { STICKERS, validStageHash, stageAuthor } from './stage-media-overlay.js?v=144';
+import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=144';
+import { sniffStageMedia } from './stage-media-codec.js?v=144';
 
 const formats = new Map([
   ['image/gif','GIF'], ['image/webp','Imagem'], ['image/png','Imagem'],
