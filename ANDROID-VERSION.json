@@ -1,17 +1,17 @@
 {
-    "version":  "1.0.4",
-    "versionCode":  10004,
+    "version":  "1.0.5",
+    "versionCode":  10005,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T18:18:51Z",
-    "sourceCommit":  "5eefd5d86236cda6b690ace9f8f49c9c100f56df",
+    "updatedUtc":  "2026-12-20T18:56:11Z",
+    "sourceCommit":  "b51610a2f7b4ff6f5a3269fa10f3bca22a9e5029",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  2936714,
-                "sha256":  "DD5593112963736E4A73BA6BA2A2803EC46C19EC54E3A40C0697881FA3115F0A"
+                "bytes":  2944906,
+                "sha256":  "DDE7DE8CE21409FC0D0DC3D0A58522A5AA88F89C6936781EA22B4BA75BC1318A"
             },
     "changelog":  [
-                      "Novo modo Mexer no PC: controle seu computador pelo celular com 1 toque entre Cursor (trackpad) e Toque Direto (clique instantâneo).",
-                      "Zoom por pinça até 3,2x, scroll com 2 dedos, arrastar travado e teclado virtual ABNT2/US com Ctrl, Alt, Shift, Win, F1-F12 e atalhos rápidos.",
-                      "Botão Meu PC com PIN BLAKE3 direto no celular para destravar e iniciar a transmissão do seu computador à distância."
+                      "Ocultar HUD redesenhado: agora aparece só o ícone do olho e tocar na tela nunca mais reabre o HUD sozinho.",
+                      "Kami-Control 2.0: cursor local de 0 ms sincronizado 1:1 com o Windows, barra no topo sem tampar a barra de tarefas e pílula flutuante arrastável.",
+                      "Duplo clique nativo, clique direito com anel de progresso, faixa lateral de scroll com 1 dedo, zoom 4x com auto-pan e teclado Android com Colar do celular."
                   ]
 }
