@@ -1,17 +1,17 @@
 {
-    "version":  "1.0.3",
-    "versionCode":  10003,
+    "version":  "1.0.4",
+    "versionCode":  10004,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T00:03:35Z",
-    "sourceCommit":  "3696199d235cf2c31b2425d7fb97285ac1d96e33",
+    "updatedUtc":  "2026-12-20T18:18:51Z",
+    "sourceCommit":  "5eefd5d86236cda6b690ace9f8f49c9c100f56df",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  2920089,
-                "sha256":  "795642E5C9975ED4A2746EFF029868F52E644C38A225E94B72E3D042E53957A0"
+                "bytes":  2936714,
+                "sha256":  "DD5593112963736E4A73BA6BA2A2803EC46C19EC54E3A40C0697881FA3115F0A"
             },
     "changelog":  [
-                      "Abra Mídias para colocar figurinhas, imagens, GIFs e vídeos curtos na transmissão.",
-                      "Toque para posicionar, arraste com um dedo e ajuste o tamanho em tela cheia.",
-                      "Escolha uma mídia no aparelho ou cole uma imagem copiada. Os vídeos começam sem som."
+                      "Novo modo Mexer no PC: controle seu computador pelo celular com 1 toque entre Cursor (trackpad) e Toque Direto (clique instantâneo).",
+                      "Zoom por pinça até 3,2x, scroll com 2 dedos, arrastar travado e teclado virtual ABNT2/US com Ctrl, Alt, Shift, Win, F1-F12 e atalhos rápidos.",
+                      "Botão Meu PC com PIN BLAKE3 direto no celular para destravar e iniciar a transmissão do seu computador à distância."
                   ]
 }
