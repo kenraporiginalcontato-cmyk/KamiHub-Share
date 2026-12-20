@@ -1,8 +1,12 @@
 // Nenhum caminho ou endereço fornecido pelo usuário é aberto. O tipo do Blob
 // e a extensão também não são confiáveis, inclusive na área de transferência.
 const MB = 1024 ** 2;
-const MAX_BYTES = 8 * MB;
-const MAX_EDGE = 960;
+const GB = 1024 * MB;
+const MAX_BYTES = GB;
+const MAX_EDGE = 2560;
+const MAX_GIF_BYTES = 64 * MB;
+const MAX_VIDEO_SEC = 3600;
+const STREAM_VIDEO_THRESHOLD = 16 * MB;
 const INVALID = 'Mídia inválida, incompleta ou incompatível. Escolha outro arquivo.';
 
 class MediaError extends Error {}
@@ -11,8 +15,14 @@ function check(ok, message = INVALID) {
   if (!ok) throw new MediaError(message);
 }
 
+function formatSizeLimit(limit) {
+  if (limit >= GB && limit % GB === 0) return `${limit / GB} GB`;
+  if (limit >= GB) return `${(limit / GB).toFixed(1)} GB`;
+  return `${Math.round(limit / MB)} MB`;
+}
+
 function checkSize(size, limit) {
-  check(size <= limit, `O limite é de ${limit / MB} MB. Recorte ou comprima a mídia antes de enviar.`);
+  check(size <= limit, `O limite é de ${formatSizeLimit(limit)}. Recorte ou comprima a mídia antes de enviar.`);
 }
 
 function dimensions(width, height, frames = 1) {
@@ -309,8 +319,8 @@ async function videoInfo(blob, hasAudio, signal) {
       video.src = url;
     }), signal);
     const {duration, videoWidth, videoHeight} = video;
-    check(Number.isFinite(duration) && duration > 0, 'O vídeo precisa ter uma duração definida de até 30 segundos.');
-    check(duration <= 30, 'Recorte o vídeo para no máximo 30 segundos.');
+    check(Number.isFinite(duration) && duration > 0, 'O vídeo precisa ter uma duração válida.');
+    check(duration <= MAX_VIDEO_SEC, 'Recorte o vídeo para no máximo 60 minutos.');
     return {...dimensions(videoWidth, videoHeight), hasAudio, duration, mediaKind: 'video', blob, mime: blob.type};
   } finally {
     video.onerror = video.onloadedmetadata = null;
@@ -332,20 +342,18 @@ async function optimize(bitmap, original, signal) {
   }
   try {
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
-    // Na redução exata de 2:1 o filtro bilinear já combina os quatro pixels.
-    ctx.imageSmoothingQuality = scale === .5 ? 'low' : 'high';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bitmap, 0, 0, width, height);
     const encode = type => bounded(offscreen
-      ? canvas.convertToBlob({type,quality:.86})
-      : new Promise(resolve => canvas.toBlob(resolve, type, .86)), signal);
-    // Capturas de interface com pouca entropia dispensam o segundo codec.
-    // Fotos densas e 4K seguem direto para WebP, sem duas compressões.
+      ? canvas.convertToBlob({type,quality:.94})
+      : new Promise(resolve => canvas.toBlob(resolve, type, .94)), signal);
+    // Preserva PNG nítido em prints leves; fotos densas ou 4K vão em WebP 0.94 de alta fidelidade.
     let blob;
-    if (original.mime === 'image/png' && scale < 1 && scale >= .5 &&
-        original.blob.size <= 1.5 * MB) {
+    if (original.mime === 'image/png' && scale < 1 && original.blob.size <= 4 * MB) {
       blob = await encode('image/png');
     }
-    if (!blob?.size || blob.size > 250 * 1024 || blob.size >= original.blob.size) {
+    if (!blob?.size || blob.size > 2 * MB || blob.size >= original.blob.size) {
       blob = await encode('image/webp');
     }
     if (!blob || !blob.size || blob.size >= original.blob.size ||
@@ -381,22 +389,26 @@ async function inspect(input, {maxBytes = MAX_BYTES, signal} = {}, sending) {
     check(input instanceof Blob && input.size > 0, 'Escolha um arquivo de imagem ou vídeo.');
     check(Number.isSafeInteger(maxBytes) && maxBytes > 0, 'O limite de mídia da sala é inválido.');
     const limit = Math.min(MAX_BYTES, maxBytes);
-    // Um print 4K pode exceder o teto de rede antes da redução local.
-    checkSize(input.size, sending ? 32 * MB : limit);
-    // Um único acesso ao Blob para prints e arquivos que já cabem na sala.
-    const bytes = input.size <= limit ? await bounded(input.arrayBuffer(), signal) : null;
-    const mime = sniffStageMedia(bytes ?? await bounded(input.slice(0, 16).arrayBuffer(), signal));
+    checkSize(input.size, limit);
+    // Evita carregar vídeos grandes (até 1 GB) em RAM só para checar assinatura.
+    const bytes = input.size <= STREAM_VIDEO_THRESHOLD ? await bounded(input.arrayBuffer(), signal) : null;
+    const mime = sniffStageMedia(bytes ?? await bounded(input.slice(0, 64).arrayBuffer(), signal));
     check(mime && mime !== 'image/bmp', 'Formato inválido. Use PNG, JPEG, GIF, WebP, MP4 ou WebM.');
     const video = mime.startsWith('video/');
     if (video) checkSize(input.size, limit);
-    if (mime === 'image/gif') checkSize(input.size, Math.min(limit, 4 * MB));
+    if (mime === 'image/gif') checkSize(input.size, Math.min(limit, MAX_GIF_BYTES));
     const blob = input.type === mime ? input : input.slice(0, input.size, mime);
-    const buffer = bytes ?? await bounded(blob.arrayBuffer(), signal);
-    const b = new Uint8Array(buffer), view = new DataView(buffer);
     if (video) {
+      if (blob.size > STREAM_VIDEO_THRESHOLD) {
+        return await videoInfo(blob, true, signal);
+      }
+      const buffer = bytes ?? await bounded(blob.arrayBuffer(), signal);
+      const b = new Uint8Array(buffer), view = new DataView(buffer);
       const audio = mime === 'video/mp4' ? mp4Audio(b, view) : webmAudio(b);
       return await videoInfo(blob, audio, signal);
     }
+    const buffer = bytes ?? await bounded(blob.arrayBuffer(), signal);
+    const b = new Uint8Array(buffer), view = new DataView(buffer);
     const {chunks, ...info} = imageReaders[mime](b, view);
     // Só o remetente pode antecipar o decode nativo de um print estático
     // após validar toda a estrutura e dimensões. Nunca exiba bytes antes
@@ -424,7 +436,7 @@ async function inspect(input, {maxBytes = MAX_BYTES, signal} = {}, sending) {
         const height = bitmap.displayHeight ?? bitmap.height;
         result = {...result, ...dimensions(width, height), animated: info.animated};
         if (sending && !info.animated && mediaKind === 'image' &&
-            (Math.max(width, height) > MAX_EDGE || blob.size >= 500 * 1024 || blob.size > limit)) {
+            (Math.max(width, height) > MAX_EDGE || blob.size > limit)) {
           result = await optimize(bitmap, result, signal);
         }
       } finally {
@@ -487,7 +499,7 @@ export async function prepareStageMedia(blob, options = {}) {
   const {signal, maxBytes} = options;
   if (signal?.aborted) throw canceled();
   if (!(blob instanceof Blob) || blob.type !== 'image/png' ||
-      blob.size < 256 * 1024 || blob.size > 32 * MB || !warmStagePrint()) {
+      blob.size < 256 * 1024 || blob.size > 64 * MB || !warmStagePrint()) {
     return inspect(blob,options,true);
   }
   clearTimeout(idle);

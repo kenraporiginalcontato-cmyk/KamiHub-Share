@@ -1,8 +1,8 @@
-import { PROFILE_STORE } from './pad-layout.js?v=151';
-import { DEFAULT_AVATAR_ID } from './profile-avatar.js?v=151';
-import { artworkKeys, validProfile } from './profile-backup-schema.js?v=151';
-import { STUDIO_KEY, defaultStudio, migrateStudio, readStudio, validStudio } from './social-profile.js?v=151';
-import { species } from './wardrobe-view.js?v=151';
+import { PROFILE_STORE } from './pad-layout.js?v=152';
+import { DEFAULT_AVATAR_ID } from './profile-avatar.js?v=152';
+import { artworkKeys, validProfile } from './profile-backup-schema.js?v=152';
+import { STUDIO_KEY, defaultStudio, migrateStudio, readStudio, validStudio } from './social-profile.js?v=152';
+import { species } from './wardrobe-view.js?v=152';
 
 export const MAX_PROFILE_BYTES = 2 * 1024 * 1024;
 export const PROFILE_NAME_KEY = 'kamihub.guest.name';

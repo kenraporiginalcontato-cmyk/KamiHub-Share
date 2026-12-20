@@ -59,6 +59,10 @@
   pointer-events: none;
 }
 
+.stage-media-frame > .stage-media-content {
+  image-rendering: auto;
+}
+
 .stage-media-frame { overflow: hidden; }
 .stage-media-card > .stage-media-frame { animation: stage-media-pop 135ms steps(5); }
 .stage-media-sprite {

@@ -2,8 +2,8 @@
 // autorização de cada ação pertencem ao StageMediaControl da sala.
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=151';
-import { getStageStickers } from './stage-media-tray.js?v=151';
+} from './stage-media-overlay.js?v=152';
+import { getStageStickers } from './stage-media-tray.js?v=152';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
@@ -73,11 +73,14 @@ function mountMedia(parent, {packId, blob}, onNotice) {
   // deixe o decodificador nativo cuidar da animação ao retomar.
   function freeze() {
     if (!paused || still || !el.naturalWidth) return;
-    const scale = Math.min(1, 960 / Math.max(el.naturalWidth, el.naturalHeight));
+    const scale = Math.min(1, 2560 / Math.max(el.naturalWidth, el.naturalHeight));
     still = child(frame, 'canvas', 'stage-media-content');
     still.width = Math.max(1, Math.round(el.naturalWidth * scale));
     still.height = Math.max(1, Math.round(el.naturalHeight * scale));
-    still.getContext('2d').drawImage(el, 0, 0, still.width, still.height);
+    const ctx = still.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(el, 0, 0, still.width, still.height);
     el.hidden = true;
   }
   if (!isVideo) el.onload = freeze;

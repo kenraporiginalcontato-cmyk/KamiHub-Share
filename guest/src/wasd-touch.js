@@ -1,12 +1,12 @@
-// KamiHub v1.5.0 • Controle Híbrido WASD + Mouse no Touch (Câmera 3D + Inventário).
+// KamiHub v1.5.2 • Controle Híbrido WASD + Mouse no Touch com Editor de Layout Completo.
 // Zero manipulação insegura de markup: DOM 100% construído via createElement/textContent.
-// Funções puras (scancodes, analógico 8 direções + auto-sprint e diff de teclas) testáveis em Node.
+// Funções puras (scancodes, analógico 8 direções, diff de teclas e normalização de layout) testáveis em Node.
 
 import {
   CODE_TO_SCANCODE,
   computeTrackpadDelta,
   mapTouchToHostNorm,
-} from './remote-desk-input.js?v=151';
+} from './remote-desk-input.js?v=152';
 
 export const WASD_STORAGE_KEY = 'kh.wasd.touch.1';
 const MOVE_COALESCE_MS = 8;
@@ -36,11 +36,142 @@ export const WASD_SCANCODES = Object.freeze({
 
 const HOTBAR_KEYS = Object.freeze(['1', '2', '3', '4', '5']);
 
+export const WASD_WIDGET_IDS = Object.freeze([
+  'stick', 'Space', 'Left', 'Right', 'E', 'Shift', 'Ctrl', 'Q', 'R', 'F', 'Esc', 'Tab', 'hotbar', 'wheel',
+]);
+
+const WIDGET_LABELS = Object.freeze({
+  stick: 'Analógico WASD',
+  Space: 'Pulo (Espaço)',
+  Left: 'Clique Esq',
+  Right: 'Clique Dir',
+  E: 'Tecla E',
+  Shift: 'Shift',
+  Ctrl: 'Ctrl',
+  Q: 'Tecla Q',
+  R: 'Tecla R',
+  F: 'Tecla F',
+  Esc: 'Esc',
+  Tab: 'Tab',
+  hotbar: 'Hotbar 1-5',
+  wheel: 'Roda Mouse',
+});
+
+function freezePreset(preset) {
+  const widgets = {};
+  for (const id of WASD_WIDGET_IDS) {
+    widgets[id] = Object.freeze({ ...preset.widgets[id] });
+  }
+  return Object.freeze({
+    id: preset.id,
+    label: preset.label,
+    opacity: preset.opacity,
+    widgets: Object.freeze(widgets),
+  });
+}
+
+// Presets ergonômicos inspirados em controles mobile nativos (Roblox / FPS / Limpo).
+export const WASD_LAYOUT_PRESETS = Object.freeze({
+  roblox: freezePreset({
+    id: 'roblox',
+    label: 'Roblox',
+    opacity: 0.86,
+    widgets: {
+      stick:  { x: 15, y: 72, scale: 1.05, visible: true },
+      Space:  { x: 89, y: 79, scale: 1.18, visible: true },
+      Left:   { x: 76, y: 65, scale: 1.0,  visible: true },
+      Right:  { x: 79, y: 44, scale: 0.9,  visible: true },
+      E:      { x: 90, y: 56, scale: 1.0,  visible: true },
+      Shift:  { x: 67, y: 82, scale: 0.95, visible: true },
+      Ctrl:   { x: 29, y: 84, scale: 0.9,  visible: false },
+      Q:      { x: 29, y: 62, scale: 0.9,  visible: false },
+      R:      { x: 74, y: 84, scale: 0.9,  visible: false },
+      F:      { x: 90, y: 36, scale: 0.9,  visible: false },
+      Esc:    { x: 7,  y: 25, scale: 0.88, visible: true },
+      Tab:    { x: 7,  y: 36, scale: 0.88, visible: true },
+      hotbar: { x: 45, y: 90, scale: 0.92, visible: true },
+      wheel:  { x: 93, y: 27, scale: 0.88, visible: false },
+    },
+  }),
+  fps: freezePreset({
+    id: 'fps',
+    label: 'FPS',
+    opacity: 0.86,
+    widgets: {
+      stick:  { x: 15, y: 72, scale: 1.05, visible: true },
+      Left:   { x: 88, y: 73, scale: 1.15, visible: true },
+      Right:  { x: 75, y: 55, scale: 1.04, visible: true },
+      Space:  { x: 89, y: 49, scale: 1.0,  visible: true },
+      R:      { x: 75, y: 80, scale: 0.95, visible: true },
+      E:      { x: 64, y: 68, scale: 0.95, visible: true },
+      F:      { x: 64, y: 50, scale: 0.9,  visible: true },
+      Q:      { x: 29, y: 56, scale: 0.9,  visible: true },
+      Shift:  { x: 9,  y: 45, scale: 0.92, visible: true },
+      Ctrl:   { x: 29, y: 83, scale: 0.92, visible: true },
+      Esc:    { x: 7,  y: 25, scale: 0.88, visible: true },
+      Tab:    { x: 7,  y: 36, scale: 0.88, visible: true },
+      hotbar: { x: 49, y: 90, scale: 0.9,  visible: true },
+      wheel:  { x: 93, y: 27, scale: 0.88, visible: true },
+    },
+  }),
+  clean: freezePreset({
+    id: 'clean',
+    label: 'Limpo',
+    opacity: 0.8,
+    widgets: {
+      stick:  { x: 15, y: 73, scale: 1.05, visible: true },
+      Space:  { x: 89, y: 79, scale: 1.15, visible: true },
+      Left:   { x: 76, y: 76, scale: 0.98, visible: true },
+      Right:  { x: 79, y: 52, scale: 0.9,  visible: false },
+      E:      { x: 89, y: 56, scale: 0.98, visible: true },
+      Shift:  { x: 66, y: 83, scale: 0.92, visible: false },
+      Ctrl:   { x: 29, y: 84, scale: 0.9,  visible: false },
+      Q:      { x: 29, y: 62, scale: 0.9,  visible: false },
+      R:      { x: 74, y: 84, scale: 0.9,  visible: false },
+      F:      { x: 90, y: 36, scale: 0.9,  visible: false },
+      Esc:    { x: 7,  y: 25, scale: 0.86, visible: true },
+      Tab:    { x: 16, y: 25, scale: 0.86, visible: false },
+      hotbar: { x: 45, y: 90, scale: 0.9,  visible: false },
+      wheel:  { x: 93, y: 27, scale: 0.88, visible: false },
+    },
+  }),
+});
+
+const clampNum = (v, lo, hi, fallback) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(lo, Math.min(hi, n));
+};
+
 /**
- * Resolve o par `[scancode, extended]` para teclas WASD, teclas rápidas ou hotbar `1..5`.
- * @param {string} keyId
- * @returns {readonly [number, boolean] | null}
+ * Normaliza um layout customizado garantindo coordenadas válidas (%), escala (0.6..1.6),
+ * visibilidade booleana e opacidade (0.3..1.0) a partir de um preset base.
+ * @param {object | null | undefined} raw
+ * @param {string} [presetId]
  */
+export function normalizeWasdLayout(raw, presetId = 'roblox') {
+  const resolvedPreset = Object.hasOwn(WASD_LAYOUT_PRESETS, raw?.preset)
+    ? raw.preset
+    : Object.hasOwn(WASD_LAYOUT_PRESETS, presetId)
+      ? presetId
+      : 'roblox';
+  const base = WASD_LAYOUT_PRESETS[resolvedPreset];
+  const opacity = Math.round(clampNum(raw?.opacity, 0.3, 1.0, base.opacity) * 100) / 100;
+  const rawWidgets = raw?.widgets && typeof raw.widgets === 'object' ? raw.widgets : {};
+  const widgets = {};
+  for (const id of WASD_WIDGET_IDS) {
+    const def = base.widgets[id];
+    const w = rawWidgets[id] && typeof rawWidgets[id] === 'object' ? rawWidgets[id] : {};
+    widgets[id] = {
+      x: Math.round(clampNum(w.x, 4, 96, def.x) * 2) / 2,
+      y: Math.round(clampNum(w.y, 12, 95, def.y) * 2) / 2,
+      scale: Math.round(clampNum(w.scale, 0.6, 1.6, def.scale) * 20) / 20,
+      visible: typeof w.visible === 'boolean' ? w.visible : def.visible,
+    };
+  }
+  return { preset: resolvedPreset, opacity, widgets };
+}
+
 export function resolveWasdScancode(keyId) {
   if (typeof keyId !== 'string' || !keyId) return null;
   if (Object.hasOwn(WASD_SCANCODES, keyId)) return WASD_SCANCODES[keyId];
@@ -53,11 +184,6 @@ export function resolveWasdScancode(keyId) {
   return null;
 }
 
-/**
- * Constrói um evento `KeyScan` compatível com `native_hid.rs` / Win32 SendInput.
- * @param {string} keyId
- * @param {boolean} pressed
- */
 export function makeKeyScanEvent(keyId, pressed) {
   const scan = resolveWasdScancode(keyId);
   if (!scan) return null;
@@ -70,16 +196,6 @@ export function makeKeyScanEvent(keyId, pressed) {
   };
 }
 
-/**
- * Converte um vetor normalizado de analógico `(nx, ny)` em `[-1..1]`
- * (`ny < 0` = cima = W, `ny > 0` = baixo = S) para o estado booleano `{ W, A, S, D, Shift }`
- * com diagonais limpas em 8 direções (SOCD garantido) e auto-sprint na borda externa.
- *
- * @param {number} nx
- * @param {number} ny
- * @param {{ deadzone?: number, sprintThreshold?: number }} [opts]
- * @returns {{ W: boolean, A: boolean, S: boolean, D: boolean, Shift: boolean }}
- */
 export function stickVectorToWasd(
   nx,
   ny,
@@ -93,59 +209,33 @@ export function stickVectorToWasd(
   if (mag < dz || mag < 1e-6) {
     return { W: false, A: false, S: false, D: false, Shift: false };
   }
-
   const ux = nx / mag;
   const uy = ny / mag;
-
   const W = uy < -SIN_22_5;
   const S = uy > SIN_22_5;
   const A = ux < -SIN_22_5;
   const D = ux > SIN_22_5;
-
   const sprintCutoff = Number.isFinite(sprintThreshold)
     ? Math.max(dz, sprintThreshold)
     : Infinity;
   const Shift = mag >= sprintCutoff;
-
   return { W, A, S, D, Shift };
 }
 
-/**
- * Compara o conjunto de teclas atualmente pressionadas (`prevSet`) com o mapa desejado (`nextMap`)
- * e retorna apenas as transições reais `{ press, release }`, sem mutar os argumentos.
- *
- * @param {Iterable<string>|null|undefined} prevSet
- * @param {Record<string, boolean>|Map<string, boolean>|Set<string>|null|undefined} nextMap
- * @returns {{ press: string[], release: string[] }}
- */
 export function diffHeldKeys(prevSet, nextMap) {
   const prev = prevSet instanceof Set ? prevSet : new Set(prevSet || []);
   const nextActive = new Set();
-
   if (nextMap instanceof Set) {
-    for (const k of nextMap) {
-      if (typeof k === 'string' && k) nextActive.add(k);
-    }
+    for (const k of nextMap) if (typeof k === 'string' && k) nextActive.add(k);
   } else if (nextMap instanceof Map) {
-    for (const [k, on] of nextMap.entries()) {
-      if (on && typeof k === 'string' && k) nextActive.add(k);
-    }
+    for (const [k, on] of nextMap.entries()) if (on && typeof k === 'string' && k) nextActive.add(k);
   } else if (nextMap && typeof nextMap === 'object') {
-    for (const [k, on] of Object.entries(nextMap)) {
-      if (on) nextActive.add(k);
-    }
+    for (const [k, on] of Object.entries(nextMap)) if (on) nextActive.add(k);
   }
-
   const press = [];
   const release = [];
-
-  for (const k of nextActive) {
-    if (!prev.has(k)) press.push(k);
-  }
-  for (const k of prev) {
-    if (!nextActive.has(k)) release.push(k);
-  }
-
+  for (const k of nextActive) if (!prev.has(k)) press.push(k);
+  for (const k of prev) if (!nextActive.has(k)) release.push(k);
   return { press, release };
 }
 
@@ -156,7 +246,12 @@ export function normalizeWasdMode(raw) {
 }
 
 function loadPrefs() {
-  const defaults = { mode: 'orbit', autoSprint: true, sensIdx: 1 };
+  const defaults = {
+    mode: 'orbit',
+    autoSprint: true,
+    sensIdx: 1,
+    layout: normalizeWasdLayout(null, 'roblox'),
+  };
   try {
     const raw = localStorage.getItem(WASD_STORAGE_KEY);
     if (!raw) return defaults;
@@ -165,7 +260,8 @@ function loadPrefs() {
     const autoSprint = typeof parsed?.autoSprint === 'boolean' ? parsed.autoSprint : true;
     const idx = Number(parsed?.sensIdx);
     const sensIdx = Number.isInteger(idx) && idx >= 0 && idx < WASD_SENSITIVITIES.length ? idx : 1;
-    return { mode, autoSprint, sensIdx };
+    const layout = normalizeWasdLayout(parsed?.layout, parsed?.layout?.preset || 'roblox');
+    return { mode, autoSprint, sensIdx, layout };
   } catch {
     return defaults;
   }
@@ -183,19 +279,6 @@ function vibrate(ms = 8) {
   } catch {}
 }
 
-/**
- * Monta o overlay 16-bit de Controle Híbrido WASD + Mouse sobre o palco do vídeo.
- *
- * @param {{
- *   stage: HTMLElement | null,
- *   getVideo?: () => HTMLVideoElement | null,
- *   getFitMode?: () => string,
- *   getCropRect?: () => { x: number, y: number, w: number, h: number } | null,
- *   getClient?: () => { sendInputEvent?: (ev: object) => boolean, releaseAllInputs?: () => number } | null,
- *   onActiveChanged?: (active: boolean) => void,
- *   showToast?: (msg: string, isError?: boolean) => void,
- * }} opts
- */
 export function createWasdTouch({
   stage,
   getVideo = () => null,
@@ -206,27 +289,27 @@ export function createWasdTouch({
   showToast = () => {},
 } = {}) {
   const prefs = loadPrefs();
-  let grant = null; // { mouse: boolean, keyboard: boolean } | null
+  let grant = null;
   let active = false;
-  let mode = prefs.mode; // 'camera' | 'inventory'
+  let editing = false;
+  let selectedWidgetId = 'Space';
+  let mode = prefs.mode;
   let autoSprint = prefs.autoSprint;
   let sensIdx = prefs.sensIdx;
+  let layout = prefs.layout;
   let activeHotbar = '1';
 
-  // Estado real transmitido ao host (fonte única de verdade para fail-safe!)
   const transmittedKeys = new Set();
-  const transmittedMouse = new Set(); // 'Left' | 'Right'
+  const transmittedMouse = new Set();
 
-  // Fontes independentes de teclas seguradas (evita soltar Shift do botão ao soltar o analógico)
   let stickKeys = { W: false, A: false, S: false, D: false, Shift: false };
-  const buttonKeyPointers = new Map(); // pointerId -> { keyId, btnEl }
-  const mouseBtnPointers = new Map(); // pointerId -> { button: 'Left'|'Right', btnEl }
+  const buttonKeyPointers = new Map();
+  const mouseBtnPointers = new Map();
 
-  // Estado do analógico virtual esquerdo
-  let stickPointer = null; // { id, cx, cy, maxR, baseEl }
+  let stickPointer = null;
+  let lookPointer = null;
+  let editDrag = null; // { id, pointerId, startX, startY, startPctX, startPctY, rect }
 
-  // Estado do lookpad direito + coalescência 8 ms
-  let lookPointer = null; // { id, startX, startY, lastX, lastY, lastT, moved, invDragging }
   let accumRelDx = 0;
   let accumRelDy = 0;
   let relFlushTimer = null;
@@ -235,6 +318,10 @@ export function createWasdTouch({
   let pendingAbsNorm = null;
   let absFlushTimer = null;
   let lastAbsSentAt = 0;
+
+  function persist() {
+    savePrefs({ mode, autoSprint, sensIdx, layout });
+  }
 
   // -------------------- Envio HID seguro --------------------
 
@@ -245,7 +332,7 @@ export function createWasdTouch({
   }
 
   function sendKeyEdge(keyId, pressed) {
-    if (pressed && !grant?.keyboard) return false;
+    if (pressed && (!grant?.keyboard || editing)) return false;
     const ev = makeKeyScanEvent(keyId, pressed);
     if (!ev) return false;
     const ok = sendHid(ev);
@@ -258,7 +345,7 @@ export function createWasdTouch({
   }
 
   function sendMouseButtonEdge(button, pressed) {
-    if (pressed && !grant?.mouse) return false;
+    if (pressed && (!grant?.mouse || editing)) return false;
     if (pressed && transmittedMouse.has(button)) return true;
     if (!pressed && !transmittedMouse.has(button)) return false;
     const ok = sendHid({ MouseButton: { button, pressed: Boolean(pressed) } });
@@ -272,12 +359,8 @@ export function createWasdTouch({
 
   function syncCombinedKeys() {
     const desired = {};
-    for (const [k, on] of Object.entries(stickKeys)) {
-      if (on) desired[k] = true;
-    }
-    for (const { keyId } of buttonKeyPointers.values()) {
-      desired[keyId] = true;
-    }
+    for (const [k, on] of Object.entries(stickKeys)) if (on) desired[k] = true;
+    for (const { keyId } of buttonKeyPointers.values()) desired[keyId] = true;
     const { press, release } = diffHeldKeys(transmittedKeys, desired);
     for (const k of release) sendKeyEdge(k, false);
     for (const k of press) sendKeyEdge(k, true);
@@ -299,7 +382,7 @@ export function createWasdTouch({
       clearTimeout(relFlushTimer);
       relFlushTimer = null;
     }
-    if (!grant?.mouse || !active) {
+    if (!grant?.mouse || !active || editing) {
       accumRelDx = 0;
       accumRelDy = 0;
       return;
@@ -314,7 +397,7 @@ export function createWasdTouch({
   }
 
   function queueMouseMoveRel(dxFloat, dyFloat) {
-    if (!grant?.mouse || !active) return;
+    if (!grant?.mouse || !active || editing) return;
     accumRelDx += dxFloat;
     accumRelDy += dyFloat;
     const now = performance.now();
@@ -333,7 +416,7 @@ export function createWasdTouch({
       clearTimeout(absFlushTimer);
       absFlushTimer = null;
     }
-    if (!pendingAbsNorm || !grant?.mouse || !active) {
+    if (!pendingAbsNorm || !grant?.mouse || !active || editing) {
       pendingAbsNorm = null;
       return;
     }
@@ -344,7 +427,7 @@ export function createWasdTouch({
   }
 
   function queueMouseMoveAbs(norm, immediate = false) {
-    if (!norm || !grant?.mouse || !active) return;
+    if (!norm || !grant?.mouse || !active || editing) return;
     if (immediate) {
       pendingAbsNorm = norm;
       flushMouseMoveAbs();
@@ -363,7 +446,7 @@ export function createWasdTouch({
   }
 
   function sendWheel(deltaY) {
-    if (!grant?.mouse || !active) return;
+    if (!grant?.mouse || !active || editing) return;
     const cy = Math.max(-600, Math.min(600, Math.round(deltaY)));
     if (!cy) return;
     sendHid({ MouseWheel: { delta_x: 0, delta_y: cy } });
@@ -400,7 +483,27 @@ export function createWasdTouch({
   overlay.hidden = true;
   overlay.setAttribute('aria-label', 'Controle Híbrido WASD e Mouse por toque');
 
-  // 1. Barra compacta no topo (left: 56px p/ não tampar o ícone do olho)
+  // Camada de grade do modo edição
+  const editGrid = document.createElement('div');
+  editGrid.className = 'wt-edit-grid';
+  editGrid.hidden = true;
+
+  // Superfície de câmera / toque cobrindo toda a tela por baixo dos botões flutuantes
+  const lookpad = document.createElement('div');
+  lookpad.id = 'wt-lookpad';
+  lookpad.className = 'wt-lookpad';
+  lookpad.setAttribute('aria-label', 'Área de visão e mira por toque');
+
+  const lookHint = document.createElement('span');
+  lookHint.className = 'wt-look-hint';
+  lookHint.textContent = '🔄 ARRASTE P/ GIRAR CÂMERA';
+  lookpad.append(lookHint);
+
+  // Camada de widgets posicionáveis em %
+  const widgetLayer = document.createElement('div');
+  widgetLayer.className = 'wt-widget-layer';
+
+  // Barra compacta no topo (left: 56px p/ não tampar o ícone do olho)
   const topbar = document.createElement('div');
   topbar.className = 'wt-topbar';
 
@@ -444,6 +547,13 @@ export function createWasdTouch({
   sensBtn.className = 'wt-top-btn';
   sensBtn.textContent = 'Sens: Normal';
 
+  const editLayoutBtn = document.createElement('button');
+  editLayoutBtn.id = 'wt-edit-layout-btn';
+  editLayoutBtn.type = 'button';
+  editLayoutBtn.className = 'wt-top-btn is-edit';
+  editLayoutBtn.textContent = '✎ Editar';
+  editLayoutBtn.title = 'Mover, redimensionar, ocultar botões ou trocar preset';
+
   const exitBtn = document.createElement('button');
   exitBtn.id = 'wt-exit-btn';
   exitBtn.type = 'button';
@@ -456,20 +566,203 @@ export function createWasdTouch({
 
   const topGroupRight = document.createElement('div');
   topGroupRight.className = 'wt-top-group';
-  topGroupRight.append(exitBtn);
+  topGroupRight.append(editLayoutBtn, exitBtn);
 
   topbar.append(topGroupLeft, topGroupRight);
 
-  // 2. Zona Esquerda: Analógico Virtual WASD + Teclas Rápidas
-  const leftZone = document.createElement('div');
-  leftZone.className = 'wt-left-zone';
+  // -------------------- Dock do Editor de Layout --------------------
 
-  const stickSurface = document.createElement('div');
-  stickSurface.className = 'wt-stick-surface';
-  stickSurface.setAttribute('aria-label', 'Analógico virtual WASD');
+  const editorDock = document.createElement('div');
+  editorDock.id = 'wt-editor-dock';
+  editorDock.className = 'wt-editor-dock';
+  editorDock.hidden = true;
+  editorDock.addEventListener('pointerdown', (e) => e.stopPropagation());
 
+  const dockRowTop = document.createElement('div');
+  dockRowTop.className = 'wt-ed-row';
+
+  const presetGroup = document.createElement('div');
+  presetGroup.className = 'wt-ed-group';
+  const presetLabel = document.createElement('span');
+  presetLabel.className = 'wt-ed-lbl';
+  presetLabel.textContent = 'Preset:';
+  presetGroup.append(presetLabel);
+
+  const presetBtns = new Map();
+  for (const preset of Object.values(WASD_LAYOUT_PRESETS)) {
+    const pb = document.createElement('button');
+    pb.type = 'button';
+    pb.className = 'wt-ed-btn';
+    pb.textContent = preset.label;
+    pb.dataset.preset = preset.id;
+    pb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      layout = normalizeWasdLayout(null, preset.id);
+      if (!layout.widgets[selectedWidgetId]?.visible) {
+        selectedWidgetId = WASD_WIDGET_IDS.find((id) => layout.widgets[id].visible) || 'stick';
+      }
+      persist();
+      applyLayoutToDom();
+      refreshEditorDock();
+      showToast(`Layout "${preset.label}" aplicado!`);
+    });
+    presetBtns.set(preset.id, pb);
+    presetGroup.append(pb);
+  }
+
+  const actionsEdGroup = document.createElement('div');
+  actionsEdGroup.className = 'wt-ed-group';
+
+  const resetEdBtn = document.createElement('button');
+  resetEdBtn.type = 'button';
+  resetEdBtn.className = 'wt-ed-btn';
+  resetEdBtn.textContent = '↺ Resetar';
+  resetEdBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    layout = normalizeWasdLayout(null, layout.preset);
+    persist();
+    applyLayoutToDom();
+    refreshEditorDock();
+    showToast('Layout restaurado ao padrão do preset.');
+  });
+
+  const saveEdBtn = document.createElement('button');
+  saveEdBtn.id = 'wt-editor-save';
+  saveEdBtn.type = 'button';
+  saveEdBtn.className = 'wt-ed-btn is-save';
+  saveEdBtn.textContent = '✓ Salvar';
+  saveEdBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setEditing(false);
+    showToast('✓ Layout WASD salvo!');
+  });
+
+  actionsEdGroup.append(resetEdBtn, saveEdBtn);
+  dockRowTop.append(presetGroup, actionsEdGroup);
+
+  const dockRowMid = document.createElement('div');
+  dockRowMid.className = 'wt-ed-row';
+
+  const selName = document.createElement('span');
+  selName.className = 'wt-ed-selected-name';
+  selName.textContent = 'Pulo (Espaço)';
+
+  const sizeGroup = document.createElement('div');
+  sizeGroup.className = 'wt-ed-group';
+  const sizeDownBtn = document.createElement('button');
+  sizeDownBtn.type = 'button';
+  sizeDownBtn.className = 'wt-ed-btn';
+  sizeDownBtn.textContent = '−';
+  sizeDownBtn.title = 'Diminuir botão selecionado';
+
+  const sizeVal = document.createElement('span');
+  sizeVal.className = 'wt-ed-val';
+  sizeVal.textContent = 'Tam 100%';
+
+  const sizeUpBtn = document.createElement('button');
+  sizeUpBtn.type = 'button';
+  sizeUpBtn.className = 'wt-ed-btn';
+  sizeUpBtn.textContent = '+';
+  sizeUpBtn.title = 'Aumentar botão selecionado';
+
+  const hideSelBtn = document.createElement('button');
+  hideSelBtn.type = 'button';
+  hideSelBtn.className = 'wt-ed-btn is-warn';
+  hideSelBtn.textContent = 'Ocultar';
+
+  sizeGroup.append(sizeDownBtn, sizeVal, sizeUpBtn, hideSelBtn);
+
+  const opGroup = document.createElement('div');
+  opGroup.className = 'wt-ed-group';
+  const opDownBtn = document.createElement('button');
+  opDownBtn.type = 'button';
+  opDownBtn.className = 'wt-ed-btn';
+  opDownBtn.textContent = '−';
+  opDownBtn.title = 'Mais transparente';
+
+  const opVal = document.createElement('span');
+  opVal.className = 'wt-ed-val';
+  opVal.textContent = 'Opac 86%';
+
+  const opUpBtn = document.createElement('button');
+  opUpBtn.type = 'button';
+  opUpBtn.className = 'wt-ed-btn';
+  opUpBtn.textContent = '+';
+  opUpBtn.title = 'Mais visível';
+
+  opGroup.append(opDownBtn, opVal, opUpBtn);
+  dockRowMid.append(selName, sizeGroup, opGroup);
+
+  const hiddenRow = document.createElement('div');
+  hiddenRow.className = 'wt-ed-hidden-row';
+  hiddenRow.hidden = true;
+
+  editorDock.append(dockRowTop, dockRowMid, hiddenRow);
+
+  // -------------------- Fábrica de Widgets Posicionáveis --------------------
+
+  const widgetEls = new Map(); // id -> { wrap, grantType: 'keyboard'|'mouse' }
+
+  function registerWidget(id, contentEl, grantType) {
+    const wrap = document.createElement('div');
+    wrap.className = `wt-widget is-w-${id.toLowerCase()}`;
+    wrap.dataset.widgetId = id;
+    wrap.append(contentEl);
+
+    // Captura arraste/seleção em modo Edição ANTES dos controles normais
+    wrap.addEventListener('pointerdown', (e) => {
+      if (!editing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selectedWidgetId = id;
+      const rect = overlay.getBoundingClientRect();
+      const cfg = layout.widgets[id];
+      editDrag = {
+        id,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startPctX: cfg.x,
+        startPctY: cfg.y,
+        rect,
+      };
+      wrap.setPointerCapture?.(e.pointerId);
+      wrap.classList.add('is-dragging-edit');
+      refreshEditorSelection();
+    }, true);
+
+    wrap.addEventListener('pointermove', (e) => {
+      if (!editing || !editDrag || editDrag.id !== id || editDrag.pointerId !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dxPct = ((e.clientX - editDrag.startX) / Math.max(1, editDrag.rect.width)) * 100;
+      const dyPct = ((e.clientY - editDrag.startY) / Math.max(1, editDrag.rect.height)) * 100;
+      const cfg = layout.widgets[id];
+      cfg.x = Math.round(clampNum(editDrag.startPctX + dxPct, 4, 96, cfg.x) * 2) / 2;
+      cfg.y = Math.round(clampNum(editDrag.startPctY + dyPct, 12, 95, cfg.y) * 2) / 2;
+      applySingleWidgetStyle(id);
+    }, true);
+
+    function finishEditDrag(e) {
+      if (!editDrag || editDrag.id !== id || editDrag.pointerId !== e.pointerId) return;
+      editDrag = null;
+      wrap.classList.remove('is-dragging-edit');
+      persist();
+    }
+
+    wrap.addEventListener('pointerup', finishEditDrag, true);
+    wrap.addEventListener('lostpointercapture', finishEditDrag, true);
+    wrap.addEventListener('pointercancel', finishEditDrag, true);
+
+    widgetLayer.append(wrap);
+    widgetEls.set(id, { wrap, grantType });
+    return wrap;
+  }
+
+  // 1. Analógico Virtual WASD
   const stickBase = document.createElement('div');
   stickBase.className = 'wt-stick-base';
+  stickBase.setAttribute('aria-label', 'Analógico virtual WASD');
 
   const sprintRing = document.createElement('div');
   sprintRing.className = 'wt-sprint-ring';
@@ -491,18 +784,9 @@ export function createWasdTouch({
   stickKnob.className = 'wt-stick-knob';
 
   stickBase.append(sprintRing, stickKnob);
-  stickSurface.append(stickBase);
+  registerWidget('stick', stickBase, 'keyboard');
 
-  // Teclas auxiliares superiores esquerdas (Esc / Tab)
-  const leftSysRow = document.createElement('div');
-  leftSysRow.className = 'wt-left-sys';
-
-  // Teclas de polegar ao lado do analógico (Shift, Ctrl, Espaço)
-  const leftThumbCol = document.createElement('div');
-  leftThumbCol.className = 'wt-left-thumb-keys';
-
-  const keyButtons = [];
-
+  // 2. Helpers de botões de teclado e mouse
   function createHoldKeyBtn(label, keyId, cls = 'wt-key-btn') {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -512,7 +796,7 @@ export function createWasdTouch({
     btn.setAttribute('aria-label', `Tecla ${label}`);
 
     btn.addEventListener('pointerdown', (e) => {
-      if (!active) return;
+      if (!active || editing) return;
       e.preventDefault();
       e.stopPropagation();
       btn.setPointerCapture?.(e.pointerId);
@@ -541,8 +825,6 @@ export function createWasdTouch({
       e.stopPropagation();
       releaseAll();
     });
-
-    keyButtons.push({ btn, keyId });
     return btn;
   }
 
@@ -554,7 +836,7 @@ export function createWasdTouch({
     btn.dataset.mouseBtn = mouseBtn;
 
     btn.addEventListener('pointerdown', (e) => {
-      if (!active) return;
+      if (!active || editing) return;
       e.preventDefault();
       e.stopPropagation();
       btn.setPointerCapture?.(e.pointerId);
@@ -579,74 +861,36 @@ export function createWasdTouch({
       e.stopPropagation();
       releaseAll();
     });
-
     return btn;
   }
 
-  leftSysRow.append(
-    createHoldKeyBtn('Esc', 'Esc', 'wt-key-btn is-mini'),
-    createHoldKeyBtn('Tab', 'Tab', 'wt-key-btn is-mini'),
-  );
+  // Registro individual de todos os controles posicionáveis
+  registerWidget('Space', createHoldKeyBtn('⬆ Pulo', 'Space', 'wt-key-btn is-space'), 'keyboard');
+  registerWidget('Left', createHoldMouseBtn('🔥 Esq', 'Left', 'wt-mouse-btn is-fire'), 'mouse');
+  registerWidget('Right', createHoldMouseBtn('🎯 Dir', 'Right', 'wt-mouse-btn is-aim'), 'mouse');
+  registerWidget('E', createHoldKeyBtn('E', 'E', 'wt-key-btn is-act is-cyan'), 'keyboard');
+  registerWidget('Shift', createHoldKeyBtn('Shift', 'Shift', 'wt-key-btn'), 'keyboard');
+  registerWidget('Ctrl', createHoldKeyBtn('Ctrl', 'Ctrl', 'wt-key-btn'), 'keyboard');
+  registerWidget('Q', createHoldKeyBtn('Q', 'Q', 'wt-key-btn is-act'), 'keyboard');
+  registerWidget('R', createHoldKeyBtn('R', 'R', 'wt-key-btn is-act'), 'keyboard');
+  registerWidget('F', createHoldKeyBtn('F', 'F', 'wt-key-btn is-act'), 'keyboard');
+  registerWidget('Esc', createHoldKeyBtn('Esc', 'Esc', 'wt-key-btn is-mini'), 'keyboard');
+  registerWidget('Tab', createHoldKeyBtn('Tab', 'Tab', 'wt-key-btn is-mini'), 'keyboard');
 
-  leftThumbCol.append(
-    createHoldKeyBtn('Shift', 'Shift', 'wt-key-btn'),
-    createHoldKeyBtn('Ctrl', 'Ctrl', 'wt-key-btn'),
-    createHoldKeyBtn('Espaço', 'Space', 'wt-key-btn is-space'),
-  );
-
-  leftZone.append(stickSurface, leftSysRow, leftThumbCol);
-
-  // 3. Zona Direita: Lookpad Amplo + Botões de Ação
-  const rightZone = document.createElement('div');
-  rightZone.className = 'wt-right-zone';
-
-  const lookpad = document.createElement('div');
-  lookpad.id = 'wt-lookpad';
-  lookpad.className = 'wt-lookpad';
-  lookpad.setAttribute('aria-label', 'Área de visão e mira por toque');
-
-  const lookHint = document.createElement('span');
-  lookHint.className = 'wt-look-hint';
-  lookHint.textContent = 'ARRASTE P/ OLHAR';
-  lookpad.append(lookHint);
-
-  const actionsWrap = document.createElement('div');
-  actionsWrap.className = 'wt-actions';
-
-  const actionKeyRow = document.createElement('div');
-  actionKeyRow.className = 'wt-action-keys';
-  actionKeyRow.append(
-    createHoldKeyBtn('Q', 'Q', 'wt-key-btn is-act'),
-    createHoldKeyBtn('E', 'E', 'wt-key-btn is-act is-cyan'),
-    createHoldKeyBtn('R', 'R', 'wt-key-btn is-act'),
-    createHoldKeyBtn('F', 'F', 'wt-key-btn is-act'),
-  );
-
-  const mouseActionRow = document.createElement('div');
-  mouseActionRow.className = 'wt-mouse-actions';
-  const rightClickBtn = createHoldMouseBtn('🎯 Dir', 'Right', 'wt-mouse-btn is-aim');
-  const leftClickBtn = createHoldMouseBtn('🔥 Esq', 'Left', 'wt-mouse-btn is-fire');
-  mouseActionRow.append(rightClickBtn, leftClickBtn);
-
-  actionsWrap.append(actionKeyRow, mouseActionRow);
-  rightZone.append(lookpad, actionsWrap);
-
-  // 4. Faixa Inferior: Hotbar 1-5 + Roda do Mouse (▲ / ▼)
-  const bottomBar = document.createElement('div');
-  bottomBar.className = 'wt-bottom-bar';
-
+  // Hotbar 1-5
   const hotbarWrap = document.createElement('div');
   hotbarWrap.className = 'wt-hotbar';
   hotbarWrap.setAttribute('role', 'group');
   hotbarWrap.setAttribute('aria-label', 'Atalhos 1 a 5');
-
   const hotbarBtns = new Map();
   for (const digit of HOTBAR_KEYS) {
     const b = createHoldKeyBtn(digit, digit, 'wt-hot-btn');
     hotbarBtns.set(digit, b);
     hotbarWrap.append(b);
   }
+  registerWidget('hotbar', hotbarWrap, 'keyboard');
 
+  // Roda do mouse (▲ / ▼)
   const wheelWrap = document.createElement('div');
   wheelWrap.className = 'wt-wheel';
 
@@ -657,6 +901,7 @@ export function createWasdTouch({
   wheelUpBtn.title = 'Roda do mouse para cima';
   wheelUpBtn.setAttribute('aria-label', 'Rolar roda do mouse para cima');
   wheelUpBtn.addEventListener('pointerdown', (e) => {
+    if (editing) return;
     e.preventDefault();
     e.stopPropagation();
     sendWheel(120);
@@ -669,24 +914,159 @@ export function createWasdTouch({
   wheelDownBtn.title = 'Roda do mouse para baixo';
   wheelDownBtn.setAttribute('aria-label', 'Rolar roda do mouse para baixo');
   wheelDownBtn.addEventListener('pointerdown', (e) => {
+    if (editing) return;
     e.preventDefault();
     e.stopPropagation();
     sendWheel(-120);
   });
 
   wheelWrap.append(wheelUpBtn, wheelDownBtn);
-  bottomBar.append(hotbarWrap, wheelWrap);
+  registerWidget('wheel', wheelWrap, 'mouse');
 
-  overlay.append(leftZone, rightZone, bottomBar, topbar);
-
+  overlay.append(lookpad, editGrid, widgetLayer, editorDock, topbar);
   if (stage) {
     stage.append(overlay);
+  }
+
+  // -------------------- Aplicação de Layout & Ações do Editor --------------------
+
+  function applySingleWidgetStyle(id) {
+    const entry = widgetEls.get(id);
+    const cfg = layout.widgets[id];
+    if (!entry || !cfg) return;
+    entry.wrap.hidden = !cfg.visible;
+    entry.wrap.style.left = `${cfg.x}%`;
+    entry.wrap.style.top = `${cfg.y}%`;
+    entry.wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale})`;
+  }
+
+  function applyLayoutToDom() {
+    widgetLayer.style.setProperty('--wt-opacity', String(layout.opacity));
+    for (const id of WASD_WIDGET_IDS) {
+      applySingleWidgetStyle(id);
+    }
+  }
+
+  function refreshEditorSelection() {
+    for (const [id, entry] of widgetEls.entries()) {
+      entry.wrap.classList.toggle('is-selected-widget', editing && id === selectedWidgetId);
+    }
+    refreshEditorDock();
+  }
+
+  function refreshEditorDock() {
+    editorDock.hidden = !editing;
+    editGrid.hidden = !editing;
+    overlay.classList.toggle('is-editing', editing);
+    editLayoutBtn.setAttribute('aria-pressed', String(editing));
+    editLayoutBtn.textContent = editing ? '✓ Pronto' : '✎ Editar';
+    if (!editing) return;
+
+    for (const [pid, btn] of presetBtns.entries()) {
+      btn.setAttribute('aria-pressed', String(layout.preset === pid));
+    }
+
+    const selCfg = layout.widgets[selectedWidgetId];
+    selName.textContent = WIDGET_LABELS[selectedWidgetId] || selectedWidgetId;
+    sizeVal.textContent = `Tam ${Math.round((selCfg?.scale || 1) * 100)}%`;
+    opVal.textContent = `Opac ${Math.round(layout.opacity * 100)}%`;
+    hideSelBtn.disabled = selectedWidgetId === 'stick';
+    hideSelBtn.title = selectedWidgetId === 'stick'
+      ? 'O analógico WASD fica sempre visível'
+      : 'Ocultar este botão da tela';
+
+    hiddenRow.replaceChildren();
+    const hiddenIds = WASD_WIDGET_IDS.filter((id) => !layout.widgets[id].visible);
+    hiddenRow.hidden = hiddenIds.length === 0;
+    if (hiddenIds.length > 0) {
+      const lbl = document.createElement('span');
+      lbl.className = 'wt-ed-lbl';
+      lbl.textContent = 'Ocultos (+ adicionar):';
+      hiddenRow.append(lbl);
+      for (const hid of hiddenIds) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'wt-ed-chip';
+        chip.textContent = `+ ${WIDGET_LABELS[hid] || hid}`;
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          layout.widgets[hid].visible = true;
+          selectedWidgetId = hid;
+          persist();
+          applyLayoutToDom();
+          refreshEditorSelection();
+        });
+        hiddenRow.append(chip);
+      }
+    }
+  }
+
+  sizeDownBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cfg = layout.widgets[selectedWidgetId];
+    if (!cfg) return;
+    cfg.scale = Math.round(clampNum(cfg.scale - 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+    persist();
+    applySingleWidgetStyle(selectedWidgetId);
+    refreshEditorDock();
+  });
+
+  sizeUpBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cfg = layout.widgets[selectedWidgetId];
+    if (!cfg) return;
+    cfg.scale = Math.round(clampNum(cfg.scale + 0.1, 0.6, 1.6, cfg.scale) * 20) / 20;
+    persist();
+    applySingleWidgetStyle(selectedWidgetId);
+    refreshEditorDock();
+  });
+
+  hideSelBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (selectedWidgetId === 'stick') return;
+    layout.widgets[selectedWidgetId].visible = false;
+    selectedWidgetId = WASD_WIDGET_IDS.find((id) => layout.widgets[id].visible) || 'stick';
+    persist();
+    applyLayoutToDom();
+    refreshEditorSelection();
+  });
+
+  opDownBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    layout.opacity = Math.round(clampNum(layout.opacity - 0.1, 0.3, 1.0, layout.opacity) * 100) / 100;
+    persist();
+    applyLayoutToDom();
+    refreshEditorDock();
+  });
+
+  opUpBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    layout.opacity = Math.round(clampNum(layout.opacity + 0.1, 0.3, 1.0, layout.opacity) * 100) / 100;
+    persist();
+    applyLayoutToDom();
+    refreshEditorDock();
+  });
+
+  function setEditing(on) {
+    const next = Boolean(on);
+    if (editing === next) return;
+    if (next) {
+      releaseAll();
+      if (!layout.widgets[selectedWidgetId]?.visible) {
+        selectedWidgetId = WASD_WIDGET_IDS.find((id) => layout.widgets[id].visible) || 'stick';
+      }
+    } else {
+      editDrag = null;
+      persist();
+    }
+    editing = next;
+    refreshEditorSelection();
   }
 
   // -------------------- Lógica do Analógico Virtual WASD --------------------
 
   function renderStickVisual(nx, ny, state) {
-    const maxOffset = Math.max(24, (stickBase.clientWidth || 128) * 0.36);
+    const maxOffset = Math.max(24, (stickBase.clientWidth || 124) * 0.36);
     const mag = Math.hypot(nx, ny);
     const scale = mag > 1 ? 1 / mag : 1;
     const kx = nx * scale * maxOffset;
@@ -702,9 +1082,6 @@ export function createWasdTouch({
 
   function resetStickVisual() {
     stickBase.classList.remove('is-floating', 'is-sprinting');
-    stickBase.style.left = '';
-    stickBase.style.top = '';
-    stickBase.style.bottom = '';
     stickKnob.style.transform = 'translate3d(0px, 0px, 0)';
     for (const lbl of Object.values(dirLabels)) {
       lbl.classList.remove('is-lit');
@@ -726,35 +1103,26 @@ export function createWasdTouch({
     syncCombinedKeys();
   }
 
-  stickSurface.addEventListener('pointerdown', (e) => {
-    if (!active || stickPointer) return;
+  stickBase.addEventListener('pointerdown', (e) => {
+    if (!active || editing || stickPointer) return;
     e.preventDefault();
     e.stopPropagation();
-    stickSurface.setPointerCapture?.(e.pointerId);
-
-    const surfRect = stickSurface.getBoundingClientRect();
-    const baseW = stickBase.offsetWidth || 128;
-    const half = baseW / 2;
-
-    // Permite ativar o analógico flutuando suavemente sob o polegar esquerdo (clampado na zona)
-    const relX = Math.max(half + 6, Math.min(surfRect.width - half - 6, e.clientX - surfRect.left));
-    const relY = Math.max(half + 6, Math.min(surfRect.height - half - 6, e.clientY - surfRect.top));
-
+    stickBase.setPointerCapture?.(e.pointerId);
+    const rect = stickBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const half = Math.max(40, rect.width / 2);
     stickBase.classList.add('is-floating');
-    stickBase.style.left = `${Math.round(relX - half)}px`;
-    stickBase.style.top = `${Math.round(relY - half)}px`;
-    stickBase.style.bottom = 'auto';
-
     stickPointer = {
       id: e.pointerId,
-      cx: surfRect.left + relX,
-      cy: surfRect.top + relY,
-      maxR: Math.max(36, half * 0.82),
+      cx,
+      cy,
+      maxR: Math.max(34, half * 0.82),
     };
     updateStickFromPoint(e.clientX, e.clientY);
   });
 
-  stickSurface.addEventListener('pointermove', (e) => {
+  stickBase.addEventListener('pointermove', (e) => {
     if (!stickPointer || stickPointer.id !== e.pointerId) return;
     e.preventDefault();
     updateStickFromPoint(e.clientX, e.clientY);
@@ -768,14 +1136,14 @@ export function createWasdTouch({
     syncCombinedKeys();
   }
 
-  stickSurface.addEventListener('pointerup', endStickPointer);
-  stickSurface.addEventListener('lostpointercapture', endStickPointer);
-  stickSurface.addEventListener('pointercancel', (e) => {
+  stickBase.addEventListener('pointerup', endStickPointer);
+  stickBase.addEventListener('lostpointercapture', endStickPointer);
+  stickBase.addEventListener('pointercancel', (e) => {
     e.stopPropagation();
     releaseAll();
   });
 
-  // -------------------- Lógica do Lookpad Direito (Câmera 3D + Inventário) --------------------
+  // -------------------- Lógica do Lookpad (Câmera 3D + Inventário) --------------------
 
   function spawnTapRipple(clientX, clientY) {
     const lr = lookpad.getBoundingClientRect();
@@ -810,7 +1178,7 @@ export function createWasdTouch({
   }
 
   lookpad.addEventListener('pointerdown', (e) => {
-    if (!active || lookPointer) return;
+    if (!active || editing || lookPointer) return;
     e.preventDefault();
     e.stopPropagation();
     lookpad.setPointerCapture?.(e.pointerId);
@@ -876,7 +1244,6 @@ export function createWasdTouch({
       return;
     }
 
-    // Modo Inventário: arrastar segura botão esquerdo para drag-and-drop de itens
     if (grant?.mouse) {
       const norm = mapClientToHost(e.clientX, e.clientY);
       if (norm) queueMouseMoveAbs(norm, false);
@@ -895,24 +1262,18 @@ export function createWasdTouch({
 
     if (mode === 'orbit') {
       flushMouseMoveRel();
-      if (lp.orbitDragging) {
-        syncCombinedMouseButtons();
-      }
+      if (lp.orbitDragging) syncCombinedMouseButtons();
       return;
     }
-
     if (mode === 'camera') {
       flushMouseMoveRel();
       return;
     }
-
     if (lp.invDragging) {
       flushMouseMoveAbs();
       syncCombinedMouseButtons();
       return;
     }
-
-    // Toque limpo no modo Inventário: posiciona o cursor no ponto exato e clica esquerdo
     if (grant?.mouse && !lp.moved) {
       const norm = mapClientToHost(e.clientX, e.clientY);
       if (norm) queueMouseMoveAbs(norm, true);
@@ -946,37 +1307,26 @@ export function createWasdTouch({
     }
     lookPointer = null;
     mode = target;
-    savePrefs({ mode, autoSprint, sensIdx });
+    persist();
     refreshUi();
     flashLookHint();
     showToast(
       mode === 'orbit'
-        ? '🔄 Modo Órbita (Roblox): arraste o lado direito para girar a câmera 3D!'
+        ? '🔄 Modo Órbita (Roblox): arraste a tela para girar a câmera 3D!'
         : mode === 'camera'
-          ? '🎯 Modo FPS: arraste o lado direito para mirar livremente (Shift-Lock / 1ª pessoa).'
+          ? '🎯 Modo FPS: arraste a tela para mirar livremente (Shift-Lock / 1ª pessoa).'
           : '🖱 Modo Toque: toque direto na tela para menus e inventário.',
     );
   }
 
-  orbitModeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setMode('orbit');
-  });
-
-  camModeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setMode('camera');
-  });
-
-  invModeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setMode('inventory');
-  });
+  orbitModeBtn.addEventListener('click', (e) => { e.stopPropagation(); setMode('orbit'); });
+  camModeBtn.addEventListener('click', (e) => { e.stopPropagation(); setMode('camera'); });
+  invModeBtn.addEventListener('click', (e) => { e.stopPropagation(); setMode('inventory'); });
 
   sprintBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     autoSprint = !autoSprint;
-    savePrefs({ mode, autoSprint, sensIdx });
+    persist();
     refreshUi();
     if (!autoSprint && stickKeys.Shift) {
       stickKeys = { ...stickKeys, Shift: false };
@@ -989,9 +1339,19 @@ export function createWasdTouch({
   sensBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     sensIdx = (sensIdx + 1) % WASD_SENSITIVITIES.length;
-    savePrefs({ mode, autoSprint, sensIdx });
+    persist();
     refreshUi();
     showToast(`Sensibilidade da câmera: ${WASD_SENSITIVITIES[sensIdx].label}`);
+  });
+
+  editLayoutBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setEditing(!editing);
+    if (editing) {
+      showToast('✎ Modo Editor: arraste qualquer botão, ajuste tamanho ou escolha um preset!');
+    } else {
+      showToast('✓ Layout WASD salvo!');
+    }
   });
 
   exitBtn.addEventListener('click', (e) => {
@@ -1002,14 +1362,8 @@ export function createWasdTouch({
   // -------------------- Fail-Safe Total & UI Sync --------------------
 
   function releaseAll() {
-    if (relFlushTimer) {
-      clearTimeout(relFlushTimer);
-      relFlushTimer = null;
-    }
-    if (absFlushTimer) {
-      clearTimeout(absFlushTimer);
-      absFlushTimer = null;
-    }
+    if (relFlushTimer) { clearTimeout(relFlushTimer); relFlushTimer = null; }
+    if (absFlushTimer) { clearTimeout(absFlushTimer); absFlushTimer = null; }
     accumRelDx = 0;
     accumRelDy = 0;
     pendingAbsNorm = null;
@@ -1019,24 +1373,16 @@ export function createWasdTouch({
     stickKeys = { W: false, A: false, S: false, D: false, Shift: false };
     resetStickVisual();
 
-    for (const { btnEl } of buttonKeyPointers.values()) {
-      btnEl.classList.remove('is-pressed');
-    }
+    for (const { btnEl } of buttonKeyPointers.values()) btnEl.classList.remove('is-pressed');
     buttonKeyPointers.clear();
 
-    for (const { btnEl } of mouseBtnPointers.values()) {
-      btnEl.classList.remove('is-pressed');
-    }
+    for (const { btnEl } of mouseBtnPointers.values()) btnEl.classList.remove('is-pressed');
     mouseBtnPointers.clear();
 
-    for (const keyId of [...transmittedKeys]) {
-      sendKeyEdge(keyId, false);
-    }
+    for (const keyId of [...transmittedKeys]) sendKeyEdge(keyId, false);
     transmittedKeys.clear();
 
-    for (const btn of [...transmittedMouse]) {
-      sendMouseButtonEdge(btn, false);
-    }
+    for (const btn of [...transmittedMouse]) sendMouseButtonEdge(btn, false);
     transmittedMouse.clear();
 
     getClient?.()?.releaseAllInputs?.();
@@ -1068,12 +1414,14 @@ export function createWasdTouch({
 
     const hasKb = Boolean(grant?.keyboard);
     const hasMouse = Boolean(grant?.mouse);
-    leftZone.classList.toggle('is-no-grant', !hasKb);
-    hotbarWrap.classList.toggle('is-no-grant', !hasKb);
     lookpad.classList.toggle('is-no-grant', !hasMouse);
-    mouseActionRow.classList.toggle('is-no-grant', !hasMouse);
-    wheelWrap.classList.toggle('is-no-grant', !hasMouse);
+    for (const { wrap, grantType } of widgetEls.values()) {
+      const ok = grantType === 'mouse' ? hasMouse : hasKb;
+      wrap.classList.toggle('is-no-grant', !ok);
+    }
 
+    applyLayoutToDom();
+    refreshEditorSelection();
     refreshHotbarUi();
   }
 
@@ -1104,6 +1452,7 @@ export function createWasdTouch({
     if (want && !canUse) {
       showToast('Peça ao Host permissão de Teclado/Mouse para usar o Controle WASD.', true);
       if (active) {
+        editing = false;
         active = false;
         releaseAll();
         refreshUi();
@@ -1116,6 +1465,7 @@ export function createWasdTouch({
       return active;
     }
     if (!want) {
+      editing = false;
       releaseAll();
     }
     active = want;
@@ -1123,11 +1473,7 @@ export function createWasdTouch({
     onActiveChanged?.(active);
     if (active) {
       flashLookHint();
-      showToast(
-        mode === 'orbit'
-          ? '🎮 WASD ativo! Esquerda = andar · Direita = girar câmera (Roblox).'
-          : '🎮 Controle WASD + Mouse ativo! Esquerda = mover · Direita = câmera.',
-      );
+      showToast('🎮 WASD ativo! Toque em "✎ Editar" para mover ou redimensionar qualquer botão.');
     } else if (lookHintTimer) {
       clearTimeout(lookHintTimer);
       lookHintTimer = null;
@@ -1144,6 +1490,7 @@ export function createWasdTouch({
     grant = normalized;
 
     if (!grant) {
+      editing = false;
       releaseAll();
       if (active) {
         active = false;
@@ -1154,15 +1501,13 @@ export function createWasdTouch({
       }
       return;
     }
-
-    if (lostMouse || lostKeyboard) {
-      releaseAll();
-    }
+    if (lostMouse || lostKeyboard) releaseAll();
     refreshUi();
   }
 
   function reset() {
     grant = null;
+    editing = false;
     releaseAll();
     if (active) {
       active = false;
@@ -1174,10 +1519,8 @@ export function createWasdTouch({
   }
 
   function destroy() {
-    if (lookHintTimer) {
-      clearTimeout(lookHintTimer);
-      lookHintTimer = null;
-    }
+    if (lookHintTimer) { clearTimeout(lookHintTimer); lookHintTimer = null; }
+    editing = false;
     releaseAll();
     overlay.removeEventListener('pointercancel', onOverlayPointerCancel);
     window.removeEventListener('blur', onBlurOrHide);
@@ -1190,6 +1533,8 @@ export function createWasdTouch({
 
   return {
     isActive: () => active,
+    isEditing: () => editing,
+    setEditing,
     setInputGrant,
     setActive,
     reset,

@@ -1,8 +1,12 @@
-/* KamiHub v1.5.0 • Controle Híbrido WASD + Mouse no Touch (Pixel Art 16-bit) */
+/* KamiHub v1.5.2 • Controle Híbrido WASD + Mouse no Touch com Editor de Layout (Pixel Art 16-bit) */
 
 .wt-overlay[hidden],
 .wt-topbar[hidden],
-.wt-bottom-bar[hidden],
+.wt-editor-dock[hidden],
+.wt-edit-grid[hidden],
+.wt-ed-hidden-row[hidden],
+.wt-widget[hidden],
+.wt-look-hint[hidden],
 .wt-sprint-tag[hidden] {
   display: none !important;
 }
@@ -21,13 +25,109 @@
   font-family: var(--fonte-texto, 'VT323', monospace);
 }
 
+/* Superfície livre de câmera/toque ocupando toda a tela abaixo dos controles */
+.wt-lookpad {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: none;
+  background: transparent;
+}
+
+.wt-overlay.is-inventory .wt-lookpad {
+  cursor: crosshair;
+  background: rgba(104, 225, 253, 0.03);
+}
+
+.wt-look-hint {
+  position: absolute;
+  top: calc(48px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  padding: 2px 6px;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7px;
+  line-height: 1.2;
+  color: rgba(104, 225, 253, 0.85);
+  background: rgba(8, 11, 20, 0.72);
+  border: 1px solid var(--contorno, #080b14);
+  pointer-events: none;
+}
+
+.wt-tap-ripple {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border: 2px solid var(--ouro, #f5c84c);
+  background: rgba(245, 200, 76, 0.24);
+  pointer-events: none;
+  animation: wt-ripple-pop 260ms steps(4, end) forwards;
+}
+
+@keyframes wt-ripple-pop {
+  0% { transform: scale(0.45); opacity: 1; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+/* Grade sutil 16-bit durante o modo Editor de Layout */
+.wt-edit-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    rgba(8, 11, 20, 0.42),
+    repeating-linear-gradient(90deg, rgba(104, 225, 253, 0.14) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(0deg, rgba(104, 225, 253, 0.14) 0 1px, transparent 1px 40px);
+}
+
+/* Camada de widgets posicionáveis em coordenadas percentuais */
+.wt-widget-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: var(--wt-opacity, 0.86);
+}
+
+.wt-overlay.is-editing .wt-widget-layer {
+  opacity: 1;
+}
+
+.wt-widget {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  transform-origin: center center;
+}
+
+.wt-overlay.is-editing .wt-widget {
+  cursor: grab;
+  outline: 2px dashed rgba(104, 225, 253, 0.7);
+  outline-offset: 4px;
+}
+
+.wt-overlay.is-editing .wt-widget.is-selected-widget {
+  outline: 3px solid var(--ouro, #f5c84c);
+  outline-offset: 5px;
+  z-index: 5;
+  box-shadow: 0 0 0 2px var(--contorno, #080b14);
+}
+
+.wt-overlay.is-editing .wt-widget.is-dragging-edit {
+  cursor: grabbing;
+  z-index: 6;
+}
+
 /* Barra compacta no topo (left: 56px p/ deixar livre o ícone de olho!) */
 .wt-topbar {
   position: absolute;
   top: calc(6px + env(safe-area-inset-top, 0px));
   left: 56px;
   right: calc(8px + env(safe-area-inset-right, 0px));
-  z-index: 6;
+  z-index: 8;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -87,6 +187,10 @@
   font-weight: 700;
 }
 
+.wt-top-btn.is-edit {
+  box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 2px 2px 0 var(--contorno, #080b14);
+}
+
 .wt-top-btn.is-danger {
   background: #6c1d2c;
   color: var(--branco, #f7f9ff);
@@ -97,47 +201,130 @@
   transform: translate(1px, 1px);
 }
 
-/* Zona Esquerda: Analógico Virtual WASD + Teclas Rápidas */
-.wt-left-zone {
+/* Painel flutuante do Editor de Layout */
+.wt-editor-dock {
   position: absolute;
-  top: 46px;
-  left: 0;
-  bottom: 0;
-  width: 42%;
-  z-index: 2;
-  pointer-events: none;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(600px, calc(100vw - 16px));
+  padding: 6px 8px;
+  background: rgba(12, 19, 41, 0.96);
+  border: 2px solid var(--ouro, #f5c84c);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 4px 4px 0 var(--contorno, #080b14);
+  color: var(--branco, #f7f9ff);
 }
 
-.wt-stick-surface {
-  position: absolute;
-  inset: 0;
-  pointer-events: auto;
+.wt-ed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wt-ed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wt-ed-lbl {
+  font-size: 16px;
+  color: var(--ciano, #68e1fd);
+}
+
+.wt-ed-selected-name {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 9px;
+  color: var(--ouro, #f5c84c);
+  text-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.wt-ed-val {
+  min-width: 58px;
+  text-align: center;
+  font-size: 16px;
+  color: var(--branco, #f7f9ff);
+}
+
+.wt-ed-btn,
+.wt-ed-chip {
+  appearance: none;
+  min-height: 26px;
+  padding: 3px 8px;
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16px;
+  line-height: 1;
+  color: var(--branco, #f7f9ff);
+  background: var(--painel, #18203c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wt-ed-btn[aria-pressed="true"] {
+  background: var(--ouro, #f5c84c);
+  color: #121628;
+  font-weight: 700;
+}
+
+.wt-ed-btn.is-save {
+  background: #1f7a4c;
+  color: #f7f9ff;
+  box-shadow: inset 0 0 0 1px #67e8a5, 2px 2px 0 var(--contorno, #080b14);
+}
+
+.wt-ed-btn.is-warn {
+  background: #5b2333;
+  color: #ffd5dc;
+}
+
+.wt-ed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wt-ed-hidden-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--borda, #34447d);
+}
+
+.wt-ed-chip {
+  background: var(--noite, #0c1329);
+  color: var(--ciano, #68e1fd);
+}
+
+/* Analógico Virtual WASD */
+.wt-stick-base {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  background: rgba(12, 19, 41, 0.58);
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 2px rgba(104, 225, 253, 0.48), 3px 3px 0 var(--contorno, #080b14);
+  display: grid;
+  place-items: center;
   touch-action: none;
 }
 
-.wt-stick-base {
-  position: absolute;
-  left: calc(18px + env(safe-area-inset-left, 0px));
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  width: 132px;
-  height: 132px;
-  background: rgba(12, 19, 41, 0.56);
-  border: 3px solid var(--contorno, #080b14);
-  box-shadow: inset 0 0 0 2px rgba(104, 225, 253, 0.45), 3px 3px 0 var(--contorno, #080b14);
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
 .wt-stick-base.is-floating {
-  background: rgba(18, 27, 58, 0.72);
+  background: rgba(18, 27, 58, 0.74);
 }
 
-/* Anel dourado externo de Auto-Sprint */
 .wt-sprint-ring {
   position: absolute;
   inset: -6px;
-  border: 2px dashed rgba(245, 200, 76, 0.38);
+  border: 2px dashed rgba(245, 200, 76, 0.42);
   pointer-events: none;
   opacity: 0.25;
 }
@@ -177,7 +364,7 @@
   font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
   font-size: 9px;
   line-height: 1;
-  color: rgba(247, 249, 255, 0.52);
+  color: rgba(247, 249, 255, 0.56);
   text-shadow: 1px 1px 0 var(--contorno, #080b14);
   pointer-events: none;
 }
@@ -193,9 +380,9 @@
 }
 
 .wt-stick-knob {
-  width: 48px;
-  height: 48px;
-  background: rgba(24, 32, 60, 0.9);
+  width: 46px;
+  height: 46px;
+  background: rgba(24, 32, 60, 0.92);
   border: 2px solid var(--contorno, #080b14);
   box-shadow: inset 0 0 0 2px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
   will-change: transform;
@@ -207,38 +394,17 @@
   box-shadow: inset 0 0 0 2px #fff3c0, 3px 3px 0 var(--contorno, #080b14);
 }
 
-/* Teclas de sistema (Esc / Tab) e teclas de polegar esquerdo (Shift / Ctrl / Espaço) */
-.wt-left-sys {
-  position: absolute;
-  top: 8px;
-  left: calc(10px + env(safe-area-inset-left, 0px));
-  display: flex;
-  gap: 5px;
-  pointer-events: auto;
-  z-index: 3;
-}
-
-.wt-left-thumb-keys {
-  position: absolute;
-  left: calc(164px + env(safe-area-inset-left, 0px));
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  pointer-events: auto;
-  z-index: 3;
-}
-
+/* Botões de Teclado & Mouse */
 .wt-key-btn {
   appearance: none;
   min-width: 56px;
-  min-height: 36px;
-  padding: 5px 9px;
+  min-height: 38px;
+  padding: 5px 10px;
   font-family: var(--fonte-texto, 'VT323', monospace);
-  font-size: 18px;
+  font-size: 19px;
   line-height: 1;
   color: var(--branco, #f7f9ff);
-  background: rgba(24, 32, 60, 0.78);
+  background: rgba(24, 32, 60, 0.84);
   border: 2px solid var(--contorno, #080b14);
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
   cursor: pointer;
@@ -247,27 +413,27 @@
 }
 
 .wt-key-btn.is-mini {
-  min-width: 44px;
+  min-width: 46px;
   min-height: 30px;
   padding: 4px 7px;
   font-size: 16px;
-  background: rgba(12, 19, 41, 0.76);
+  background: rgba(12, 19, 41, 0.82);
 }
 
 .wt-key-btn.is-space {
-  min-width: 72px;
-  min-height: 44px;
-  font-size: 19px;
+  min-width: 76px;
+  min-height: 62px;
+  font-size: 20px;
   font-weight: 700;
-  border-color: var(--contorno, #080b14);
-  box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
+  background: rgba(24, 66, 98, 0.88);
+  box-shadow: inset 0 0 0 2px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
 }
 
 .wt-key-btn.is-act {
-  min-width: 44px;
-  min-height: 42px;
-  padding: 4px 8px;
-  font-size: 20px;
+  min-width: 48px;
+  min-height: 46px;
+  padding: 4px 9px;
+  font-size: 21px;
   font-weight: 700;
 }
 
@@ -282,91 +448,10 @@
   box-shadow: inset 0 0 0 1px #fff3c0, 1px 1px 0 var(--contorno, #080b14);
 }
 
-/* Zona Direita: Lookpad Amplo + Botões de Combate/Ação */
-.wt-right-zone {
-  position: absolute;
-  top: 46px;
-  right: 0;
-  bottom: 0;
-  width: 58%;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.wt-lookpad {
-  position: absolute;
-  inset: 0;
-  pointer-events: auto;
-  touch-action: none;
-  background: transparent;
-}
-
-.wt-overlay.is-inventory .wt-lookpad {
-  cursor: crosshair;
-  background: rgba(104, 225, 253, 0.04);
-  box-shadow: inset 2px 0 0 rgba(104, 225, 253, 0.22);
-}
-
-.wt-look-hint {
-  position: absolute;
-  top: 8px;
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  padding: 2px 6px;
-  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
-  font-size: 7px;
-  line-height: 1.2;
-  color: rgba(104, 225, 253, 0.8);
-  background: rgba(8, 11, 20, 0.65);
-  border: 1px solid var(--contorno, #080b14);
-  pointer-events: none;
-}
-
-.wt-tap-ripple {
-  position: absolute;
-  width: 28px;
-  height: 28px;
-  margin-left: -14px;
-  margin-top: -14px;
-  border: 2px solid var(--ouro, #f5c84c);
-  background: rgba(245, 200, 76, 0.24);
-  pointer-events: none;
-  animation: wt-ripple-pop 260ms steps(4, end) forwards;
-}
-
-@keyframes wt-ripple-pop {
-  0% { transform: scale(0.45); opacity: 1; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
-
-.wt-actions {
-  position: absolute;
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.wt-action-keys,
-.wt-mouse-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.wt-action-keys > button,
-.wt-mouse-actions > button {
-  pointer-events: auto;
-}
-
 .wt-mouse-btn {
   appearance: none;
-  min-width: 78px;
-  min-height: 54px;
+  min-width: 74px;
+  min-height: 50px;
   padding: 6px 12px;
   font-family: var(--fonte-texto, 'VT323', monospace);
   font-size: 20px;
@@ -381,14 +466,14 @@
 }
 
 .wt-mouse-btn.is-fire {
-  min-width: 88px;
-  min-height: 60px;
-  background: rgba(182, 39, 54, 0.84);
+  min-width: 82px;
+  min-height: 56px;
+  background: rgba(182, 39, 54, 0.88);
   box-shadow: inset 0 0 0 1px #ff8a96, 3px 3px 0 var(--contorno, #080b14);
 }
 
 .wt-mouse-btn.is-aim {
-  background: rgba(25, 84, 152, 0.84);
+  background: rgba(25, 84, 152, 0.88);
   box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
 }
 
@@ -399,28 +484,16 @@
   box-shadow: inset 0 0 0 1px #fff3c0, 1px 1px 0 var(--contorno, #080b14);
 }
 
-/* Faixa Inferior: Hotbar 1-5 + Roda do Mouse */
-.wt-bottom-bar {
-  position: absolute;
-  left: 50%;
-  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
-  background: rgba(12, 19, 41, 0.82);
-  border: 2px solid var(--contorno, #080b14);
-  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
-  max-width: calc(100vw - 16px);
-}
-
+/* Hotbar 1-5 e Roda do Mouse como widgets independentes */
 .wt-hotbar,
 .wt-wheel {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 4px 5px;
+  background: rgba(12, 19, 41, 0.84);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
 }
 
 .wt-hot-btn,
@@ -459,59 +532,26 @@
   font-size: 14px;
 }
 
-/* Estado visual quando permissão de teclado ou mouse está desabilitada */
 .is-no-grant {
   opacity: 0.42;
 }
 
-/* Responsividade p/ telas curtas (landscape compacto) e telas estreitas (portrait) */
 @media (max-height: 430px) {
   .wt-stick-base {
-    width: 112px;
-    height: 112px;
-    bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+    width: 108px;
+    height: 108px;
   }
   .wt-stick-knob {
     width: 40px;
     height: 40px;
   }
-  .wt-left-thumb-keys {
-    left: calc(140px + env(safe-area-inset-left, 0px));
-    bottom: calc(50px + env(safe-area-inset-bottom, 0px));
-    gap: 4px;
-  }
-  .wt-actions {
-    bottom: calc(50px + env(safe-area-inset-bottom, 0px));
-    gap: 5px;
-  }
-  .wt-mouse-btn {
-    min-width: 70px;
-    min-height: 46px;
-  }
-  .wt-mouse-btn.is-fire {
-    min-width: 78px;
-    min-height: 52px;
+  .wt-key-btn.is-space {
+    min-width: 68px;
+    min-height: 54px;
   }
   .wt-hot-btn,
   .wt-wheel-btn {
     min-width: 30px;
     min-height: 30px;
-  }
-}
-
-@media (max-width: 600px) {
-  .wt-left-thumb-keys {
-    left: calc(12px + env(safe-area-inset-left, 0px));
-    bottom: calc(198px + env(safe-area-inset-bottom, 0px));
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .wt-key-btn.is-space {
-    min-width: 64px;
-    min-height: 36px;
-  }
-  .wt-action-keys {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
   }
 }

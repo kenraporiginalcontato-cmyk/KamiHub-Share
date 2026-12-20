@@ -1,7 +1,7 @@
 // Favoritos por origem. Não guardamos URLs temporárias, sala nem identidade de conexão.
-import { STICKERS, validStageHash, stageAuthor } from './stage-media-overlay.js?v=151';
-import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=151';
-import { sniffStageMedia } from './stage-media-codec.js?v=151';
+import { STICKERS, validStageHash, stageAuthor } from './stage-media-overlay.js?v=152';
+import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=152';
+import { sniffStageMedia } from './stage-media-codec.js?v=152';
 
 const formats = new Map([
   ['image/gif','GIF'], ['image/webp','Imagem'], ['image/png','Imagem'],
@@ -32,6 +32,8 @@ function cleanTitle(title) {
     .replace(/[\p{Cc}\p{Cf}\p{Cs}<>]/gu, '').trim()].slice(0, 80).join('') : '';
 }
 
+const MAX_FAVORITE_BYTES = 64 * 1024 * 1024;
+
 // Recebe apenas cartões já aceitos pelo controlador. Um mesmo SHA ou ID
 // de catálogo atualiza o favorito sem duplicar seus bytes no IndexedDB.
 export async function saveStageMedia(item, blob, title = item.title) {
@@ -44,8 +46,11 @@ export async function saveStageMedia(item, blob, title = item.title) {
         !(blob instanceof Blob) || !blob.size || blob.size > MAX_BYTES) {
       throw new Error('Mídia indisponível.');
     }
-    const bytes = await blob.arrayBuffer();
-    if (sniffStageMedia(bytes) !== item.mime || await sha256Hex(bytes) !== item.sha256) {
+    if (blob.size > MAX_FAVORITE_BYTES) {
+      throw new Error('Favoritos locais suportam arquivos de até 64 MB.');
+    }
+    const head = await blob.slice(0, 64).arrayBuffer();
+    if (sniffStageMedia(head) !== item.mime || await sha256Hex(blob) !== item.sha256) {
       throw new Error('A mídia foi alterada.');
     }
     entry = {

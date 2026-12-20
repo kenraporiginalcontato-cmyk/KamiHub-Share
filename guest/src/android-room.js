@@ -56,10 +56,10 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
     if (data === 'empty') return finishPaste('Nenhuma imagem ou GIF copiado na área de transferência.');
     if (data === 'cancel') return finishPaste('Colagem cancelada.');
     if (data === 'denied') return finishPaste('Toque em Colar novamente com o KamiHub aberto.');
-    const bad = 'Confira o formato e o tamanho da mídia copiada (até 8 MB).';
+    const bad = 'Confira o formato e o tamanho da mídia copiada (até 32 MB).';
     const [mime, start, total, encoded, extra] = data.split('|', 5);
     if (extra !== undefined || !CLIP_TYPES.has(mime) || start !== String(paste.offset) ||
-        !/^[1-9]\d{0,6}$/.test(total) || Number(total) > 8*1024*1024 ||
+        !/^[1-9]\d{0,7}$/.test(total) || Number(total) > 32*1024*1024 ||
         (paste.offset && (mime !== paste.mime || Number(total) !== paste.bytes.length))) return finishPaste(bad);
     const n = Math.min(36864, Number(total) - paste.offset);
     if (encoded?.length !== 4 * Math.ceil(n / 3)) return finishPaste(bad);

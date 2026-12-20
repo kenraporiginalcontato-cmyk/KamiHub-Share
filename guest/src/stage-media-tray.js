@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=151';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=152';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=151', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=152', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,14 +21,16 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=151';
-import { MAX_BYTES } from './stage-media-wire.js?v=151';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=152';
+import { MAX_BYTES } from './stage-media-wire.js?v=152';
 
 const tabs = [['pack', '16-Bit Kami'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
 const sizes = {P:.14, M:.22, G:.36};
 const searchKey = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-const byteLabel = n => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.ceil(n / 1024)} KB` :
-  `${(n / 1024 ** 2).toLocaleString('pt-BR', {maximumFractionDigits:1})} MB`;
+const byteLabel = n => n < 1024 ? `${n} B`
+  : n < 1024 ** 2 ? `${Math.ceil(n / 1024)} KB`
+  : n < 1024 ** 3 ? `${(n / 1024 ** 2).toLocaleString('pt-BR', {maximumFractionDigits:1})} MB`
+  : `${(n / 1024 ** 3).toLocaleString('pt-BR', {maximumFractionDigits:1})} GB`;
 
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -346,10 +348,10 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     const paste = button('smt-paste', guest ? '📋 Colar da Área de Transferência' : 'Colar print ou mídia', onPaste);
     if (!guest) paste.append(element('kbd', '', 'Ctrl+V'));
     paste.dataset.mediaPaste = '';
-    const video = policy.allowVideo ? ' · MP4 e WebM até 30s' : '';
+    const video = policy.allowVideo ? ' · MP4 e WebM' : '';
     drop.append(art('midias-dourado-2x.png'), element('strong', '', guest ? 'Envie uma mídia para a tela' : 'Arraste um arquivo até aqui'),
       element('span', '', `PNG, JPG, WebP e GIF${video}`),
-      element('span', '', `Até ${byteLabel(policy.maxBytes)} por arquivo · GIF até ${byteLabel(Math.min(policy.maxBytes, 4 * 1024 ** 2))}`));
+      element('span', '', `Até ${byteLabel(policy.maxBytes)} por arquivo · GIF até ${byteLabel(Math.min(policy.maxBytes, 64 * 1024 ** 2))}`));
     pane.replaceChildren(drop, choose, paste, file);
   }
 

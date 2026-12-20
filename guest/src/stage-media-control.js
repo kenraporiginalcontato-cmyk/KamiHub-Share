@@ -1,11 +1,14 @@
 // Terceiro canal da malha social. Só o dono da sala decide quais itens
 // entram no palco. Nem metadados nem blocos passam por control ou hid.
-import { stageMediaItem, validStageId, validStageHash, validStagePosition } from './stage-media-overlay.js?v=151';
-import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=151';
+import { stageMediaItem, validStageId, validStageHash, validStagePosition } from './stage-media-overlay.js?v=152';
+import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=152';
 import {
-  CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, decodeChunk,
+  CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, createSha256, decodeChunk,
   newTransferId, sendChunks, sha256Hex, validTransfer,
-} from './stage-media-wire.js?v=151';
+} from './stage-media-wire.js?v=152';
+
+const RX_PART_BYTES = 4 * 1024 * 1024;
+const GIF_MAX_BYTES = 64 * 1024 * 1024;
 
 export const DEFAULT_MEDIA_POLICY = Object.freeze({
   enabled:true, allowAudio:false, allowPin:true, allowVideo:true,
@@ -64,7 +67,7 @@ function metadata(item,size,host) {
 
 function isValidSize(item,size,count,policy) {
   if (item.sourceKind === 'pack') return size === 0 && count === 0;
-  const max = item.mediaKind === 'gif' ? Math.min(policy.maxBytes,4*1024*1024) : policy.maxBytes;
+  const max = item.mediaKind === 'gif' ? Math.min(policy.maxBytes,GIF_MAX_BYTES) : policy.maxBytes;
   return inRange(size,1,max) && count === chunkCount(size);
 }
 
@@ -378,7 +381,7 @@ export class StageMediaControl {
       if (blob) {
         const data = await prepareStageMedia(blob,{maxBytes:this.policy.maxBytes,signal:p.controller.signal});
         if (p.controller.signal.aborted) return false;
-        const sha256 = await sha256Hex(await data.blob.arrayBuffer());
+        const sha256 = await sha256Hex(data.blob,p.controller.signal);
         if (p.controller.signal.aborted) return false;
         content = {...data,sha256,sourceKind:'blob'};
       }
@@ -575,21 +578,49 @@ export class StageMediaControl {
     if (chunk.total !== p.total || chunk.index !== p.index ||
         chunk.bytes.length !== Math.min(CHUNK_BYTES,p.size-offset) ||
         (chunk.index === 0 && sniffStageMedia(chunk.bytes) !== mime)) return this._fail(id,p);
-    // A reserva grande só acontece depois de conferir a assinatura do arquivo.
-    p.bytes ??= new Uint8Array(p.size);
-    p.bytes.set(chunk.bytes,offset);
+    // Watchdog de inatividade: reinicia a cada bloco válido para permitir envios grandes até 1 GB.
+    clearTimeout(p.timer);
+    p.timer = schedule(()=>this._fail(id,p),30000);
+    // Monta em fatias de até 4 MiB + SHA-256 incremental (evita 1 GB contínuo em RAM).
+    if (!p.parts) {
+      p.parts = [];
+      p.buf = new Uint8Array(Math.min(RX_PART_BYTES, p.size));
+      p.bufLen = 0;
+      p.hasher = createSha256();
+    }
+    p.hasher.update(chunk.bytes);
+    let srcOff = 0;
+    while (srcOff < chunk.bytes.length) {
+      const space = p.buf.length - p.bufLen;
+      const take = Math.min(space, chunk.bytes.length - srcOff);
+      p.buf.set(chunk.bytes.subarray(srcOff, srcOff + take), p.bufLen);
+      p.bufLen += take;
+      srcOff += take;
+      if (p.bufLen === p.buf.length) {
+        p.parts.push(new Blob([p.buf]));
+        const remaining = p.size - (offset + srcOff);
+        p.buf = remaining > 0 ? new Uint8Array(Math.min(RX_PART_BYTES, remaining)) : null;
+        p.bufLen = 0;
+      }
+    }
     if (++p.index !== p.total) return;
+    if (p.buf && p.bufLen > 0) {
+      p.parts.push(new Blob([p.buf.subarray(0, p.bufLen)]));
+      p.buf = null;
+      p.bufLen = 0;
+    }
     p.checking = true;
     this._verify(p).catch(()=>this._fail(id,p));
   }
 
   async _verify(p) {
     const {item,link,controller:{signal}} = p;
-    const digest = await sha256Hex(p.bytes);
+    const digest = p.hasher.hex();
+    p.hasher = null;
     if (signal.aborted) return;
     if (digest !== item.sha256) return this._fail(item.id,p);
-    const blob = new Blob([p.bytes],{type:item.mime});
-    p.bytes = null;
+    const blob = new Blob(p.parts,{type:item.mime});
+    p.parts = null;
     const content = await inspectStageMedia(blob,{maxBytes:this.policy.maxBytes,signal});
     if (signal.aborted) return;
     if (!this._live(link) || content.mime !== item.mime || content.mediaKind !== item.mediaKind ||
