@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=147';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=148';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=147', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=148', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,8 +21,8 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=147';
-import { MAX_BYTES } from './stage-media-wire.js?v=147';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=148';
+import { MAX_BYTES } from './stage-media-wire.js?v=148';
 
 const tabs = [['pack', '16-Bit Kami'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
 const sizes = {P:.14, M:.22, G:.36};

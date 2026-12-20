@@ -31,23 +31,28 @@ export const CODE_TO_SCANCODE = Object.freeze({
   End: [0x4f, true], ArrowDown: [0x50, true], PageDown: [0x51, true],
   Insert: [0x52, true], Delete: [0x53, true],
   MetaLeft: [0x5b, true], MetaRight: [0x5c, true],
+  PrintScreen: [0x37, true],
   NumpadEnter: [0x1c, true],
 });
 
 // Atalhos 1-toque 100% compatíveis com o OsComboFilter do Host Windows.
 export const REMOTE_SHORTCUTS = Object.freeze([
+  Object.freeze({ id: 'alttab', label: 'Alt+Tab', hint: 'Trocar janela', codes: ['AltLeft', 'Tab'] }),
   Object.freeze({ id: 'copy', label: 'Copiar', hint: 'Ctrl+C', codes: ['ControlLeft', 'KeyC'] }),
   Object.freeze({ id: 'paste', label: 'Colar', hint: 'Ctrl+V', codes: ['ControlLeft', 'KeyV'] }),
   Object.freeze({ id: 'cut', label: 'Recortar', hint: 'Ctrl+X', codes: ['ControlLeft', 'KeyX'] }),
   Object.freeze({ id: 'undo', label: 'Desfazer', hint: 'Ctrl+Z', codes: ['ControlLeft', 'KeyZ'] }),
+  Object.freeze({ id: 'redo', label: 'Refazer', hint: 'Ctrl+Y', codes: ['ControlLeft', 'KeyY'] }),
   Object.freeze({ id: 'all', label: 'Tudo', hint: 'Ctrl+A', codes: ['ControlLeft', 'KeyA'] }),
+  Object.freeze({ id: 'save', label: 'Salvar', hint: 'Ctrl+S', codes: ['ControlLeft', 'KeyS'] }),
   Object.freeze({ id: 'newtab', label: 'Nova aba', hint: 'Ctrl+T', codes: ['ControlLeft', 'KeyT'] }),
   Object.freeze({ id: 'closetab', label: 'Fechar aba', hint: 'Ctrl+W', codes: ['ControlLeft', 'KeyW'] }),
   Object.freeze({ id: 'find', label: 'Buscar', hint: 'Ctrl+F', codes: ['ControlLeft', 'KeyF'] }),
-  Object.freeze({ id: 'refresh', label: 'Atualizar', hint: 'F5', codes: ['F5'] }),
+  Object.freeze({ id: 'refresh', label: 'F5', hint: 'Atualizar', codes: ['F5'] }),
   Object.freeze({ id: 'desktop', label: 'Desktop', hint: 'Win+D', codes: ['MetaLeft', 'KeyD'] }),
   Object.freeze({ id: 'start', label: 'Iniciar', hint: 'Win', codes: ['MetaLeft'] }),
   Object.freeze({ id: 'explorer', label: 'Arquivos', hint: 'Win+E', codes: ['MetaLeft', 'KeyE'] }),
+  Object.freeze({ id: 'print', label: 'Print', hint: 'PrintScreen', codes: ['PrintScreen'] }),
 ]);
 
 const SHIFT_SCAN = CODE_TO_SCANCODE.ShiftLeft;
@@ -245,10 +250,10 @@ export function computeTrackpadDelta(dxPx, dyPx, dtMs = 16, sensitivity = 1.35) 
 }
 
 /**
- * Clampa zoom local (1.0 .. 3.2) e deslocamento (panX, panY) dentro da moldura do vídeo.
+ * Clampa zoom local (1.0 .. 4.0) e deslocamento (panX, panY) dentro da moldura do vídeo.
  */
 export function clampViewportZoom(zoom, panX, panY, stageW, stageH) {
-  const z = Math.max(1, Math.min(3.2, Number.isFinite(zoom) ? zoom : 1));
+  const z = Math.max(1, Math.min(4.0, Number.isFinite(zoom) ? zoom : 1));
   if (z <= 1.01) return { zoom: 1, panX: 0, panY: 0 };
   const maxX = Math.max(0, ((stageW || 0) * (z - 1)) / 2);
   const maxY = Math.max(0, ((stageH || 0) * (z - 1)) / 2);
@@ -259,6 +264,34 @@ export function clampViewportZoom(zoom, panX, panY, stageW, stageH) {
   };
 }
 
+function resolveVideoBox(rect, videoWidth, videoHeight, fitMode = 'contain') {
+  const vw = videoWidth || rect.width;
+  const vh = videoHeight || rect.height;
+  if (fitMode === 'fill') {
+    return { rw: rect.width, rh: rect.height, ox: 0, oy: 0 };
+  }
+  if (fitMode === 'cover') {
+    const scale = Math.max(rect.width / vw, rect.height / vh);
+    const rw = vw * scale;
+    const rh = vh * scale;
+    return { rw, rh, ox: (rect.width - rw) / 2, oy: (rect.height - rh) / 2 };
+  }
+  const boxRatio = rect.width / rect.height;
+  const vidRatio = vw / vh;
+  let rw = rect.width;
+  let rh = rect.height;
+  let ox = 0;
+  let oy = 0;
+  if (vidRatio > boxRatio) {
+    rh = rect.width / vidRatio;
+    oy = (rect.height - rh) / 2;
+  } else if (vidRatio < boxRatio) {
+    rw = rect.height * vidRatio;
+    ox = (rect.width - rw) / 2;
+  }
+  return { rw, rh, ox, oy };
+}
+
 /**
  * Mapeia um ponto `(clientX, clientY)` sobre o `<video>` (já considerando qualquer
  * `transform: translate(...) scale(...)` de zoom local, porque `getBoundingClientRect()`
@@ -266,6 +299,7 @@ export function clampViewportZoom(zoom, panX, panY, stageW, stageH) {
  */
 export function mapTouchToHostNorm(rect, videoWidth, videoHeight, clientX, clientY, fitMode = 'contain', cropNormRect = null) {
   if (!rect || !rect.width || !rect.height) return null;
+  const { rw, rh, ox, oy } = resolveVideoBox(rect, videoWidth, videoHeight, fitMode);
   let u = null;
   let v = null;
 
@@ -275,40 +309,18 @@ export function mapTouchToHostNorm(rect, videoWidth, videoHeight, clientX, clien
     if (lx < 0 || ly < 0 || lx > rect.width || ly > rect.height) return null;
     u = lx / rect.width;
     v = ly / rect.height;
-  } else {
-    const vw = videoWidth || rect.width;
-    const vh = videoHeight || rect.height;
-    if (fitMode === 'cover') {
-      if (clientX < rect.left || clientY < rect.top || clientX > rect.left + rect.width || clientY > rect.top + rect.height) {
-        return null;
-      }
-      const scale = Math.max(rect.width / vw, rect.height / vh);
-      const rw = vw * scale;
-      const rh = vh * scale;
-      const ox = (rect.width - rw) / 2;
-      const oy = (rect.height - rh) / 2;
-      u = (clientX - rect.left - ox) / rw;
-      v = (clientY - rect.top - oy) / rh;
-    } else {
-      const boxRatio = rect.width / rect.height;
-      const vidRatio = vw / vh;
-      let rw = rect.width;
-      let rh = rect.height;
-      let ox = 0;
-      let oy = 0;
-      if (vidRatio > boxRatio) {
-        rh = rect.width / vidRatio;
-        oy = (rect.height - rh) / 2;
-      } else if (vidRatio < boxRatio) {
-        rw = rect.height * vidRatio;
-        ox = (rect.width - rw) / 2;
-      }
-      const lx = clientX - rect.left - ox;
-      const ly = clientY - rect.top - oy;
-      if (lx < -4 || ly < -4 || lx > rw + 4 || ly > rh + 4) return null;
-      u = Math.max(0, Math.min(1, lx / rw));
-      v = Math.max(0, Math.min(1, ly / rh));
+  } else if (fitMode === 'cover') {
+    if (clientX < rect.left || clientY < rect.top || clientX > rect.left + rect.width || clientY > rect.top + rect.height) {
+      return null;
     }
+    u = (clientX - rect.left - ox) / rw;
+    v = (clientY - rect.top - oy) / rh;
+  } else {
+    const lx = clientX - rect.left - ox;
+    const ly = clientY - rect.top - oy;
+    if (lx < -4 || ly < -4 || lx > rw + 4 || ly > rh + 4) return null;
+    u = Math.max(0, Math.min(1, lx / rw));
+    v = Math.max(0, Math.min(1, ly / rh));
   }
 
   if (!Number.isFinite(u) || !Number.isFinite(v)) return null;
@@ -321,5 +333,90 @@ export function mapTouchToHostNorm(rect, videoWidth, videoHeight, clientX, clien
   return {
     norm_x: Math.round(Math.max(0, Math.min(1, u)) * 65535),
     norm_y: Math.round(Math.max(0, Math.min(1, v)) * 65535),
+  };
+}
+
+/**
+ * Inversa matemática exata de `mapTouchToHostNorm`: projeta a coordenada normalizada
+ * `[0..1, 0..1]` do desktop remoto para o pixel exato `(x, y)` na tela do celular
+ * (para desenhar o cursor local 16-bit em 0 ms sincronizado com o Windows!).
+ */
+export function hostNormToClientPoint(rect, videoWidth, videoHeight, u, v, fitMode = 'contain', cropNormRect = null) {
+  if (!rect || !rect.width || !rect.height) return null;
+  let lu = Number.isFinite(u) ? Math.max(0, Math.min(1, u)) : 0.5;
+  let lv = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5;
+  if (cropNormRect && Number.isFinite(cropNormRect.w) && Number.isFinite(cropNormRect.h) &&
+      cropNormRect.w > 0 && cropNormRect.h > 0) {
+    lu = Math.max(0, Math.min(1, (lu - cropNormRect.x) / cropNormRect.w));
+    lv = Math.max(0, Math.min(1, (lv - cropNormRect.y) / cropNormRect.h));
+  }
+  const { rw, rh, ox, oy } = resolveVideoBox(rect, videoWidth, videoHeight, fitMode);
+  return {
+    x: rect.left + ox + lu * rw,
+    y: rect.top + oy + lv * rh,
+  };
+}
+
+/**
+ * Move o cursor virtual normalizado `(u, v)` em `[0..1, 0..1]` no modo Trackpad Absoluto
+ * usando a curva de aceleração estilo notebook escalada à largura/altura do vídeo exibido.
+ */
+export function advanceTrackpadCursor(u, v, dxPx, dyPx, renderW, renderH, dtMs = 16, sensitivity = 1.35) {
+  const curU = Number.isFinite(u) ? u : 0.5;
+  const curV = Number.isFinite(v) ? v : 0.5;
+  const w = Math.max(120, Number.isFinite(renderW) ? renderW : 800);
+  const h = Math.max(120, Number.isFinite(renderH) ? renderH : 450);
+  const delta = computeTrackpadDelta(dxPx, dyPx, dtMs, sensitivity);
+  const nextU = Math.max(0, Math.min(1, curU + delta.dx / w));
+  const nextV = Math.max(0, Math.min(1, curV + delta.dy / h));
+  return {
+    u: nextU,
+    v: nextV,
+    norm_x: Math.round(nextU * 65535),
+    norm_y: Math.round(nextV * 65535),
+  };
+}
+
+/**
+ * Quando o vídeo está ampliado (`zoom > 1.05`), acompanha suavemente o cursor local
+ * sempre que ele se aproxima das bordas da tela do celular (auto-pan estilo TeamViewer Pro).
+ */
+export function computeZoomAutoPan(cursorX, cursorY, stageRect, zoom, panX, panY) {
+  if (!stageRect || !stageRect.width || !stageRect.height || zoom <= 1.05) {
+    return { panX, panY, changed: false };
+  }
+  const marginX = Math.max(28, stageRect.width * 0.13);
+  const marginY = Math.max(24, stageRect.height * 0.15);
+  let shiftX = 0;
+  let shiftY = 0;
+  const lx = cursorX - stageRect.left;
+  const ly = cursorY - stageRect.top;
+  if (lx < marginX) shiftX = (marginX - lx) * 0.65;
+  else if (lx > stageRect.width - marginX) shiftX = -(lx - (stageRect.width - marginX)) * 0.65;
+  if (ly < marginY) shiftY = (marginY - ly) * 0.65;
+  else if (ly > stageRect.height - marginY) shiftY = -(ly - (stageRect.height - marginY)) * 0.65;
+  if (Math.abs(shiftX) < 0.5 && Math.abs(shiftY) < 0.5) {
+    return { panX, panY, changed: false };
+  }
+  const clamped = clampViewportZoom(zoom, panX + shiftX, panY + shiftY, stageRect.width, stageRect.height);
+  return {
+    panX: clamped.panX,
+    panY: clamped.panY,
+    changed: Math.abs(clamped.panX - panX) > 0.4 || Math.abs(clamped.panY - panY) > 0.4,
+  };
+}
+
+/**
+ * Calcula a diferença limpa `{ backspaces, insert }` entre dois valores do campo de texto
+ * no IME do Android (Gboard/SwiftKey), evitando duplicação de letras e perda de Backspace.
+ */
+export function computeTextDiffForIme(prevVal, nextVal) {
+  const a = Array.from(String(prevVal ?? ''));
+  const b = Array.from(String(nextVal ?? ''));
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  return {
+    backspaces: a.length - i,
+    insert: b.slice(i).join(''),
   };
 }

@@ -1,6 +1,6 @@
 // Só recebe o recorte autorizado para o participante. O host valida toda ação.
-import { mountBoard, paintGrid } from './party-board.js?v=147';
-import { worldCanvas } from './kami_world_assets.js?v=147';
+import { mountBoard, paintGrid } from './party-board.js?v=148';
+import { worldCanvas } from './kami_world_assets.js?v=148';
 export { paintGrid };
 const label={loading:'Preparando',intro:'Preparação',play:'Valendo',vote:'Votação',result:'Revelação',end:'Resultado final'};
 const element=(parent,tag,cls,text)=>{

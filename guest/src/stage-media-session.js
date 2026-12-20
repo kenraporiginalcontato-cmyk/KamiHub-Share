@@ -1,7 +1,7 @@
-import { createStageMediaStage } from './stage-media-stage.js?v=147';
-import { bindStageMediaInput } from './stage-media-input.js?v=147';
-import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=147';
-import { saveStageMedia } from './stage-media-library.js?v=147';
+import { createStageMediaStage } from './stage-media-stage.js?v=148';
+import { bindStageMediaInput } from './stage-media-input.js?v=148';
+import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=148';
+import { saveStageMedia } from './stage-media-library.js?v=148';
 
 // Uma sessão por malha. A autoridade, o cache e o transporte vivem no
 // controlador; nenhuma URL do navegador é usada como identidade no protocolo.
