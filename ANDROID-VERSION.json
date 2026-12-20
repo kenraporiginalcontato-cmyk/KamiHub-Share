@@ -1,17 +1,17 @@
 {
-    "version":  "1.1.1",
-    "versionCode":  10101,
+    "version":  "1.1.2",
+    "versionCode":  10102,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T20:52:20Z",
-    "sourceCommit":  "deedc6783c3169cbcec09a07ce3567746eb5166f",
+    "updatedUtc":  "2026-12-20T21:44:20Z",
+    "sourceCommit":  "820e8a4d6756ed8a5371040f3fa2f2984b034105",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3048554,
-                "sha256":  "EF30FFA31D1FF9CD8613D5A15BE13E1916A0A7F52ABB18AAA30279E724CD7519"
+                "bytes":  3052650,
+                "sha256":  "9D31A895DD07E55A9387F5164145ABFB81EE7033F96E0BB43284CE8DB291CD26"
             },
     "changelog":  [
-                      "Laser, Desenho, Cores e Mídias agora funcionam com o HUD oculto através de atalhos discretos ao lado do olho.",
-                      "Controle WASD ganhou o modo Órbita (Roblox) que segura o botão direito automaticamente ao girar a câmera 3D, além dos modos FPS e Toque.",
-                      "Cursor real do Host sempre visível na transmissão (tanto em captura de janela quanto de monitor inteiro) sem adicionar atraso."
+                      "Fotos, prints e vídeos enviados do celular para o PC agora chegam com nitidez HD (sem pixelação nem compressão agressiva no palco e na projeção nativa).",
+                      "Limite máximo de envio de mídias no palco ampliado de 32 MB para 1 GB com streaming em blocos seguros e SHA-256 incremental.",
+                      "Controle Híbrido WASD + Mouse ganhou novo layout ergonômico (Pulo no polegar direito, presets Roblox / FPS / Limpo) e Editor de Layout interativo para mover, redimensionar, ocultar botões e ajustar transparência."
                   ]
 }
