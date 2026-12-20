@@ -1,5 +1,9 @@
 // Somente efeitos e atividades da sala. Nunca entrega pacotes de entrada, permissões ou comandos do SO.
-import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=148';
+import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=150';
+import { validPetSocialPacket } from './pet-social.js?v=150';
+import { validPetRacePacket } from './pet-race.js?v=150';
+import { validTierListPacket } from './tier-list.js?v=150';
+import { validKamiCamPacket } from './kami-cam.js?v=150';
 
 const limits = new Map([
   ['cinema', [768, 5, 2]], ['bingo', [4096, 22, 12]],
@@ -8,6 +12,10 @@ const limits = new Map([
   ['party',[24576,32,18]],
   ['kami-voice',[4608,28,16]],
   ['kamibox',[8192,10,4]],
+  ['pet-social',[2048,14,4]],
+  ['petrace',[4096,28,16]],
+  ['tierlist',[28672,24,10]],
+  ['kamicam',[8192,24,12]],
 ]);
 const clients = new WeakMap();
 const utf8 = new TextEncoder();
@@ -15,7 +23,7 @@ const plainObject = o => o && Object.getPrototypeOf(o) === Object.prototype;
 const unsafe = /[\u0000-\u001f\u007f-\u009f<>\u202a-\u202e\u2066-\u2069]/u;
 function safeTree(value,depth=0) {
   if (depth > 10) return false;
-  if (typeof value === 'string') return value.length <= 8192 && !unsafe.test(value);
+  if (typeof value === 'string') return value.length <= 12288 && !unsafe.test(value);
   if (value == null || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
   if (Array.isArray(value)) return value.length <= 128 && value.every(v=>safeTree(v,depth+1));
@@ -61,7 +69,11 @@ function valid({topic,payload}) {
     const data = JSON.stringify(payload);
     return data.length <= cap && utf8.encode(data).length <= cap && safeTree(payload) &&
       (topic !== 'kami-voice' || validKamiVoicePacket(payload)) &&
-      (topic !== 'kamibox' || validKamiBoxPacket(payload));
+      (topic !== 'kamibox' || validKamiBoxPacket(payload)) &&
+      (topic !== 'pet-social' || validPetSocialPacket(payload)) &&
+      (topic !== 'petrace' || validPetRacePacket(payload)) &&
+      (topic !== 'tierlist' || validTierListPacket(payload)) &&
+      (topic !== 'kamicam' || validKamiCamPacket(payload));
   } catch {return false}
 }
 const ready = (client,p) => p && !p.closed && !p.interrupted &&

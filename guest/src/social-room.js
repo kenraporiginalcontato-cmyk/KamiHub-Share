@@ -1,13 +1,18 @@
-import { createAvatarElement } from './profile-avatar.js?v=148';
-import { finishBox } from './kami-wallet.js?v=148';
-import { sendSocial } from './social-wire.js?v=148';
-import { mountCinemaFx } from './cinema-fx.js?v=148';
-import { mountBingo } from './session-bingo.js?v=148';
-import { mountStudio } from './studio-room.js?v=148';
-import { mountKamiBoxController } from './kamibox-controller.js?v=148';
-import { mountKamiVoice } from './kami-voice.js?v=148';
-import { mountParty } from './party-room.js?v=148';
-import { getStudioStamp } from './gacha-cosmetics.js?v=148';
+import { createAvatarElement } from './profile-avatar.js?v=150';
+import { finishBox } from './kami-wallet.js?v=150';
+import { sendSocial } from './social-wire.js?v=150';
+import { mountCinemaFx } from './cinema-fx.js?v=150';
+import { mountBingo } from './session-bingo.js?v=150';
+import { mountStudio } from './studio-room.js?v=150';
+import { mountKamiBoxController } from './kamibox-controller.js?v=150';
+import { mountKamiVoice } from './kami-voice.js?v=150';
+import { mountParty } from './party-room.js?v=150';
+import { getStudioStamp } from './gacha-cosmetics.js?v=150';
+import { mountRouteRadar } from './route-radar.js?v=150';
+import { mountPetSocial } from './pet-social.js?v=150';
+import { mountPetRace } from './pet-race.js?v=150';
+import { mountTierList } from './tier-list.js?v=150';
+import { mountKamiCam } from './kami-cam.js?v=150';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -144,6 +149,32 @@ export function mountSocialRoom(config) {
   let playing = false;
   const studio=mountStudio({...ctx,busy:()=>playing||ctx.busy(),
     sendTo:(topic,payload,id)=>live()&&sendSocial(client,topic,payload,id)});
+  const getLocalPetLook = () => studio.getLocalPetLook();
+  const petSocial = mountPetSocial({
+    ...ctx,
+    getLocalPetLook,
+    send: (payload, id) => live() && sendSocial(client, 'pet-social', payload, id),
+  });
+  instances.set('pet-social', petSocial);
+  const petRace = mountPetRace({
+    ...ctx,
+    getLocalPetLook,
+    getRoomPets: () => petSocial.getRoomPets(),
+    send: (payload, id) => live() && sendSocial(client, 'petrace', payload, id),
+  });
+  instances.set('petrace', petRace);
+  const tierList = mountTierList({
+    ...ctx,
+    send: (payload, id) => live() && sendSocial(client, 'tierlist', payload, id),
+  });
+  instances.set('tierlist', tierList);
+  const kamiCam = mountKamiCam({
+    ...ctx,
+    send: (payload, id) => live() && sendSocial(client, 'kamicam', payload, id),
+  });
+  instances.set('kamicam', kamiCam);
+  const routeRadar = mountRouteRadar(ctx);
+  instances.set('route-radar', routeRadar);
   const party=mountParty({...ctx,send:(payload,id)=>live()&&sendSocial(client,'party',payload,id),
     partyMode(mode) {
       playing=!!mode;
@@ -181,7 +212,15 @@ export function mountSocialRoom(config) {
     party,
     voice,
     box,
-    get expanded() { return !toolbar.hidden || !!document.querySelector('#studio-dialog[open]'); },
+    petSocial,
+    petRace,
+    tierList,
+    kamiCam,
+    routeRadar,
+    get expanded() {
+      return !toolbar.hidden ||
+        !!document.querySelector('#studio-dialog[open],#pet-social-dialog[open],#pet-race-dialog[open],#tier-list-dialog[open],#kami-cam-dialog[open],#route-radar-dialog[open]');
+    },
     receive(peer, topic, payload) {
       if (!live() || !peer || client.peers.get(peer.id) !== peer || peer.closed) return;
       if(instances.has(topic))return instances.get(topic).receive?.(peer,payload);

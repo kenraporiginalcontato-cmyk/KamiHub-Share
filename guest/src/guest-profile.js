@@ -58,7 +58,7 @@ export function mountGuestProfile({name, avatar, android, inRoom, leave, pause})
   const status = node(dialog,'p','profile-status');
   status.setAttribute('role','status');
   node(dialog,'small',null,'Guarde o arquivo em local privado. O backup não inclui chaves, códigos da sala nem bilhetes.');
-  const load = () => import('./profile-backup.js?v=148');
+  const load = () => import('./profile-backup.js?v=150');
   let revision = 0;
   const show = message => { status.textContent = message; };
   function clear() {

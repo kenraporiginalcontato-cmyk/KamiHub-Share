@@ -1,5 +1,5 @@
-import { climateById } from './climates.js?v=148';
-import { catalog } from '../assets/wardrobe/catalog.js?v=148';
+import { climateById } from './climates.js?v=150';
+import { catalog } from '../assets/wardrobe/catalog.js?v=150';
 
 // Os itens sugeridos só aparecem no texto. A receita de costura usa o
 // vocabulário original da forja e nunca concede itens do guarda-roupa.

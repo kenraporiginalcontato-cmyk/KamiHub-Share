@@ -1,7 +1,7 @@
-import { liveCast, fourthWall } from './live-cast.js?v=148';
-import { floorPlan, createRoom, advanceRoom, callPet, greet, perspective, poseAt, speech } from './live-motion.js?v=148';
-import { drawLook } from './wardrobe-art.js?v=148';
-import { climateById } from './climates.js?v=148';
+import { liveCast, fourthWall } from './live-cast.js?v=150';
+import { floorPlan, createRoom, advanceRoom, callPet, greet, perspective, poseAt, speech } from './live-motion.js?v=150';
+import { drawLook } from './wardrobe-art.js?v=150';
+import { climateById } from './climates.js?v=150';
 
 const pref='kamihub.live.enabled';
 const el=(tag,cls,text)=>{
@@ -321,7 +321,7 @@ export function mountLiveStage(ctx) {
     const controller=request=new AbortController();
     ask.disabled=true;ask.textContent='Kami está pensando…';
     try{
-      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=148');
+      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=150');
       if(controller.signal.aborted)return;
       const result=await requestStageLines({climate:scene.id,signal:controller.signal});
       if(controller.signal.aborted)return;

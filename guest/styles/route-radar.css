@@ -1,0 +1,411 @@
+/* KamiHub v1.5.0 — Radar Visual de Rota (Diagnóstico 16-bit em 1 Toque) */
+
+#route-radar-dialog,
+#route-radar-dialog *,
+#rr-toolbar-btn,
+.rr-stats-bridge,
+.rr-stats-bridge * {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+#route-radar-dialog:not([open]),
+#route-radar-dialog [hidden],
+.rr-progress[hidden],
+.rr-verdict[hidden],
+.rr-stats-bridge[hidden] {
+  display: none !important;
+}
+
+/* Botão no menu da sala (#social-toolbar) */
+#social-toolbar #rr-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--painel-claro, #1a2650);
+  color: var(--branco, #f7f9ff);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#social-toolbar #rr-toolbar-btn:hover,
+#social-toolbar #rr-toolbar-btn:focus-visible {
+  background: var(--noite, #0c1329);
+  color: var(--ouro, #f5c84c);
+  border-color: var(--ouro, #f5c84c);
+}
+
+/* Botão injetado dentro de #guest-video-stats */
+.rr-stats-bridge {
+  display: flex;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--borda, #34447d);
+}
+
+.rr-stats-trigger {
+  width: 100%;
+}
+
+/* Diálogo principal 16-bit */
+#route-radar-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(560px, 95vw);
+  max-width: 95vw;
+  max-height: 92vh;
+  max-height: 92dvh;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--painel, #18203c);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 3px solid var(--contorno, #080b14);
+  outline: 2px solid var(--borda, #34447d);
+  outline-offset: -5px;
+  box-shadow: 5px 5px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+  line-height: 1.2;
+  color-scheme: dark;
+  scrollbar-width: thin;
+}
+
+#route-radar-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#route-radar-dialog::backdrop {
+  background: rgba(5, 8, 20, 0.82);
+}
+
+.rr-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.rr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--contorno, #080b14);
+}
+
+.rr-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rr-title {
+  margin: 0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 10px;
+  line-height: 1.45;
+  text-transform: uppercase;
+  color: var(--destaque-texto, var(--ouro, #f5c84c));
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+.rr-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--ciano, #68e1fd);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  text-transform: uppercase;
+  color: var(--ciano, #68e1fd);
+}
+
+/* Botões do Radar */
+.rr-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 11px;
+  min-height: 36px;
+  background: var(--painel-claro, #1a2650);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rr-btn:hover:not(:disabled) {
+  background: var(--noite, #0c1329);
+  color: var(--destaque-texto, var(--ouro, #f5c84c));
+}
+
+.rr-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.rr-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.rr-btn:focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffe37a);
+  outline-offset: 2px;
+}
+
+.rr-btn-primary {
+  background: var(--ouro, #f5c84c);
+  color: var(--sobre-ouro, #080b14);
+  box-shadow: inset 0 0 0 1px var(--luz-amarela, #ffe37a), 3px 3px 0 var(--ouro-escuro, #b98712);
+}
+
+.rr-btn-primary:hover:not(:disabled) {
+  background: var(--luz-amarela, #ffe37a);
+  color: var(--sobre-ouro, #080b14);
+}
+
+/* Palco do canvas animado */
+.rr-stage {
+  background: #080e22;
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+  overflow: hidden;
+}
+
+.rr-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 150;
+  image-rendering: pixelated;
+}
+
+/* 4 Cartões de diagnóstico */
+.rr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  min-width: 0;
+}
+
+.rr-card-tip {
+  border-left: 4px solid var(--ouro, #f5c84c);
+}
+
+.rr-card-title {
+  margin: 0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  text-transform: uppercase;
+  color: var(--ciano, #68e1fd);
+}
+
+.rr-card-main {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--texto, var(--branco, #f7f9ff));
+  word-break: break-word;
+}
+
+.rr-card-sub {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ciano, #68e1fd);
+  opacity: 0.92;
+}
+
+/* Bloco do Teste Ativo de 3 segundos */
+.rr-probe-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+}
+
+.rr-probe-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rr-probe-status {
+  font-size: 16px;
+  color: var(--ciano, #68e1fd);
+}
+
+.rr-progress {
+  width: 100%;
+  height: 14px;
+  background: var(--painel, #18203c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+  overflow: hidden;
+}
+
+.rr-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ouro, #f5c84c) 0 10px,
+    var(--luz-amarela, #ffe37a) 10px 14px
+  );
+  transition: width 140ms linear;
+}
+
+/* Resultado / Veredito do teste */
+.rr-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--painel, #18203c);
+  border: 2px solid var(--contorno, #080b14);
+  border-left: 4px solid var(--ouro, #f5c84c);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+.rr-verdict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rr-verdict-badge {
+  display: inline-flex;
+  padding: 3px 7px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--ouro, #f5c84c);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  text-transform: uppercase;
+  color: var(--ouro, #f5c84c);
+}
+
+.rr-verdict-time {
+  font-size: 16px;
+  color: var(--ciano, #68e1fd);
+}
+
+.rr-verdict-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+}
+
+.rr-metric-cell {
+  padding: 5px 7px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+}
+
+.rr-metric-cell dt {
+  font-size: 14px;
+  color: var(--ciano, #68e1fd);
+}
+
+.rr-metric-cell dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--texto, var(--branco, #f7f9ff));
+}
+
+.rr-verdict-tip {
+  margin: 0;
+  font-size: 17px;
+  color: var(--luz-amarela, #ffe37a);
+}
+
+/* Ajustes para Sexta de Terror */
+[data-tema="terror"] .rr-btn-primary,
+[data-clima="terror"] .rr-btn-primary {
+  background: #c81d25;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ff6b78, 3px 3px 0 #5e0a10;
+}
+
+[data-tema="terror"] .rr-progress-bar,
+[data-clima="terror"] .rr-progress-bar {
+  background: repeating-linear-gradient(
+    90deg,
+    #c81d25 0 10px,
+    #ff6b78 10px 14px
+  );
+}
+
+/* Responsividade Mobile (<= 640px) */
+@media (max-width: 640px) {
+  .rr-shell {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .rr-grid,
+  .rr-verdict-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rr-btn {
+    min-height: 42px;
+  }
+
+  .rr-probe-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-progress-bar {
+    transition: none;
+  }
+}

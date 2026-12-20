@@ -60,6 +60,17 @@ export function mountGameHub(parent, {desktop, host, onSelect}) {
       document.getElementById('kamibox-open')?.click();
     });
   }
+  for (const [id, label] of [['pet-race-open', '🏇 Corrida'], ['tier-list-open', '📊 Tier List']]) {
+    if (document.getElementById(id)) {
+      const btn = add(filtersBar, 'button', 'gh-kamibox', label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        if (busy) return;
+        parent.closest('dialog')?.close();
+        document.getElementById(id)?.click();
+      });
+    }
+  }
   const grid = add(hub, 'div', 'gh-grid');
   grid.id = 'party-picker';
   const footer = add(hub, 'div', 'gh-footer');

@@ -1,0 +1,380 @@
+/* KamiHub v1.5.0 — Amigos & Salas Salvas (Mobile / Web 16-bit) */
+
+.mc-section,
+.mc-section *,
+.mc-save-room-btn {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.mc-section[hidden],
+.mc-add-form[hidden],
+.mc-list[hidden],
+.mc-empty[hidden],
+.mc-form-err[hidden],
+.mc-rename-row[hidden],
+#guest-save-room-btn[hidden] {
+  display: none !important;
+}
+
+.mc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--contorno, #080b14);
+  outline: 1px solid var(--borda, #34447d);
+  outline-offset: -4px;
+  box-shadow: 3px 3px 0 var(--contorno, #080b14);
+  color: var(--texto, var(--branco, #f7f9ff));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+}
+
+.mc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mc-title {
+  margin: 0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8.5px;
+  line-height: 1.45;
+  text-transform: uppercase;
+  color: var(--destaque-texto, var(--ouro, #f5c84c));
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+/* Botões 16-bit */
+.mc-btn,
+.mc-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 9px;
+  min-height: 32px;
+  background: var(--painel-claro, #1a2650);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mc-btn:hover:not(:disabled),
+.mc-icon-btn:hover:not(:disabled) {
+  background: var(--painel, #18203c);
+  color: var(--destaque-texto, var(--ouro, #f5c84c));
+}
+
+.mc-btn:active:not(:disabled),
+.mc-icon-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.mc-btn:focus-visible,
+.mc-icon-btn:focus-visible,
+.mc-input:focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffe37a);
+  outline-offset: 2px;
+}
+
+.mc-btn-primary {
+  background: var(--ouro, #f5c84c);
+  color: var(--sobre-ouro, #080b14);
+  box-shadow: inset 0 0 0 1px var(--luz-amarela, #ffe37a), 2px 2px 0 var(--ouro-escuro, #b98712);
+}
+
+.mc-btn-primary:hover:not(:disabled) {
+  background: var(--luz-amarela, #ffe37a);
+  color: var(--sobre-ouro, #080b14);
+}
+
+.mc-icon-btn {
+  min-width: 32px;
+  padding: 4px 6px;
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 20px;
+  text-transform: none;
+}
+
+.mc-star-btn.is-starred {
+  color: var(--ouro, #f5c84c);
+  background: var(--painel, #18203c);
+  box-shadow: inset 0 0 0 1px var(--ouro-escuro, #b98712), 2px 2px 0 var(--contorno, #080b14);
+}
+
+.mc-remove-btn:hover:not(:disabled) {
+  background: var(--vermelho, #d22b2b);
+  color: #ffffff;
+}
+
+/* Mini-formulário inline de adicionar sala */
+.mc-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  background: var(--painel, #18203c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+}
+
+.mc-add-fields {
+  display: grid;
+  grid-template-columns: minmax(112px, 0.72fr) minmax(0, 1.28fr);
+  gap: 6px;
+}
+
+.mc-input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--noite, #0c1329);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.mc-code-input {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.mc-form-err {
+  margin: 0;
+  padding: 4px 7px;
+  background: rgba(210, 43, 43, 0.18);
+  border-left: 3px solid var(--vermelho, #d22b2b);
+  color: #ffd5da;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.mc-add-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Lista de salas salvas */
+.mc-empty {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--painel, #18203c);
+  border: 2px dashed var(--borda, #34447d);
+  color: var(--ciano, #68e1fd);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.mc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.mc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  background: var(--painel, #18203c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+}
+
+.mc-card.is-starred {
+  box-shadow: inset 3px 0 0 var(--ouro, #f5c84c), inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+}
+
+.mc-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mc-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+  overflow: hidden;
+}
+
+.mc-avatar img,
+.mc-avatar canvas,
+.mc-avatar svg {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.mc-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mc-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--texto, var(--branco, #f7f9ff));
+}
+
+.mc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-code {
+  display: inline-block;
+  padding: 2px 5px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  color: var(--ciano, #68e1fd);
+}
+
+.mc-host {
+  font-size: 15px;
+  color: var(--ciano, #68e1fd);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.mc-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mc-enter-btn {
+  padding: 6px 10px;
+}
+
+/* Linha inline de renomear */
+.mc-rename-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 2px solid var(--contorno, #080b14);
+}
+
+.mc-rename-input {
+  padding: 4px 7px;
+  font-size: 18px;
+}
+
+/* Botão compacto "★ Salvar" na topbar / painel da sala ativa */
+.mc-save-room-btn.is-saved {
+  background: var(--ouro, #f5c84c);
+  color: var(--sobre-ouro, #080b14);
+  box-shadow: inset 0 0 0 1px var(--luz-amarela, #ffe37a), 2px 2px 0 var(--ouro-escuro, #b98712);
+}
+
+/* Ajustes para Sexta de Terror */
+[data-tema="terror"] .mc-btn-primary,
+[data-clima="terror"] .mc-btn-primary,
+[data-tema="terror"] .mc-save-room-btn.is-saved,
+[data-clima="terror"] .mc-save-room-btn.is-saved {
+  background: #c81d25;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ff6b78, 2px 2px 0 #5e0a10;
+}
+
+[data-tema="terror"] .mc-star-btn.is-starred,
+[data-clima="terror"] .mc-star-btn.is-starred {
+  color: #ff7884;
+}
+
+/* Ergonomia mobile (<= 640px) */
+@media (max-width: 640px) {
+  .mc-add-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-input {
+    font-size: max(16px, 1rem);
+    min-height: 40px;
+  }
+
+  .mc-card-row {
+    flex-wrap: wrap;
+  }
+
+  .mc-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+
+  .mc-enter-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .mc-icon-btn,
+  .mc-add-toggle,
+  .mc-add-actions .mc-btn,
+  .mc-rename-row .mc-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
+  .mc-rename-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mc-rename-input {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,6 +1,7 @@
-import { createPadEditor } from './pad-editor.js?v=148';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=148';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=148';
+import { createPadEditor } from './pad-editor.js?v=150';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=150';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=150';
+import { createPadTurbo } from './pad-turbo.js?v=150';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
@@ -13,6 +14,14 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
   let touch = NEUTRAL_GAMEPAD_STATE;
   let hardware = NEUTRAL_GAMEPAD_STATE;
   let detachRumble;
+  const padTurbo = createPadTurbo({
+    stage,
+    onRecompute: () => {
+      if (!playing || blocked || !grant || document.hidden) return;
+      getClient()?.sendPadState(padTurbo.transform(mergePadStates(touch, hardware)));
+    },
+    showToast: notify,
+  });
 
   function currentHost() {
     if (blocked || !grant || document.hidden) return null;
@@ -56,6 +65,8 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
 
   function stop() {
     playing = false;
+    padTurbo.setPlaying(false);
+    padTurbo.reset();
     if (mediaPaused) {
       mediaPaused = false;
       editor?.setMediaPaused(false);
@@ -94,6 +105,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
       return;
     }
     playing = true;
+    padTurbo.setPlaying(true);
     devices?.setPlaying(true);
     if (!detachRumble) listenForRumble();
   }
@@ -102,7 +114,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     if (!playing || blocked || !grant || document.hidden) return;
     if (source === 'touch') touch = state;
     else hardware = state;
-    getClient()?.sendPadState(mergePadStates(touch, hardware));
+    getClient()?.sendPadState(padTurbo.transform(mergePadStates(touch, hardware)));
   }
 
   function setGrant(next) {

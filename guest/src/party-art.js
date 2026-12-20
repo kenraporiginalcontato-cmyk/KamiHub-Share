@@ -1,6 +1,6 @@
-import { renderScene,themeOf,toCanvas } from './kami_ai_studio.js?v=148';
-import { paintGrid } from './party-board.js?v=148';
-import { worldCanvas } from './kami_world_assets.js?v=148';
+import { renderScene,themeOf,toCanvas } from './kami_ai_studio.js?v=150';
+import { paintGrid } from './party-board.js?v=150';
+import { worldCanvas } from './kami_world_assets.js?v=150';
 
 const sets={
   castle:['neutro','sol','estrelas',['montanhas','castelo','floresta'],['nuvens']],

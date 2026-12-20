@@ -1,17 +1,18 @@
-import { mountLiveStage } from './live-stage.js?v=148';
-import { studioStore } from './social-profile.js?v=148';
-import { mountShelf } from './memory-shelf.js?v=148';
-import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=148';
-import { blake3Hex } from './blake3-lite.js?v=148';
-import { mountPet } from './room-pet.js?v=148';
-import { mountCapsule } from './time-capsule.js?v=148';
-import { mountWallet } from './kami-wallet.js?v=148';
-import { ITEMS } from './gacha-catalog.js?v=148';
-import { mountGacha } from './gacha.js?v=148';
-import { mountGifts } from './gacha-gifts.js?v=148';
-import { mountCosmetics } from './gacha-cosmetics.js?v=148';
+import { mountLiveStage } from './live-stage.js?v=150';
+import { studioStore } from './social-profile.js?v=150';
+import { mountShelf } from './memory-shelf.js?v=150';
+import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=150';
+import { blake3Hex } from './blake3-lite.js?v=150';
+import { mountPet, petStage } from './room-pet.js?v=150';
+import { wardrobe } from './wardrobe-store.js?v=150';
+import { mountCapsule } from './time-capsule.js?v=150';
+import { mountWallet } from './kami-wallet.js?v=150';
+import { ITEMS } from './gacha-catalog.js?v=150';
+import { mountGacha } from './gacha.js?v=150';
+import { mountGifts } from './gacha-gifts.js?v=150';
+import { mountCosmetics } from './gacha-cosmetics.js?v=150';
 
-import { mountShop } from './kami-shop.js?v=148';
+import { mountShop } from './kami-shop.js?v=150';
 
 const modules={
   shelf:['Pelúcias',ctx=>mountShelf({...ctx,boxArt:{paintProp,boxWorkCanvas,validBoxGrid,blake3Hex}})],
@@ -225,7 +226,13 @@ export function mountStudio(ctx){
   modal.addEventListener('close',()=>{for(const panel of panels.values())panel.hidden=true;refresh()});
   modal.addEventListener('keydown',e=>e.stopPropagation());
   document.addEventListener('fullscreenchange',refresh,options);
-  return {start,finish,openTab,refresh,profile,
+  function getLocalPetLook() {
+    const pet = profile.get('pet');
+    const wd = wardrobe(profile.get('wardrobe'));
+    const look = wd?.looks?.['pet:' + pet.species] || {};
+    return { species: pet.species, stage: petStage(pet).level, look: { ...look } };
+  }
+  return {start,finish,openTab,refresh,profile,getLocalPetLook,
     saveBoxTrophy:(finish,scene)=>views.get('shelf').saveBoxTrophy(finish,scene),
     rewardMemory(){if(!current && latest?.ended && latest.durationSec>=60)credit('session:'+latest.id)},
     sync:id=>{for(const view of views.values())view.sync?.(id)},

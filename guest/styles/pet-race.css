@@ -1,0 +1,590 @@
+/* Corrida de Mascotes — Mini-Jogo 16-bit Sincronizado (KamiHub v1.5.0) */
+
+#pet-race-open {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 2px solid var(--contorno, #080b14);
+  border-radius: 0;
+  background: var(--painel-claro, #222d54);
+  color: var(--branco, #f7f9ff);
+  box-shadow: inset 0 2px #475894, inset 0 -3px #11172f, 3px 3px 0 var(--contorno, #080b14);
+  font: 700 14px/1.2 'Cascadia Mono', Consolas, monospace;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#pet-race-open:hover {
+  filter: brightness(1.16);
+  outline: 1px solid var(--ouro, #f5c84c);
+}
+
+#pet-race-open:focus-visible,
+#pet-race-call:focus-visible {
+  outline: 2px solid var(--ouro, #f5c84c);
+  outline-offset: 2px;
+}
+
+#pet-race-open[data-live="true"] {
+  border-color: var(--ouro, #f5c84c);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+}
+
+#pet-race-call {
+  position: absolute;
+  z-index: 19;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(92%, 380px);
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 3px solid var(--contorno, #080b14);
+  border-radius: 0;
+  background: var(--ouro, #f5c84c);
+  color: var(--contorno, #080b14);
+  box-shadow: inset 0 -4px var(--ouro-escuro, #b98712), 4px 4px 0 var(--contorno, #080b14);
+  font: 700 20px/1 var(--fonte-texto, 'VT323', monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#pet-race-call:hover {
+  filter: brightness(1.08);
+}
+
+/* Modal 16-bit */
+#pet-race-dialog.pr-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, 95vw);
+  max-width: 95vw;
+  max-height: 94dvh;
+  padding: 0;
+  border: 4px solid var(--contorno, #080b14);
+  border-radius: 0;
+  outline: 2px solid var(--ouro, #f5c84c);
+  outline-offset: -6px;
+  background: var(--painel, #18203c);
+  color: var(--branco, #f7f9ff);
+  box-shadow: 6px 6px 0 var(--contorno, #080b14);
+  font: 20px/1.2 var(--fonte-texto, 'VT323', monospace);
+  color-scheme: dark;
+  overflow: hidden;
+  text-align: left;
+}
+
+#pet-race-dialog.pr-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#pet-race-dialog.pr-dialog::backdrop {
+  background: rgba(6, 9, 20, 0.85);
+}
+
+#pet-race-dialog * {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+#pet-race-dialog canvas {
+  image-rendering: pixelated;
+}
+
+#pet-race-dialog:not([open]),
+#pet-race-dialog [hidden],
+#pet-race-open[hidden],
+#pet-race-call[hidden] {
+  display: none !important;
+}
+
+#pet-race-dialog :focus-visible {
+  outline: 2px solid var(--ouro, #f5c84c);
+  outline-offset: -2px;
+}
+
+/* Cabeçalho */
+.pr-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--painel-claro, #212c52);
+  border-bottom: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 2px rgba(255, 255, 255, 0.14), inset 0 -3px rgba(0, 0, 0, 0.35);
+}
+
+.pr-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pr-title {
+  margin: 0;
+  color: var(--ouro, #f5c84c);
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font: 400 14px/1.35 var(--fonte-pixel, 'Press Start 2P', monospace);
+}
+
+.pr-mode-pill {
+  color: var(--ciano, #68e1fd);
+  font: 19px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--vermelho-escuro, #7e2234);
+  color: var(--branco, #f7f9ff);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 2px rgba(255, 255, 255, 0.2), 3px 3px 0 var(--contorno, #080b14);
+  font: 700 22px/1 monospace;
+  cursor: pointer;
+}
+
+.pr-close:hover {
+  filter: brightness(1.18);
+}
+
+/* Corpo */
+.pr-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px 16px 16px;
+}
+
+.pr-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pr-heading {
+  margin: 0;
+  color: var(--ouro, #f5c84c);
+  font: 400 11px/1.3 var(--fonte-pixel, 'Press Start 2P', monospace);
+}
+
+/* Seletor de pistas */
+.pr-tracks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pr-track-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px;
+  background: var(--pr-bg, #13244a);
+  color: var(--branco, #f7f9ff);
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--pr-lane, #1c3468), 3px 3px 0 var(--contorno, #080b14);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pr-track-card:hover:not(:disabled) {
+  filter: brightness(1.15);
+  transform: translate(-1px, -1px);
+}
+
+.pr-track-card[aria-pressed="true"] {
+  border-color: var(--pr-accent, #f5c84c);
+  box-shadow: inset 0 0 0 2px var(--pr-accent, #f5c84c), 4px 4px 0 var(--contorno, #080b14);
+}
+
+.pr-track-card:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.pr-track-swatch {
+  display: block;
+  width: 100%;
+  height: 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--pr-accent, #68e1fd) 0 12px,
+    var(--pr-lane, #1c3468) 12px 24px
+  );
+  border: 2px solid var(--contorno, #080b14);
+}
+
+.pr-track-name {
+  color: var(--branco, #f7f9ff);
+  font: 700 20px/1.05 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-track-flavor {
+  color: var(--pr-accent, #68e1fd);
+  font: 16px/1.05 var(--fonte-texto, 'VT323', monospace);
+}
+
+/* Grade dos 4 corredores */
+.pr-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pr-racer-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  background: var(--noite-listras, #101a36);
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+  text-align: center;
+}
+
+.pr-racer-slot[data-me="true"] {
+  border-color: var(--ouro, #f5c84c);
+  box-shadow: inset 0 0 0 2px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-lane-num {
+  padding: 1px 6px;
+  background: var(--contorno, #080b14);
+  color: var(--ouro, #f5c84c);
+  font: 17px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-slot-canvas {
+  width: 64px;
+  height: 64px;
+  background: rgba(8, 11, 20, 0.45);
+  border: 2px solid var(--contorno, #080b14);
+}
+
+.pr-slot-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 19px/1 var(--fonte-texto, 'VT323', monospace);
+  color: var(--branco, #f7f9ff);
+}
+
+.pr-slot-species {
+  color: var(--ciano, #68e1fd);
+  font: 17px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-slot-badge {
+  padding: 1px 6px;
+  background: var(--painel-claro, #212c52);
+  border: 1px solid var(--borda, #34447d);
+  color: var(--ouro, #f5c84c);
+  font: 16px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-note {
+  margin: 0;
+  color: var(--ciano, #68e1fd);
+  font: 19px/1.15 var(--fonte-texto, 'VT323', monospace);
+}
+
+/* Botões 16-bit */
+.pr-actions,
+.pr-cheer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 3px solid var(--contorno, #080b14);
+  background: var(--painel-claro, #212c52);
+  color: var(--branco, #f7f9ff);
+  box-shadow: inset 0 -4px rgba(0, 0, 0, 0.35), 3px 3px 0 var(--contorno, #080b14);
+  font: 700 21px/1 var(--fonte-texto, 'VT323', monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pr-btn:hover:not(:disabled) {
+  filter: brightness(1.14);
+  transform: translate(-1px, -1px);
+  box-shadow: inset 0 -4px rgba(0, 0, 0, 0.35), 4px 4px 0 var(--contorno, #080b14);
+}
+
+.pr-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: inset 0 -2px rgba(0, 0, 0, 0.35), 1px 1px 0 var(--contorno, #080b14);
+}
+
+.pr-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pr-btn-primary {
+  background: var(--ouro, #f5c84c);
+  color: var(--contorno, #080b14);
+  box-shadow: inset 0 -4px var(--ouro-escuro, #b98712), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-btn-cheer {
+  flex: 1 1 220px;
+  background: var(--verde, #3fa34d);
+  color: var(--branco, #f7f9ff);
+  box-shadow: inset 0 -4px var(--verde-escuro, #256b33), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-btn-danger {
+  background: var(--vermelho-escuro, #8e1b24);
+  color: var(--branco, #f7f9ff);
+}
+
+/* Tela de corrida */
+.pr-ticker {
+  padding: 7px 12px;
+  background: var(--noite, #0c1329);
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+  color: var(--ouro, #f5c84c);
+  font: 700 20px/1.1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-canvas-wrap {
+  width: 100%;
+  background: #080b14;
+  border: 4px solid var(--contorno, #080b14);
+  box-shadow: 4px 4px 0 var(--contorno, #080b14);
+  overflow: hidden;
+}
+
+.pr-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 680 / 320;
+  image-rendering: pixelated;
+}
+
+/* Barra interativa de Torcida */
+.pr-cheer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--noite-listras, #101a36);
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-cheer-box[data-ready="true"] {
+  border-color: var(--verde, #3fa34d);
+}
+
+.pr-cheer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pr-cheer-title {
+  color: var(--ouro, #f5c84c);
+  font: 400 10px/1.3 var(--fonte-pixel, 'Press Start 2P', monospace);
+}
+
+.pr-cheer-status {
+  color: var(--ciano, #68e1fd);
+  font: 19px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-cheer-track {
+  position: relative;
+  height: 24px;
+  width: 100%;
+  background: #1a213d;
+  border: 3px solid var(--contorno, #080b14);
+  overflow: hidden;
+}
+
+.pr-zone-yellow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 22%;
+  width: 56%;
+  background: rgba(245, 200, 76, 0.34);
+  border-left: 2px solid var(--ouro, #f5c84c);
+  border-right: 2px solid var(--ouro, #f5c84c);
+}
+
+.pr-zone-green {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 38%;
+  width: 24%;
+  background: rgba(63, 163, 77, 0.72);
+  border-left: 2px solid #9ef8a9;
+  border-right: 2px solid #9ef8a9;
+}
+
+.pr-cheer-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 8px;
+  transform: translateX(-50%);
+  background: var(--branco, #f7f9ff);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 0 0 0 1px var(--ouro, #f5c84c);
+}
+
+/* Pódio 16-bit */
+.pr-podium-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px;
+  background: var(--noite, #0c1329);
+  border: 3px solid var(--ouro, #f5c84c);
+  box-shadow: 4px 4px 0 var(--contorno, #080b14);
+  text-align: center;
+}
+
+.pr-podium-title {
+  margin: 0;
+  color: var(--ouro, #f5c84c);
+  font: 700 24px/1.1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-podium-reward {
+  color: #7af59b;
+  font: 20px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-podium-stage {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  padding: 16px 8px 4px;
+}
+
+.pr-podium-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pr-podium-canvas {
+  width: 80px;
+  height: 80px;
+}
+
+.pr-podium-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--branco, #f7f9ff);
+  font: 700 20px/1 var(--fonte-texto, 'VT323', monospace);
+}
+
+.pr-podium-block {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--contorno, #080b14);
+  box-shadow: 3px 3px 0 var(--contorno, #080b14);
+  font: 400 13px/1.2 var(--fonte-pixel, 'Press Start 2P', monospace);
+  color: var(--contorno, #080b14);
+}
+
+.pr-step-1 .pr-podium-block {
+  height: 88px;
+  background: var(--ouro, #f5c84c);
+  box-shadow: inset 0 4px #fff0a8, inset 0 -6px var(--ouro-escuro, #b98712), 4px 4px 0 var(--contorno, #080b14);
+}
+
+.pr-step-2 .pr-podium-block {
+  height: 64px;
+  background: #c8d6ee;
+  box-shadow: inset 0 4px #eef5ff, inset 0 -6px #7f94b8, 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-step-3 .pr-podium-block {
+  height: 48px;
+  background: #de945a;
+  box-shadow: inset 0 4px #ffd2a8, inset 0 -6px #915226, 3px 3px 0 var(--contorno, #080b14);
+}
+
+.pr-fourth {
+  padding: 8px 10px;
+  background: var(--noite-listras, #101a36);
+  border: 2px solid var(--contorno, #080b14);
+  color: var(--ciano, #68e1fd);
+  font: 19px/1.1 var(--fonte-texto, 'VT323', monospace);
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  #pet-race-dialog.pr-dialog {
+    width: 97vw;
+    max-width: 97vw;
+    max-height: 95dvh;
+  }
+  .pr-title {
+    font-size: 12px;
+  }
+  .pr-body {
+    padding: 10px;
+  }
+  .pr-tracks,
+  .pr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pr-podium-canvas {
+    width: 64px;
+    height: 64px;
+  }
+  .pr-podium-block {
+    font-size: 11px;
+  }
+}
