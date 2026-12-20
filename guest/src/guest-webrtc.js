@@ -1,24 +1,24 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=146';
-import { applyKamiDelta } from './kami-stream.js?v=146';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=147';
+import { applyKamiDelta } from './kami-stream.js?v=147';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=146';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=146';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=147';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=147';
 import {
-  checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad,
-} from './native-media.js?v=146';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=146';
-import { receiveSocial } from './social-wire.js?v=146';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=146';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=146';
+  checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad, sendNativeInput,
+} from './native-media.js?v=147';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=147';
+import { receiveSocial } from './social-wire.js?v=147';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=147';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=147';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=146';
+} from './mqtt-wss.js?v=147';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,11 +36,11 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=146';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=147';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=146';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=146';
-import { StageMediaControl } from './stage-media-control.js?v=146';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=147';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=147';
+import { StageMediaControl } from './stage-media-control.js?v=147';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -462,6 +462,7 @@ export class GuestWebRtcClient {
     this.roomCode = '';
     this.roomOwnerPeerId = null;
     this.padGrant = null;
+    this.inputGrant = null;
     this.displayName = 'Convidado';
     this.avatarId = 'pinguim-gorro';
     this.localPeerId = '';
@@ -688,6 +689,10 @@ export class GuestWebRtcClient {
       const peer = this._ensurePeer(from, msg.name, safeAvatar);
       this._updatePeerCapabilities(peer, msg.capabilities);
       peer.remoteRelay = msg.relayAvailable === true;
+      if (msg.personalHostAvailable !== undefined) {
+        peer.personalHostAvailable = Boolean(msg.personalHostAvailable);
+        this.callbacks.onPersonalHostStatus?.(peer.id, peer.personalHostAvailable);
+      }
       peer.lastSeen = Date.now();
       if (msg.profile) this._setVideoMode(peer, msg.profile);
       if (msg.displayStreamId) {
@@ -780,6 +785,9 @@ export class GuestWebRtcClient {
       remoteProfile: 'coop',
       gameVideoEnabled: true,
       remoteAdaptiveCrop: { x: 0, y: 0, w: 1, h: 1 },
+      heldInputs: new Map(),
+      inputGrant: null,
+      personalHostAvailable: false,
       speaking: false,
       remoteVideoTrack: null,
       remoteVideoStream: null,
@@ -937,7 +945,9 @@ export class GuestWebRtcClient {
       dc.addEventListener('close', () => {
         if (dc === peer.controlDc) closeNativeReceiver(this, peer);
         if (dc === peer.controlDc && peer.id === this.roomOwnerPeerId) {
+          this.releaseAllInputs();
           peer.padGrant = null;
+          peer.inputGrant = null;
           this._refreshPadGrant();
           this.callbacks.onKamiTyping?.(false);
           this.callbacks.onKamiContext?.();
@@ -984,6 +994,18 @@ export class GuestWebRtcClient {
         peerId: peer.id, slot, role, epoch: msg.pad_epoch,
         kind: msg.gamepad_kind === 'ds4' ? 'ds4' : 'xbox360',
       } : null;
+      const nextMouse = Boolean(msg.mouse);
+      const nextKeyboard = Boolean(msg.keyboard);
+      if ((peer.inputGrant?.mouse && !nextMouse) || (peer.inputGrant?.keyboard && !nextKeyboard)) {
+        this.releaseAllInputs();
+      }
+      peer.inputGrant = {
+        peerId: peer.id,
+        mouse: nextMouse,
+        keyboard: nextKeyboard,
+        mini_deck: Boolean(msg.mini_deck),
+        epoch: msg.pad_epoch,
+      };
       this._refreshPadGrant();
       return;
     }
@@ -1081,6 +1103,42 @@ export class GuestWebRtcClient {
     if (msg.type === 'laser-ping' || msg.type === 'draw-stroke' ||
         msg.type === 'draw-clear' || msg.type === 'tactical-policy') {
       return receiveTactical(this, peer, msg);
+    }
+
+    if (msg.type === 'personal-host-status') {
+      if (peer.id !== this.roomOwnerPeerId) return;
+      peer.personalHostAvailable = Boolean(msg.available);
+      this.callbacks.onPersonalHostStatus?.(peer.id, peer.personalHostAvailable);
+      return;
+    }
+
+    if (msg.type === 'personal-auth-challenge-reply') {
+      if (peer.id !== this.roomOwnerPeerId) return;
+      this.callbacks.onPersonalAuthChallengeReply?.(peer.id, {
+        ok: msg.ok !== false,
+        challengeId: typeof msg.challengeId === 'string' ? msg.challengeId : '',
+        nonceHex: typeof msg.nonceHex === 'string' ? msg.nonceHex : '',
+        saltHex: typeof msg.saltHex === 'string' ? msg.saltHex : '',
+        iterations: Number(msg.iterations) || undefined,
+        reason: typeof msg.reason === 'string' ? msg.reason : '',
+        lockedOut: Boolean(msg.lockedOut),
+        lockoutRemainingSecs: Number(msg.lockoutRemainingSecs || 0),
+      });
+      return;
+    }
+
+    if (msg.type === 'personal-auth-result') {
+      if (peer.id !== this.roomOwnerPeerId) return;
+      this.callbacks.onPersonalAuthResult?.(peer.id, {
+        ok: Boolean(msg.ok),
+        reason: typeof msg.reason === 'string' ? msg.reason : '',
+        lockedOut: Boolean(msg.lockedOut),
+        lockoutRemainingSecs: Number(msg.lockoutRemainingSecs || 0),
+        failedAttempts: Number(msg.failedAttempts || 0),
+        maxAttempts: Number(msg.maxAttempts || 5),
+        allowRemoteStart: msg.allowRemoteStart !== false,
+      });
+      return;
     }
 
     if (msg.type === 'voice-activity') {
@@ -1801,11 +1859,120 @@ export class GuestWebRtcClient {
         : peer.hidDc?.readyState === 'open')
       ? peer.padGrant || null : null;
     const prev = this.padGrant;
-    if (prev === next || (prev && next && prev.peerId === next.peerId && prev.slot === next.slot &&
-        prev.role === next.role && prev.kind === next.kind && prev.epoch === next.epoch)) return;
-    this.releasePad();
-    this.padGrant = next;
-    this.callbacks.onPadGrant?.(next);
+    const padChanged = !(prev === next || (prev && next && prev.peerId === next.peerId && prev.slot === next.slot &&
+        prev.role === next.role && prev.kind === next.kind && prev.epoch === next.epoch));
+    if (padChanged) {
+      this.releasePad();
+      this.padGrant = next;
+      this.callbacks.onPadGrant?.(next);
+    }
+
+    const canHid = Boolean(
+      this._joined && peer && !peer.closed && !peer.interrupted &&
+      !peer.curtain && !peer.streamStopped && peer.remoteProfile !== 'cinema' &&
+      (!this.focusedRemotePeerId || this.focusedRemotePeerId === peer.id) &&
+      peer.controlDc?.readyState === 'open' &&
+      (usesNativeHid(peer) ? nativeHidReady(peer) : peer.hidDc?.readyState === 'open')
+    );
+    const nextInput = canHid && peer.inputGrant && (peer.inputGrant.mouse || peer.inputGrant.keyboard)
+      ? { peerId: peer.id, mouse: Boolean(peer.inputGrant.mouse), keyboard: Boolean(peer.inputGrant.keyboard), epoch: peer.inputGrant.epoch }
+      : null;
+    const prevInput = this.inputGrant;
+    const inputChanged = !(prevInput === nextInput || (prevInput && nextInput &&
+      prevInput.peerId === nextInput.peerId && prevInput.mouse === nextInput.mouse &&
+      prevInput.keyboard === nextInput.keyboard && prevInput.epoch === nextInput.epoch));
+    if (inputChanged) {
+      if (!nextInput || (prevInput && (!nextInput.mouse && prevInput.mouse || !nextInput.keyboard && prevInput.keyboard))) {
+        this.releaseAllInputs();
+      }
+      this.inputGrant = nextInput;
+      this.callbacks.onInputGrant?.(nextInput);
+    }
+  }
+
+  _heldInputKey(event) {
+    if (event?.KeyScan && Number.isInteger(event.KeyScan.scancode) &&
+        event.KeyScan.scancode >= 0 && event.KeyScan.scancode <= 255) {
+      return `k:${event.KeyScan.scancode}:${Boolean(event.KeyScan.extended)}`;
+    }
+    if (event?.MouseButton && ['Left', 'Right', 'Middle', 'X1', 'X2'].includes(event.MouseButton.button)) {
+      return `m:${event.MouseButton.button}`;
+    }
+    return null;
+  }
+
+  sendInputEvent(event) {
+    if (!event || typeof event !== 'object' || Object.keys(event).length !== 1) return false;
+    const peer = this.peers.get(this.roomOwnerPeerId);
+    if (!peer || peer.closed || peer.interrupted || peer.streamStopped || peer.controlDc?.readyState !== 'open') return false;
+    const inputKey = this._heldInputKey(event);
+    const releasing = Boolean(inputKey && (event.KeyScan || event.MouseButton).pressed === false);
+    const grant = peer.inputGrant;
+    if (!releasing) {
+      if (peer.curtain || peer.remoteProfile === 'cinema') return false;
+      if (event.KeyScan && !grant?.keyboard) return false;
+      if ((event.MouseButton || event.MouseMoveAbs || event.MouseMoveRel || event.MouseWheel) && !grant?.mouse) return false;
+    }
+    const inputSeq = (peer.inputTxSeq || 0) + 1;
+    peer.inputTxSeq = inputSeq;
+    let sent = false;
+    if (usesNativeHid(peer)) {
+      sent = sendNativeInput(peer, event, inputSeq, releasing);
+    } else {
+      if (peer.hidDc?.readyState === 'open') {
+        try {
+          peer.hidDc.send(JSON.stringify({ op: 'input', event, inputSeq }));
+          sent = true;
+        } catch {}
+      }
+      if (releasing) {
+        const confirmed = this.sendControlToPeer(peer.id, { type: 'input-release', inputSeq, event });
+        sent = sent || confirmed;
+      }
+    }
+    if (sent && inputKey) {
+      if ((event.KeyScan || event.MouseButton).pressed) peer.heldInputs.set(inputKey, event);
+      else peer.heldInputs.delete(inputKey);
+    }
+    return sent;
+  }
+
+  releaseAllInputs() {
+    const peer = this.peers.get(this.roomOwnerPeerId);
+    if (!peer?.heldInputs?.size) return 0;
+    const list = [...peer.heldInputs.values()];
+    peer.heldInputs.clear();
+    let count = 0;
+    for (const held of list) {
+      const kind = held.KeyScan ? 'KeyScan' : 'MouseButton';
+      if (this.sendInputEvent({ [kind]: { ...held[kind], pressed: false } })) count++;
+    }
+    return count;
+  }
+
+  sendPersonalAuthChallenge() {
+    const id = this.roomOwnerPeerId;
+    if (!id) return false;
+    return this.sendControlToPeer(id, { type: 'personal-auth-challenge' });
+  }
+
+  sendPersonalAuthVerify({ challengeId, proofHex } = {}) {
+    const id = this.roomOwnerPeerId;
+    if (!id || !challengeId || !proofHex) return false;
+    return this.sendControlToPeer(id, {
+      type: 'personal-auth-verify',
+      challengeId: String(challengeId).trim(),
+      proofHex: String(proofHex).trim(),
+    });
+  }
+
+  sendPersonalRemoteStart(profile = 'coop') {
+    const id = this.roomOwnerPeerId;
+    if (!id) return false;
+    return this.sendControlToPeer(id, {
+      type: 'personal-remote-start',
+      profile: profile === 'cinema' ? 'cinema' : 'coop',
+    });
   }
 
   // O navegador envia apenas o estado do controle. O daemon do host decide o
@@ -2085,6 +2252,7 @@ export class GuestWebRtcClient {
   leave() {
     const wasJoined = this._joined;
     this.releasePad();
+    this.releaseAllInputs();
     if (wasJoined && this.rendezvous) {
       try {
         this._publishSignal({ type: 'leave' });

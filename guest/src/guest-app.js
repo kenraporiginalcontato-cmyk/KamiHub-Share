@@ -1,13 +1,13 @@
-import { mountStageMedia } from './stage-media-session.js?v=146';
-import { createStageMediaTray } from './stage-media-tray.js?v=146';
-import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=146';
-import { sendTactical } from './tactical-control.js?v=146';
-import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=146';
-import { localRenderDelay } from './video-receiver.js?v=146';
-import { createNativeStatsPanel } from './native-stats.js?v=146';
-import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=146';
-import { blake3Hex } from './blake3-lite.js?v=146';
-import { drawTip } from './gacha-cosmetics.js?v=146';
+import { mountStageMedia } from './stage-media-session.js?v=147';
+import { createStageMediaTray } from './stage-media-tray.js?v=147';
+import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=147';
+import { sendTactical } from './tactical-control.js?v=147';
+import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=147';
+import { localRenderDelay } from './video-receiver.js?v=147';
+import { createNativeStatsPanel } from './native-stats.js?v=147';
+import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=147';
+import { blake3Hex } from './blake3-lite.js?v=147';
+import { drawTip } from './gacha-cosmetics.js?v=147';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -17,26 +17,27 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js?v=146';
+} from './kh02-protocol.js?v=147';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=146';
+} from './mqtt-wss.js?v=147';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
   detectGuestCapabilities,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=146';
-import { mountSocialRoom } from './social-room.js?v=146';
-import { bindGuestPad } from './guest-pad.js?v=146';
-import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=146';
-import { mountGuestCinema } from './guest-cinema.js?v=146';
+} from './guest-webrtc.js?v=147';
+import { mountSocialRoom } from './social-room.js?v=147';
+import { bindGuestPad } from './guest-pad.js?v=147';
+import { createRemoteDesk } from './remote-desk.js?v=147';
+import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=147';
+import { mountGuestCinema } from './guest-cinema.js?v=147';
 
-import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=146';
-import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=146';
-import { createClimateGallery } from './climate-gallery.js?v=146';
+import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=147';
+import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=147';
+import { createClimateGallery } from './climate-gallery.js?v=147';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -195,7 +196,7 @@ if (location.origin === 'https://appassets.androidplatform.net' && window === wi
   };
   window.addEventListener('message', early);
   try {
-    const { bindAndroidRoom } = await import('./android-room.js?v=146');
+    const { bindAndroidRoom } = await import('./android-room.js?v=147');
     androidRoom = bindAndroidRoom({
       stage: dom.stage,
       flags: () => ({
@@ -226,10 +227,34 @@ const guestPad = bindGuestPad({
   notify: showToast,
   onOpen() {
     clipboardStage?.dismiss();
+    remoteDesk?.setActive(false);
     setLaserActive(false);
     setDrawerOpen(false);
     dom.toast?.classList.add('hidden');
   },
+});
+
+const remoteDesk = createRemoteDesk({
+  stage: dom.stage,
+  getVideo: () => (state.wpActive ? null : dom.video),
+  getFitMode: () => getFrameFit(),
+  getCropRect: () => client?.peers.get(videoPeerId)?.remoteAdaptiveCrop || null,
+  getClient: () => client,
+  toggleBtn: document.getElementById('guest-remote-desk-btn'),
+  personalBtns: [
+    document.getElementById('guest-personal-btn'),
+    document.getElementById('guest-waiting-personal-btn'),
+  ],
+  waitingPersonalWrap: document.getElementById('guest-waiting-personal'),
+  onActiveChanged(isOn) {
+    if (isOn) {
+      clipboardStage?.dismiss();
+      setLaserActive(false);
+      guestPad.pause();
+      setDrawerOpen(false);
+    }
+  },
+  showToast,
 });
 
 // Apontador e desenho compartilham o mesmo espaço de vídeo que o Desktop.
@@ -817,6 +842,7 @@ function setLaserActive(tool) {
   const active = tactical.setTool(tool || 'none');
   state.laserActive = active !== 'none';
   if (state.laserActive) clipboardStage?.dismiss();
+  if (state.laserActive) remoteDesk?.setActive(false);
   if (state.laserActive) guestPad.pause();
   for (const [button,mode] of [[dom.laserBtn,'laser'],[dom.drawBtn,'draw']]) {
     button.setAttribute('aria-pressed', String(active === mode));
@@ -1078,6 +1104,10 @@ function enterRoom(rawCode, rawName) {
     onStageMedia:event=>clipboardStage?.handle(event),
     onRemoteAdaptiveCrop: () => { socialRoom?.refresh(); clipboardStage?.sync(); },
     onPadGrant: guestPad.setGrant,
+    onInputGrant: (g) => remoteDesk.setInputGrant(g),
+    onPersonalHostStatus: (_id, avail) => remoteDesk.setPersonalAvailable(avail),
+    onPersonalAuthChallengeReply: (_id, msg) => remoteDesk.onPersonalAuthChallengeReply(msg),
+    onPersonalAuthResult: (_id, msg) => remoteDesk.onPersonalAuthResult(msg),
     onEntryStatus: () => renderStageOverlays(),
     onConnectionChanged: renderStageOverlays,
     onPeerInterrupted: (_id, name, wasConnected) => {
@@ -1214,6 +1244,7 @@ function enterRoom(rawCode, rawName) {
       if (active) cinema.discard();
       state.curtainActive = Boolean(active);
       if (active) { clearLaserOverlay(); setLaserActive(false); }
+      remoteDesk.onPrivacyCurtain(Boolean(active));
       sampleVideoFrames();
       state.curtainTitle = String(targetTitle || '').slice(0, 80);
       state.curtainPeerId = active ? peerId : null;
@@ -1342,6 +1373,7 @@ function leaveRoom() {
   enginePanel.clear();
   resetVideoStats();
   guestPad.reset();
+  remoteDesk.reset();
   if (client) {
     client.leave();
     client = null;
@@ -1507,6 +1539,7 @@ function bindEvents() {
   for (const button of [dom.mediaBtn,padMediaButton]) button.addEventListener('click', () => {
     if (!getActiveVideoEl() || state.curtainActive) return mediaNotice('Aguarde uma transmissão ou Watch-Party.');
     setLaserActive(false);
+    remoteDesk.setActive(false);
     setDrawerOpen(false);
     clipboardStage?.toggle(button);
   });
@@ -1654,6 +1687,7 @@ function bindEvents() {
       clearSocialRoom();
       stopFrameSamples?.();
       guestPad.reset();
+  remoteDesk.reset();
       client?.leave();
       androidRoom?.leave();
     } catch {}
@@ -1747,7 +1781,7 @@ cinema = mountGuestCinema({
 inspectInitialUrl();
 bindEvents();
 if (androidRoom) {
-  const {mountAndroidFeatures} = await import('./android-features.js?v=146');
+  const {mountAndroidFeatures} = await import('./android-features.js?v=147');
   androidUi = mountAndroidFeatures({
     bridge:androidRoom, dom, state, enterRoom, leaveRoom, setJoinNotice, setDrawerOpen,
     frameChanged: () => { resizeLaserCanvas(); socialRoom?.refresh(); clipboardStage?.sync(); },

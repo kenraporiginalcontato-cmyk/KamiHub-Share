@@ -1,6 +1,6 @@
 // Coordenadas em pixels do palco, medidas no ponto de apoio dos pés.
 // O relógio recebe somente tempo ativo. Não há timer individual por personagem.
-import { MENU, SMALL_TALK } from './live-cast.js?v=146';
+import { MENU, SMALL_TALK } from './live-cast.js?v=147';
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
