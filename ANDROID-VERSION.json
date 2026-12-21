@@ -1,19 +1,19 @@
 {
-    "version":  "1.2.2",
-    "versionCode":  10202,
+    "version":  "1.3.0",
+    "versionCode":  10300,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-21T03:49:39Z",
-    "sourceCommit":  "969a81edfd701f5943395d46f3e78469537f1637",
+    "updatedUtc":  "2026-12-21T05:50:47Z",
+    "sourceCommit":  "a57d2f0093d117161fbf01ee7651f76811022ffb",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3155833,
-                "sha256":  "F5857B36ACE3F87259625180538B437B107B46462752295731D12728D15FFF86"
+                "bytes":  3218169,
+                "sha256":  "DBEFEB1846D5FD5BE356F5EB6FA75BD925BADC6811128F7B9EF3884FB81CD6DD"
             },
     "changelog":  [
-                      "Rotação e espelhamento nas Mídias do Palco (fotos, vídeos, GIFs e figurinhas): gire 90° em 1 toque, arraste a alça livre (0°–359° com imã em 90°), use 2 dedos (pinch + giro), pré-gire antes de soltar e salve a orientação em Minhas com progresso de envio em vídeos grandes. Como chegar: Sala ativa durante transmissão → botão Mídias → toque na mídia → botões ↻ / ⇄ ou alça ⟳ (também na mira antes de soltar).",
-                      "Correção crítica da inicialização de sala e Palco Vivo: corrigido o erro no guarda-roupa do mascote que impedia abrir menus sociais/Novidades e congelava os mascotes andando no palco. Como chegar: Sala ativa → Palco na Sala / Estúdio.",
-                      "Split-Screen em Tela Cheia Individual (RE5 J1/J2, 2P, 4P e livre + Ver Tela Toda), Filtro de Nitidez SVG, Mini-HUD 1 linha e Economia OLED. Como chegar: na sala durante transmissão → barra inferior → Tela (ou clique no selo P2P/Rota p/ Mini-HUD).",
-                      "Mini-Arcade P2P 60 FPS (Xadrez, Damas, Ligue 4, Pong e Velha) com opção Jogar com a Kami AI ou Sala P2P, além de 11 efeitos 16-bit na Webcam KamiCam. Como chegar: Sala ativa → botão Sala → Jogos da Kami → Mini-Arcade, e Sala → Mic e Cam → Câmera.",
-                      "Controle Touch \u0026 WASD Pro: Editores Offline antes de entrar (Tela inicial → Editar Controle Touch / Editar WASD), Teclas customizáveis A-Z (+8 extras), Camada FN, Galeria por gênero, Canhoto 1-toque, Stick Flutuante + Auto-Walk, Turbo Contínuo, botão QTE 20 Hz/360°, Modo Fantasma, Inv. X/Y, Editor Transparente (Ver Jogo), Reconexão Transparente, Trava 3D (Pointer Lock), Assistente 15s e Calibrador Anti-Drift X/Y + Booster (Controle → Físico)."
+                      "Texto Tático na tela (10–15s), Painel Digital flutuante editável/girável e Criador de Figurinhas 16-bit a partir de qualquer foto ou print. Como chegar: na transmissão → botão Aa Texto (ou olho do HUD oculto) e Mídias → abas Painel ou Criar 16-bit.",
+                      "Celular como 2º Monitor Virtual + Meu PC Pro (Digitação Simulada caractere a caractere, Top 5 Processos CPU/RAM com encerrar em 2 cliques e Reiniciar Driver de Vídeo Win+Ctrl+Shift+B). Como chegar: destrave Meu PC com PIN → Kami-Control → barra superior → ⚡ Meu PC.",
+                      "Saúde do Controle Físico (Hz, jitter, ruído e duplo clique \u003c28ms), Simulador de Mouse pelo Controle (Select+L1 por 350ms), Espelho de Mini-Mapa (HUD Loupe) e Auto-Crop 21:9 sem tarjas. Como chegar: Controle → Físico (Saúde e Modo Mouse) e barra → Tela → Espelho HUD / Auto-Cortar 21:9.",
+                      "Troca Suave Wi-Fi ↔ 4G/5G sem fechar a sala (Network Handover), Perfil Automático de Rede (Wi-Fi 60 FPS / 4G-5G 30 FPS) e suporte completo à Tela Dividida nativa do Android (Multi-Window). Como chegar: automático ao trocar rede ou dividir tela; ajuste o perfil em Sala → Meu celular.",
+                      "Rotação e espelhamento nas Mídias do Palco (90°, livre e 2 dedos), Split-Screen (RE5 J1/J2), Nitidez GPU, Mini-Arcade IA/P2P e Controles Touch/WASD Pro."
                   ]
 }
