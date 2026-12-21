@@ -1,9 +1,10 @@
 // Somente efeitos e atividades da sala. Nunca entrega pacotes de entrada, permissões ou comandos do SO.
-import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=153';
-import { validPetSocialPacket } from './pet-social.js?v=153';
-import { validPetRacePacket } from './pet-race.js?v=153';
-import { validTierListPacket } from './tier-list.js?v=153';
-import { validKamiCamPacket } from './kami-cam.js?v=153';
+import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=160';
+import { validPetSocialPacket } from './pet-social.js?v=160';
+import { validPetRacePacket } from './pet-race.js?v=160';
+import { validTierListPacket } from './tier-list.js?v=160';
+import { validKamiCamPacket } from './kami-cam.js?v=160';
+import { validMiniArcadePacket } from './mini-arcade.js?v=160';
 
 const limits = new Map([
   ['cinema', [768, 5, 2]], ['bingo', [4096, 22, 12]],
@@ -16,6 +17,7 @@ const limits = new Map([
   ['petrace',[4096,28,16]],
   ['tierlist',[28672,24,10]],
   ['kamicam',[8192,24,12]],
+  ['miniarcade',[8192,36,20]],
 ]);
 const clients = new WeakMap();
 const utf8 = new TextEncoder();
@@ -73,7 +75,8 @@ function valid({topic,payload}) {
       (topic !== 'pet-social' || validPetSocialPacket(payload)) &&
       (topic !== 'petrace' || validPetRacePacket(payload)) &&
       (topic !== 'tierlist' || validTierListPacket(payload)) &&
-      (topic !== 'kamicam' || validKamiCamPacket(payload));
+      (topic !== 'kamicam' || validKamiCamPacket(payload)) &&
+      (topic !== 'miniarcade' || validMiniArcadePacket(payload));
   } catch {return false}
 }
 const ready = (client,p) => p && !p.closed && !p.interrupted &&

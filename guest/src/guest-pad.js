@@ -1,15 +1,16 @@
-import { createPadEditor } from './pad-editor.js?v=153';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=153';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=153';
-import { createPadTurbo } from './pad-turbo.js?v=153';
+import { createPadEditor } from './pad-editor.js?v=160';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=160';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=160';
+import { createPadTurbo } from './pad-turbo.js?v=160';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
 export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndroidRumble, mediaButton }) {
-  let editor, devices;
+  let editor, devices, editorStage, offlineStage;
   let grant = null;
   let blocked = false;
   let playing = false;
+  let wantedPlay = false;
   let mediaPaused = false;
   let touch = NEUTRAL_GAMEPAD_STATE;
   let hardware = NEUTRAL_GAMEPAD_STATE;
@@ -23,11 +24,66 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     showToast: notify,
   });
 
+  function isStageVisible() {
+    if (!stage || !stage.isConnected || stage.hidden) return false;
+    try {
+      const st = window.getComputedStyle?.(stage);
+      if (st && st.display === 'none') return false;
+      const rect = stage.getBoundingClientRect?.();
+      if (rect && (rect.width < 10 || rect.height < 10)) return false;
+    } catch {}
+    return true;
+  }
+
+  function ensureOfflineStage() {
+    if (offlineStage && offlineStage.isConnected) return offlineStage;
+    offlineStage = document.getElementById('pad-offline-stage');
+    if (!offlineStage) {
+      offlineStage = document.createElement('div');
+      offlineStage.id = 'pad-offline-stage';
+      offlineStage.className = 'pad-offline-stage';
+      document.body.append(offlineStage);
+    }
+    return offlineStage;
+  }
+
+  function cleanupOfflineStage() {
+    if (offlineStage && offlineStage.isConnected && editorStage !== offlineStage) {
+      offlineStage.remove();
+      offlineStage = null;
+    }
+  }
+
+  function ensureEditor(targetStage = stage) {
+    const resolved = targetStage || ensureOfflineStage();
+    if (editor && editorStage === resolved) return editor;
+    if (editor) {
+      editor.destroy();
+      editor = devices = null;
+      editorStage = null;
+    }
+    if (resolved !== offlineStage) cleanupOfflineStage();
+    editorStage = resolved;
+    editor = createPadEditor({
+      stage: resolved,
+      mediaButton: resolved === stage ? mediaButton : null,
+      onMode,
+      onState: state => updateState('touch', state),
+      bindDevices: container => {
+        devices = createPadDevices(container, { onState: state => updateState('hardware', state) });
+        devices.setPlaying(playing);
+        return devices;
+      },
+    });
+    return editor;
+  }
+
   function currentHost() {
     if (blocked || !grant || document.hidden) return null;
-    const client = getClient();
-    if (client?.padGrant !== grant || client.roomOwnerPeerId !== grant.peerId) return null;
-    const peer = client.peers.get(grant.peerId);
+    const client = getClient?.();
+    if (!client) return null;
+    if (client.padGrant !== grant || client.roomOwnerPeerId !== grant.peerId) return null;
+    const peer = client.peers?.get(grant.peerId);
     if (!peer || peer.closed || peer.interrupted || peer.curtain || peer.streamStopped ||
         peer.controlDc?.readyState !== 'open' || peer.padGrant?.slot !== grant.slot ||
         peer.padGrant.epoch !== grant.epoch) return null;
@@ -63,6 +119,14 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     };
   }
 
+  function releaseAll() {
+    editor?.releaseAll?.();
+    devices?.releaseAll?.();
+    padTurbo.pause?.();
+    touch = hardware = NEUTRAL_GAMEPAD_STATE;
+    getClient?.()?.releasePad?.();
+  }
+
   function stop() {
     playing = false;
     padTurbo.setPlaying(false);
@@ -72,7 +136,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
       editor?.setMediaPaused(false);
     }
     detachRumble?.();
-    getClient()?.releasePad();
+    getClient?.()?.releasePad?.();
     touch = hardware = NEUTRAL_GAMEPAD_STATE;
     devices?.setPlaying(false);
   }
@@ -101,9 +165,18 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
 
   function onMode(mode) {
     if (mode !== 'play' || !grant || blocked || document.hidden) {
+      if (mode === 'off' && !grant) {
+        // Mantém wantedPlay intacto se perdeu o grant durante reconexão transitória.
+      } else {
+        wantedPlay = false;
+      }
+      if (mode === 'off' && offlineStage && editorStage === offlineStage) {
+        offlineStage.hidden = true;
+      }
       stop();
       return;
     }
+    wantedPlay = true;
     playing = true;
     padTurbo.setPlaying(true);
     devices?.setPlaying(true);
@@ -114,41 +187,48 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     if (!playing || blocked || !grant || document.hidden) return;
     if (source === 'touch') touch = state;
     else hardware = state;
-    getClient()?.sendPadState(padTurbo.transform(mergePadStates(touch, hardware)));
+    getClient?.()?.sendPadState(padTurbo.transform(mergePadStates(touch, hardware)));
   }
 
   function setGrant(next) {
     const previous = grant;
+    const wasPlaying = playing || wantedPlay;
     grant = blocked ? null : next;
     if (previous === grant) return;
     pause();
+    if (wasPlaying && !grant) wantedPlay = true;
     editor?.setGrant(grant);
-    button.classList.toggle('is-active', Boolean(grant));
-    button.textContent = grant ? `Controle ${grant.slot}` : 'Controle';
+    button?.classList.toggle('is-active', Boolean(grant));
+    if (button) button.textContent = grant ? `Controle ${grant.slot}` : 'Controle';
     if (grant) {
-      notify(`Controle ${grant.slot} liberado${grant.role ? ' · ' + grant.role : ''}. Abra Controle para jogar.`);
+      notify?.(`Controle ${grant.slot} liberado${grant.role ? ' · ' + grant.role : ''}. Abra Controle para jogar.`);
     } else if (previous) {
-      notify('Controle pausado. Seu layout continua salvo neste aparelho.');
+      notify?.('Controle pausado. Seu layout continua salvo neste aparelho.');
     }
   }
 
-  button.addEventListener('click', () => {
-    onOpen();
-    if (!editor) {
-      editor = createPadEditor({
-        stage,
-        mediaButton,
-        onMode,
-        onState: state => updateState('touch', state),
-        bindDevices: container => {
-          devices = createPadDevices(container, { onState: state => updateState('hardware', state) });
-          devices.setPlaying(playing);
-          return devices;
-        },
-      });
-    }
-    editor.setGrant(grant);
-    editor.open();
+  function openOfflineEditor() {
+    const targetStage = isStageVisible() ? stage : ensureOfflineStage();
+    if (targetStage === offlineStage) offlineStage.hidden = false;
+    const ed = ensureEditor(targetStage);
+    ed.setGrant(grant);
+    ed.open();
+  }
+
+  function resumeIfPermitted() {
+    if (blocked || !grant || document.hidden) return false;
+    if (playing) return true;
+    if (!stage || !isStageVisible()) return false;
+    const ed = ensureEditor(stage);
+    ed.setGrant(grant);
+    return Boolean(ed.resumePlay?.());
+  }
+
+  button?.addEventListener('click', () => {
+    onOpen?.();
+    const ed = ensureEditor(stage);
+    ed.setGrant(grant);
+    ed.open();
   });
 
   window.addEventListener('blur', pause);
@@ -157,7 +237,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     if (document.hidden) pause();
   });
   document.addEventListener('focusin', event => {
-    if (!stage.contains(event.target) && !event.target.closest?.('.stage-media-tray') &&
+    if (stage && !stage.contains(event.target) && !event.target.closest?.('.stage-media-tray') &&
         event.target.matches?.('input,textarea,select,[contenteditable]')) pause();
   });
 
@@ -165,21 +245,27 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     setGrant,
     pause,
     setMediaPaused,
+    openOfflineEditor,
+    releaseAll,
+    isPlaying: () => Boolean(playing),
+    resumeIfPermitted,
     androidButtonB(down) {
       if (typeof down === 'boolean' && authorizedHost()) devices?.androidButtonB(down);
     },
     setBlocked(value) {
       blocked = value;
-      setGrant(getClient()?.padGrant ?? null);
+      setGrant(getClient?.()?.padGrant ?? null);
     },
     reset() {
+      wantedPlay = false;
       stop();
       editor?.destroy();
-      devices = editor = null;
+      devices = editor = editorStage = null;
+      cleanupOfflineStage();
       blocked = false;
       grant = null;
-      button.classList.remove('is-active');
-      button.textContent = 'Controle';
+      button?.classList.remove('is-active');
+      if (button) button.textContent = 'Controle';
     },
   };
 }

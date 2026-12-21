@@ -6,11 +6,25 @@ import {
   GAMEPAD_BUTTONS,
   ALLOWED_GAMEPAD_BUTTON_MASK,
   NEUTRAL_GAMEPAD_STATE,
-} from './pad-mapping.js?v=153';
+} from './pad-mapping.js?v=160';
 
 export const TURBO_STORAGE_KEY = 'kh.pad.turbo.1';
 export const TURBO_RATES = Object.freeze([8, 15, 25]);
+export const TURBO_MODES = Object.freeze(['hold', 'toggle']);
 export const MAX_ENABLED_COMBOS = 3;
+
+export const QTE_MODES = Object.freeze([
+  Object.freeze({ id: 'mash_a', label: 'Esmagar A (20 Hz)', short: 'A 20Hz', kind: 'mash', masks: Object.freeze([GAMEPAD_BUTTONS.A]) }),
+  Object.freeze({ id: 'mash_b', label: 'Esmagar B', short: 'B 20Hz', kind: 'mash', masks: Object.freeze([GAMEPAD_BUTTONS.B]) }),
+  Object.freeze({ id: 'mash_x', label: 'Esmagar X', short: 'X 20Hz', kind: 'mash', masks: Object.freeze([GAMEPAD_BUTTONS.X]) }),
+  Object.freeze({ id: 'mash_y', label: 'Esmagar Y', short: 'Y 20Hz', kind: 'mash', masks: Object.freeze([GAMEPAD_BUTTONS.Y]) }),
+  Object.freeze({ id: 'alt_ab', label: 'Alternar A+B', short: 'A+B', kind: 'alt', masks: Object.freeze([GAMEPAD_BUTTONS.A, GAMEPAD_BUTTONS.B]) }),
+  Object.freeze({ id: 'spin_ls', label: 'Girar Esq 360°', short: 'E 360°', kind: 'spin', stick: 'l' }),
+  Object.freeze({ id: 'spin_rs', label: 'Girar Dir 360°', short: 'D 360°', kind: 'spin', stick: 'r' }),
+]);
+
+const QTE_BY_ID = new Map(QTE_MODES.map((m) => [m.id, m]));
+const DEFAULT_QTE_POSITION = Object.freeze({ x: 50, y: 58 });
 
 export const TURBO_TARGETS = Object.freeze([
   Object.freeze({ id: 'a', label: 'A / ✕', mask: GAMEPAD_BUTTONS.A }),
@@ -99,6 +113,14 @@ export function normalizeTurboRate(rate) {
   return 15;
 }
 
+export function normalizeTurboMode(mode) {
+  return mode === 'toggle' ? 'toggle' : 'hold';
+}
+
+export function normalizeQteAction(action) {
+  return typeof action === 'string' && QTE_BY_ID.has(action) ? action : 'mash_a';
+}
+
 export function computeTurboHalfPeriodMs(rateHz) {
   const hz = normalizeTurboRate(rateHz);
   return Math.max(16, Math.round(500 / hz));
@@ -110,9 +132,37 @@ export function sanitizeTurboMask(mask) {
   return ((Math.trunc(raw) & TURBO_ALLOWED_BITS) >>> 0);
 }
 
+/**
+ * Calcula a sobreposição do botão ⚡ QTE (Esmagar 20 Hz ou Giro 360° ~7 voltas/s) de forma pura.
+ */
+export function computeQteOverlay(qteAction, elapsedMs = 0) {
+  const spec = QTE_BY_ID.get(normalizeQteAction(qteAction));
+  const t = Math.max(0, Number(elapsedMs) || 0);
+  if (!spec) return null;
+  if (spec.kind === 'mash') {
+    // 20 Hz = ciclo de 50 ms (25 ms ligado, 25 ms desligado).
+    const step = Math.floor(t / 25);
+    return { buttons: step % 2 === 0 ? spec.masks[0] : 0 };
+  }
+  if (spec.kind === 'alt') {
+    // Alterna A e B a cada 25 ms (20 ciclos completos/s).
+    const step = Math.floor(t / 25);
+    return { buttons: spec.masks[step % spec.masks.length] };
+  }
+  if (spec.kind === 'spin') {
+    // ~7 voltas por segundo em círculo completo 360°.
+    const angle = (t / 1000) * 7 * Math.PI * 2;
+    const x = Math.round(Math.cos(angle) * 32767);
+    const y = Math.round(Math.sin(angle) * 32767);
+    return spec.stick === 'r' ? { rx: x, ry: y } : { lx: x, ly: y };
+  }
+  return null;
+}
+
 export function normalizeTurboConfig(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const rate = normalizeTurboRate(src.rate);
+  const mode = normalizeTurboMode(src.mode);
   const turboMask = sanitizeTurboMask(src.turboMask);
 
   const enabledCombos = [];
@@ -136,7 +186,14 @@ export function normalizeTurboConfig(raw) {
     };
   }
 
-  return { rate, turboMask, enabledCombos, comboPositions };
+  const qteEnabled = Boolean(src.qteEnabled);
+  const qteAction = normalizeQteAction(src.qteAction);
+  const qtePosition = {
+    x: clampPercent(src.qtePosition?.x, 6, 94, DEFAULT_QTE_POSITION.x),
+    y: clampPercent(src.qtePosition?.y, 16, 92, DEFAULT_QTE_POSITION.y),
+  };
+
+  return { rate, mode, turboMask, enabledCombos, comboPositions, qteEnabled, qteAction, qtePosition };
 }
 
 function isLockActive(holdLocks, id) {
@@ -167,25 +224,18 @@ function resolveActiveCombos(activeCombos) {
 }
 
 /**
- * Aplica travas de gatilho/botão (Hold Locks), combos 1-toque ativos e pulsação Turbo
- * de forma 100% pura e sanitizada com `ALLOWED_GAMEPAD_BUTTON_MASK`.
- *
- * @param {object|null|undefined} baseState
- * @param {{
- *   turboMask?: number,
- *   turboPhaseHigh?: boolean,
- *   holdLocks?: Set<string>|string[]|Record<string, boolean>|null,
- *   activeCombos?: Set<string>|Array<string|{ buttons?: number, lt?: number, rt?: number }>|Record<string, boolean>|null,
- * }} [options]
- * @returns {object}
+ * Aplica travas de gatilho/botão (Hold Locks), combos 1-toque ativos, Turbo contínuo (toggle),
+ * botão ⚡ QTE e pulsação Turbo de forma 100% pura e sanitizada com `ALLOWED_GAMEPAD_BUTTON_MASK`.
  */
 export function applyTurboAndLocks(
   baseState,
   {
     turboMask = 0,
+    latchedTurboMask = 0,
     turboPhaseHigh = true,
     holdLocks = null,
     activeCombos = null,
+    qteOverlay = null,
   } = {},
 ) {
   const src = baseState && typeof baseState === 'object' ? baseState : NEUTRAL_GAMEPAD_STATE;
@@ -195,10 +245,10 @@ export function applyTurboAndLocks(
     : 0;
   let lt = clampByte(src.lt);
   let rt = clampByte(src.rt);
-  const lx = clampAxis(src.lx);
-  const ly = clampAxis(src.ly);
-  const rx = clampAxis(src.rx);
-  const ry = clampAxis(src.ry);
+  let lx = clampAxis(src.lx);
+  let ly = clampAxis(src.ly);
+  let rx = clampAxis(src.rx);
+  let ry = clampAxis(src.ry);
 
   // 1. Aplica travas de gatilho / corrida (Hold Locks).
   if (isLockActive(holdLocks, 'rt')) rt = 255;
@@ -215,16 +265,40 @@ export function applyTurboAndLocks(
     if (combo.rt) rt = Math.max(rt, clampByte(combo.rt));
   }
 
-  // 3. Aplica pulsação Turbo apenas aos bits pressionados que também estejam na máscara Turbo.
+  // 3. Injeta bits travados no modo Turbo Contínuo (Liga/Desliga).
   const rawTurbo = Number(turboMask);
   const cleanTurbo = Number.isFinite(rawTurbo)
     ? ((Math.trunc(rawTurbo) & ALLOWED_GAMEPAD_BUTTON_MASK) >>> 0)
     : 0;
+  const rawLatched = Number(latchedTurboMask);
+  const cleanLatched = Number.isFinite(rawLatched)
+    ? ((Math.trunc(rawLatched) & cleanTurbo) >>> 0)
+    : 0;
+  if (cleanLatched !== 0) {
+    buttons = (buttons | cleanLatched) >>> 0;
+  }
+
+  // 4. Aplica pulsação Turbo apenas aos bits pressionados/travados que estejam na máscara Turbo.
   if (!turboPhaseHigh && cleanTurbo !== 0) {
     buttons = (buttons & ~(buttons & cleanTurbo)) >>> 0;
   }
 
-  // 4. Sanitização final estrita (remove Guide/PS Home e bits reservados).
+  // 5. Sobrepõe ⚡ QTE (Esmagar 20 Hz ou Giro 360°) quando segurado.
+  if (qteOverlay && typeof qteOverlay === 'object') {
+    if (Number.isFinite(qteOverlay.buttons)) {
+      buttons = (buttons | (Math.trunc(qteOverlay.buttons) & ALLOWED_GAMEPAD_BUTTON_MASK)) >>> 0;
+    }
+    if (Number.isFinite(qteOverlay.lx) || Number.isFinite(qteOverlay.ly)) {
+      lx = clampAxis(qteOverlay.lx);
+      ly = clampAxis(qteOverlay.ly);
+    }
+    if (Number.isFinite(qteOverlay.rx) || Number.isFinite(qteOverlay.ry)) {
+      rx = clampAxis(qteOverlay.rx);
+      ry = clampAxis(qteOverlay.ry);
+    }
+  }
+
+  // 6. Sanitização final estrita (remove Guide/PS Home e bits reservados).
   buttons = (buttons & ALLOWED_GAMEPAD_BUTTON_MASK) >>> 0;
 
   return { buttons, lt, rt, lx, ly, rx, ry };
@@ -277,6 +351,13 @@ export function createPadTurbo({
   let turboPhaseHigh = true;
   let turboTimer = null;
   let turboFiring = false;
+  let latchedTurboMask = 0;
+  let prevBaseButtons = 0;
+  let qteHeld = false;
+  let qteStartAt = 0;
+  let qteTimer = null;
+  let qteRaf = null;
+  const qtePointers = new Map();
   let destroyed = false;
 
   // -------------------- Construção DOM 16-bit --------------------
@@ -328,7 +409,7 @@ export function createPadTurbo({
 
   const panelTitle = document.createElement('h3');
   panelTitle.className = 'pt-panel-title';
-  panelTitle.textContent = '⚡ Turbo & Combos';
+  panelTitle.textContent = '⚡ Extras Touch';
 
   const panelHeadActions = document.createElement('div');
   panelHeadActions.className = 'pt-panel-actions';
@@ -394,6 +475,42 @@ export function createPadTurbo({
   }
   secTurboRow.append(secTurboLabel, rateSeg);
 
+  const modeRow = document.createElement('div');
+  modeRow.className = 'pt-section-head pt-mode-row';
+  const modeLabel = document.createElement('span');
+  modeLabel.className = 'pt-mode-label';
+  modeLabel.textContent = 'Modo Turbo';
+  const modeSeg = document.createElement('div');
+  modeSeg.className = 'pt-rate-seg pt-mode-seg';
+  modeSeg.setAttribute('role', 'group');
+  modeSeg.setAttribute('aria-label', 'Modo do Turbo');
+  const modeBtns = new Map();
+  for (const [mId, mText] of [['hold', 'Segurar'], ['toggle', 'Contínuo']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pt-rate-btn';
+    b.textContent = mText;
+    b.setAttribute('aria-pressed', String(config.mode === mId));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      config.mode = mId;
+      if (mId !== 'toggle') {
+        latchedTurboMask = 0;
+        prevBaseButtons = 0;
+      }
+      saveConfig(config);
+      syncLatchedVisuals();
+      refreshUi();
+      onRecompute();
+      showToast(mId === 'toggle'
+        ? 'Turbo Contínuo: 1 toque liga, 2º toque desliga.'
+        : 'Turbo Segurar: pulsa enquanto segurar o botão.');
+    });
+    modeBtns.set(mId, b);
+    modeSeg.append(b);
+  }
+  modeRow.append(modeLabel, modeSeg);
+
   const turboGrid = document.createElement('div');
   turboGrid.className = 'pt-chip-grid';
   const turboTargetBtns = new Map();
@@ -406,8 +523,10 @@ export function createPadTurbo({
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       config.turboMask = sanitizeTurboMask(config.turboMask ^ target.mask);
+      latchedTurboMask = (latchedTurboMask & config.turboMask) >>> 0;
       saveConfig(config);
       if (config.turboMask === 0) stopTurboTimer(true);
+      syncLatchedVisuals();
       refreshUi();
       vibrate(8);
       onRecompute();
@@ -415,7 +534,7 @@ export function createPadTurbo({
     turboTargetBtns.set(target.id, b);
     turboGrid.append(b);
   }
-  secTurbo.append(secTurboRow, turboGrid);
+  secTurbo.append(secTurboRow, modeRow, turboGrid);
 
   // Seção 2: Trava de Gatilho (Hold Locks)
   const secLocks = document.createElement('div');
@@ -524,15 +643,67 @@ export function createPadTurbo({
 
   secCombos.append(secCombosRow, comboCheckGrid, comboHint);
 
-  panel.append(panelHead, secTurbo, secLocks, secCombos);
+  // Seção 4: Botão ⚡ QTE (Esmagar 20 Hz / Giro 360°)
+  const secQte = document.createElement('div');
+  secQte.className = 'pt-section pt-qte-section';
 
-  // Camada de botões flutuantes de Combo sobre o palco
+  const secQteRow = document.createElement('div');
+  secQteRow.className = 'pt-section-head';
+
+  const secQteLabel = document.createElement('span');
+  secQteLabel.className = 'pt-section-label';
+  secQteLabel.textContent = '⚡ QTE Esmagar / Giro 360°';
+
+  const qteToggleWrap = document.createElement('label');
+  qteToggleWrap.className = 'pt-combo-check pt-qte-toggle';
+  const qteToggleInput = document.createElement('input');
+  qteToggleInput.type = 'checkbox';
+  qteToggleInput.checked = config.qteEnabled;
+  const qteToggleTxt = document.createElement('span');
+  qteToggleTxt.textContent = 'Botão ⚡ QTE';
+  qteToggleWrap.append(qteToggleInput, qteToggleTxt);
+  secQteRow.append(secQteLabel, qteToggleWrap);
+
+  const qteSelect = document.createElement('select');
+  qteSelect.className = 'pad-input pt-qte-select';
+  qteSelect.setAttribute('aria-label', 'Ação do botão QTE');
+  for (const mode of QTE_MODES) {
+    qteSelect.add(new Option(mode.label, mode.id));
+  }
+  qteSelect.value = config.qteAction;
+
+  qteToggleInput.addEventListener('change', (e) => {
+    e.stopPropagation();
+    config.qteEnabled = qteToggleInput.checked;
+    if (!config.qteEnabled) stopQte();
+    saveConfig(config);
+    syncQteButton();
+    refreshUi();
+  });
+
+  qteSelect.addEventListener('change', (e) => {
+    e.stopPropagation();
+    config.qteAction = normalizeQteAction(qteSelect.value);
+    saveConfig(config);
+    syncQteButton();
+    refreshUi();
+    if (qteHeld) {
+      stopQte();
+    }
+  });
+
+  secQte.append(secQteRow, qteSelect);
+
+  panel.append(panelHead, secTurbo, secQte, secLocks, secCombos);
+
+  // Camada de botões flutuantes de Combo & QTE sobre o palco
   const comboLayer = document.createElement('div');
   comboLayer.id = 'pad-turbo-combos';
   comboLayer.className = 'pt-combo-layer';
   comboLayer.hidden = true;
 
   const comboBtnEls = new Map();
+  let qteBtnEl = null;
 
   root.append(pillWrap, panel);
 
@@ -734,6 +905,208 @@ export function createPadTurbo({
     return btn;
   }
 
+  // -------------------- Motor ⚡ QTE (Esmagar 20 Hz / Giro 360°) --------------------
+
+  function positionQteEl(el) {
+    const pos = config.qtePosition || DEFAULT_QTE_POSITION;
+    el.style.left = `${pos.x}%`;
+    el.style.top = `${pos.y}%`;
+  }
+
+  function stopQte(notifyRecompute = true) {
+    for (const info of qtePointers.values()) {
+      if (info.longTimer) clearTimeout(info.longTimer);
+    }
+    qtePointers.clear();
+    const wasHeld = qteHeld;
+    qteHeld = false;
+    if (qteTimer) {
+      clearInterval(qteTimer);
+      qteTimer = null;
+    }
+    if (qteRaf != null) {
+      cancelAnimationFrame(qteRaf);
+      qteRaf = null;
+    }
+    if (qteBtnEl) qteBtnEl.classList.remove('is-pressed', 'is-qte-active', 'is-dragging');
+    if (wasHeld && notifyRecompute) onRecompute();
+  }
+
+  function startQteLoop() {
+    if (destroyed || !playing || !qteHeld) return;
+    const spec = QTE_BY_ID.get(normalizeQteAction(config.qteAction));
+    qteStartAt = performance.now();
+    if (qteBtnEl) qteBtnEl.classList.add('is-pressed', 'is-qte-active');
+    if (spec?.kind === 'spin') {
+      const tick = () => {
+        if (!qteHeld || !playing || destroyed) {
+          qteRaf = null;
+          return;
+        }
+        onRecompute();
+        qteRaf = requestAnimationFrame(tick);
+      };
+      onRecompute();
+      qteRaf = requestAnimationFrame(tick);
+    } else {
+      // 20 Hz = 25 ms por meio-ciclo (ON/OFF ou A/B).
+      onRecompute();
+      qteTimer = setInterval(() => {
+        if (!qteHeld || !playing || destroyed) {
+          stopQte(false);
+          return;
+        }
+        onRecompute();
+      }, 25);
+    }
+  }
+
+  function createQteButtonEl() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pt-combo-btn pt-qte-btn';
+    btn.id = 'pad-turbo-qte-btn';
+    btn.setAttribute('aria-label', 'Botão QTE rápido');
+
+    const tag = document.createElement('span');
+    tag.className = 'pt-combo-tag';
+    tag.textContent = '⚡ QTE';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'pt-combo-label pt-qte-sub';
+    const spec = QTE_BY_ID.get(normalizeQteAction(config.qteAction));
+    lbl.textContent = spec?.short || 'A 20Hz';
+
+    btn.append(tag, lbl);
+    positionQteEl(btn);
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (!playing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      btn.setPointerCapture?.(e.pointerId);
+
+      const sr = (stage || comboLayer).getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      const info = {
+        startX: e.clientX,
+        startY: e.clientY,
+        stageRect: sr,
+        offsetX: e.clientX - (br.left + br.width / 2),
+        offsetY: e.clientY - (br.top + br.height / 2),
+        dragging: editMode,
+        longArmed: false,
+        longTimer: null,
+      };
+      qtePointers.set(e.pointerId, info);
+
+      if (editMode) {
+        btn.classList.add('is-dragging');
+        return;
+      }
+
+      if (!qteHeld) {
+        qteHeld = true;
+        vibrate(12);
+        startQteLoop();
+      }
+
+      info.longTimer = setTimeout(() => {
+        info.longTimer = null;
+        if (!qtePointers.has(e.pointerId) || info.dragging) return;
+        info.longArmed = true;
+      }, 650);
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      const info = qtePointers.get(e.pointerId);
+      if (!info) return;
+      const dist = Math.hypot(e.clientX - info.startX, e.clientY - info.startY);
+      if (!info.dragging) {
+        if (dist > 14 && info.longArmed) {
+          info.dragging = true;
+          stopQte(true);
+          qtePointers.set(e.pointerId, info);
+          btn.classList.add('is-dragging');
+          vibrate(14);
+        } else if (dist > 10 && info.longTimer) {
+          clearTimeout(info.longTimer);
+          info.longTimer = null;
+        }
+        if (!info.dragging) return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const sr = info.stageRect;
+      if (!sr || sr.width < 10 || sr.height < 10) return;
+      const cx = e.clientX - info.offsetX - sr.left;
+      const cy = e.clientY - info.offsetY - sr.top;
+      config.qtePosition = {
+        x: clampPercent((cx / sr.width) * 100, 6, 94, DEFAULT_QTE_POSITION.x),
+        y: clampPercent((cy / sr.height) * 100, 16, 92, DEFAULT_QTE_POSITION.y),
+      };
+      positionQteEl(btn);
+    });
+
+    function finishQtePointer(e) {
+      const info = qtePointers.get(e.pointerId);
+      if (!info) return;
+      if (info.longTimer) clearTimeout(info.longTimer);
+      qtePointers.delete(e.pointerId);
+      if (info.dragging) {
+        btn.classList.remove('is-dragging');
+        saveConfig(config);
+        return;
+      }
+      const stillHeld = [...qtePointers.values()].some((p) => !p.dragging);
+      if (!stillHeld) {
+        stopQte(true);
+      }
+    }
+
+    btn.addEventListener('pointerup', finishQtePointer);
+    btn.addEventListener('pointercancel', finishQtePointer);
+    btn.addEventListener('lostpointercapture', finishQtePointer);
+
+    return btn;
+  }
+
+  function syncQteButton() {
+    if (!config.qteEnabled) {
+      if (qteBtnEl) {
+        stopQte(false);
+        qteBtnEl.remove();
+        qteBtnEl = null;
+      }
+      return;
+    }
+    if (!qteBtnEl) {
+      qteBtnEl = createQteButtonEl();
+      comboLayer.append(qteBtnEl);
+    } else {
+      const sub = qteBtnEl.querySelector('.pt-qte-sub');
+      const spec = QTE_BY_ID.get(normalizeQteAction(config.qteAction));
+      if (sub) sub.textContent = spec?.short || 'A 20Hz';
+      positionQteEl(qteBtnEl);
+    }
+    qteBtnEl.classList.toggle('is-editing', editMode);
+  }
+
+  function syncLatchedVisuals() {
+    pillBtn.classList.toggle('is-turbo-latched', latchedTurboMask !== 0);
+    for (const target of TURBO_TARGETS) {
+      const chip = turboTargetBtns.get(target.id);
+      if (chip) chip.classList.toggle('is-turbo-latched', Boolean(latchedTurboMask & target.mask));
+    }
+    if (stage) {
+      for (const target of TURBO_TARGETS) {
+        const latched = Boolean(latchedTurboMask & target.mask);
+        const nodes = stage.querySelectorAll(`.pad-key[data-action="${target.id}"]`);
+        for (const node of nodes) node.classList.toggle('is-turbo-latched', latched);
+      }
+    }
+  }
+
   function syncComboButtons() {
     for (const [id, el] of comboBtnEls.entries()) {
       if (!config.enabledCombos.includes(id)) {
@@ -755,6 +1128,7 @@ export function createPadTurbo({
       }
       el.classList.toggle('is-editing', editMode);
     }
+    syncQteButton();
   }
 
   // -------------------- Atualização de UI --------------------
@@ -767,10 +1141,15 @@ export function createPadTurbo({
     return n;
   }
 
+  function hasFloatingExtras() {
+    return config.enabledCombos.length > 0 || config.qteEnabled;
+  }
+
   function setEditMode(next) {
     editMode = Boolean(next && playing);
     if (editMode) {
       releaseAllCombos();
+      stopQte(false);
       setPanelOpen(false);
     }
     editToggleBtn.setAttribute('aria-pressed', String(editMode));
@@ -779,6 +1158,7 @@ export function createPadTurbo({
     for (const el of comboBtnEls.values()) {
       el.classList.toggle('is-editing', editMode);
     }
+    if (qteBtnEl) qteBtnEl.classList.toggle('is-editing', editMode);
   }
 
   function setPanelOpen(next) {
@@ -790,7 +1170,7 @@ export function createPadTurbo({
 
   function refreshUi() {
     root.hidden = !playing;
-    comboLayer.hidden = !playing || config.enabledCombos.length === 0;
+    comboLayer.hidden = !playing || !hasFloatingExtras();
     if (!playing) {
       panel.hidden = true;
       editDoneBtn.hidden = true;
@@ -799,17 +1179,21 @@ export function createPadTurbo({
 
     const turboCount = countEnabledTurboButtons();
     const lockCount = holdLocks.size;
-    const totalActive = turboCount + lockCount;
+    const totalActive = turboCount + lockCount + (config.qteEnabled ? 1 : 0);
 
     pillBtn.classList.toggle('has-lock', lockCount > 0);
     pillBtn.classList.toggle('has-turbo', turboCount > 0);
+    pillBtn.classList.toggle('is-turbo-latched', latchedTurboMask !== 0);
     if (totalActive > 0) {
       pillBadge.hidden = false;
+      const modeTag = config.mode === 'toggle' ? '∞' : '';
       pillBadge.textContent = lockCount > 0 && turboCount > 0
-        ? `🔒${lockCount} · ${config.rate}Hz`
+        ? `🔒${lockCount} · ${config.rate}Hz${modeTag}`
         : lockCount > 0
           ? `🔒 ${lockCount}`
-          : `${turboCount} · ${config.rate}Hz`;
+          : turboCount > 0
+            ? `${turboCount} · ${config.rate}Hz${modeTag}`
+            : '⚡QTE';
     } else {
       pillBadge.hidden = true;
       pillBadge.textContent = '';
@@ -818,9 +1202,15 @@ export function createPadTurbo({
     for (const [hz, btn] of rateBtns.entries()) {
       btn.setAttribute('aria-pressed', String(config.rate === hz));
     }
+    for (const [mId, btn] of modeBtns.entries()) {
+      btn.setAttribute('aria-pressed', String(config.mode === mId));
+    }
     for (const target of TURBO_TARGETS) {
       const btn = turboTargetBtns.get(target.id);
-      if (btn) btn.setAttribute('aria-pressed', String(Boolean(config.turboMask & target.mask)));
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(Boolean(config.turboMask & target.mask)));
+        btn.classList.toggle('is-turbo-latched', Boolean(latchedTurboMask & target.mask));
+      }
     }
     for (const lock of HOLD_LOCKS) {
       const entry = lockBtns.get(lock.id);
@@ -830,6 +1220,10 @@ export function createPadTurbo({
       entry.icon.textContent = locked ? '🔒' : '🔓';
       entry.stateTag.textContent = locked ? 'TRAVADO' : 'OFF';
     }
+
+    qteToggleInput.checked = config.qteEnabled;
+    qteToggleWrap.classList.toggle('is-checked', config.qteEnabled);
+    qteSelect.value = config.qteAction;
 
     comboCountTag.textContent = `${config.enabledCombos.length}/${MAX_ENABLED_COMBOS}`;
     const atLimit = config.enabledCombos.length >= MAX_ENABLED_COMBOS;
@@ -843,7 +1237,7 @@ export function createPadTurbo({
     }
 
     editToggleBtn.setAttribute('aria-pressed', String(editMode));
-    editToggleBtn.disabled = config.enabledCombos.length === 0;
+    editToggleBtn.disabled = !hasFloatingExtras();
     editDoneBtn.hidden = !editMode;
   }
 
@@ -859,31 +1253,35 @@ export function createPadTurbo({
   editDoneBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     setEditMode(false);
-    showToast('Posição dos combos salva.');
+    showToast('Posição dos extras salva.');
   });
 
   editToggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (config.enabledCombos.length === 0) {
-      showToast('Ative pelo menos um Combo 1-Toque para mover na tela.');
+    if (!hasFloatingExtras()) {
+      showToast('Ative um Combo 1-Toque ou o botão ⚡ QTE para mover na tela.');
       return;
     }
     setEditMode(!editMode);
     if (editMode) {
-      showToast('Arraste os botões de combo na tela e toque em "Travar posição".');
+      showToast('Arraste os botões flutuantes na tela e toque em "Travar posição".');
     }
   });
 
   clearBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     config.turboMask = 0;
+    latchedTurboMask = 0;
+    prevBaseButtons = 0;
     saveConfig(config);
     holdLocks.clear();
     releaseAllCombos();
+    stopQte(false);
     stopTurboTimer(true);
+    syncLatchedVisuals();
     refreshUi();
     onRecompute();
-    showToast('Turbo e travas limpos.');
+    showToast('Turbo, QTE e travas limpos.');
   });
 
   closeBtn.addEventListener('click', (e) => {
@@ -901,16 +1299,25 @@ export function createPadTurbo({
     setPanelOpen(false);
   }
 
-  function onWindowSafeRelease() {
-    if (!playing) return;
-    const hadAny = holdLocks.size > 0 || activeCombos.size > 0 || Boolean(turboTimer);
+  function clearLatchesAndActive(notifyRecompute = true) {
+    const hadAny = holdLocks.size > 0 || activeCombos.size > 0 || Boolean(turboTimer) || latchedTurboMask !== 0 || qteHeld;
+    latchedTurboMask = 0;
+    prevBaseButtons = 0;
     holdLocks.clear();
     releaseAllCombos();
+    stopQte(false);
     stopTurboTimer(true);
+    syncLatchedVisuals();
     if (hadAny) {
       refreshUi();
-      onRecompute();
+      if (notifyRecompute) onRecompute();
     }
+    return hadAny;
+  }
+
+  function onWindowSafeRelease() {
+    if (!playing) return;
+    clearLatchesAndActive(true);
   }
 
   function onVisibilityChange() {
@@ -936,9 +1343,7 @@ export function createPadTurbo({
     if (!playing) {
       setEditMode(false);
       setPanelOpen(false);
-      holdLocks.clear();
-      releaseAllCombos();
-      stopTurboTimer(true);
+      clearLatchesAndActive(false);
     } else {
       syncComboButtons();
     }
@@ -949,24 +1354,50 @@ export function createPadTurbo({
     const src = baseState && typeof baseState === 'object' ? baseState : NEUTRAL_GAMEPAD_STATE;
     if (!playing) {
       stopTurboTimer(true);
+      stopQte(false);
+      latchedTurboMask = 0;
+      prevBaseButtons = 0;
       return applyTurboAndLocks(src, {
         turboMask: 0,
+        latchedTurboMask: 0,
         turboPhaseHigh: true,
         holdLocks: null,
         activeCombos: null,
+        qteOverlay: null,
       });
     }
 
-    // Calcula bits combinados antes do pulso turbo para saber se há botão Turbo segurado agora.
+    // Modo Turbo Contínuo (Liga/Desliga): detecta borda de subida nos botões físicos/touch.
+    const rawBaseButtons = Number(src.buttons);
+    const cleanBaseButtons = Number.isFinite(rawBaseButtons)
+      ? ((Math.trunc(rawBaseButtons) & ALLOWED_GAMEPAD_BUTTON_MASK) >>> 0)
+      : 0;
+    if (config.mode === 'toggle' && config.turboMask !== 0) {
+      const rising = ((cleanBaseButtons & ~prevBaseButtons) & config.turboMask) >>> 0;
+      if (rising !== 0) {
+        latchedTurboMask = ((latchedTurboMask ^ rising) & config.turboMask) >>> 0;
+        syncLatchedVisuals();
+      }
+    } else if (latchedTurboMask !== 0) {
+      latchedTurboMask = 0;
+      syncLatchedVisuals();
+    }
+    prevBaseButtons = cleanBaseButtons;
+
+    const qteOverlay = qteHeld ? computeQteOverlay(config.qteAction, performance.now() - qteStartAt) : null;
+
+    // Calcula bits combinados antes do pulso turbo para saber se há botão Turbo ativo agora.
     const preTurbo = applyTurboAndLocks(src, {
-      turboMask: 0,
+      turboMask: config.turboMask,
+      latchedTurboMask,
       turboPhaseHigh: true,
       holdLocks,
       activeCombos,
+      qteOverlay: null,
     });
-    const anyTurboButtonHeld = config.turboMask !== 0 && ((preTurbo.buttons & config.turboMask) !== 0);
+    const anyTurboActive = config.turboMask !== 0 && ((preTurbo.buttons & config.turboMask) !== 0);
 
-    if (anyTurboButtonHeld) {
+    if (anyTurboActive) {
       startTurboTimer();
     } else {
       stopTurboTimer(true);
@@ -974,17 +1405,20 @@ export function createPadTurbo({
 
     return applyTurboAndLocks(src, {
       turboMask: config.turboMask,
+      latchedTurboMask,
       turboPhaseHigh,
       holdLocks,
       activeCombos,
+      qteOverlay,
     });
   }
 
+  function pause() {
+    clearLatchesAndActive(true);
+  }
+
   function reset() {
-    const hadAny = holdLocks.size > 0 || activeCombos.size > 0 || Boolean(turboTimer);
-    holdLocks.clear();
-    releaseAllCombos();
-    stopTurboTimer(true);
+    const hadAny = clearLatchesAndActive(false);
     setEditMode(false);
     setPanelOpen(false);
     refreshUi();
@@ -1004,6 +1438,7 @@ export function createPadTurbo({
   return {
     setPlaying,
     transform,
+    pause,
     reset,
     destroy,
   };

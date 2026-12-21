@@ -1,6 +1,6 @@
 // Coordenadas em pixels do palco, medidas no ponto de apoio dos pés.
 // O relógio recebe somente tempo ativo. Não há timer individual por personagem.
-import { MENU, SMALL_TALK } from './live-cast.js?v=153';
+import { MENU, SMALL_TALK } from './live-cast.js?v=160';
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -18,7 +18,9 @@ export function floorPlan(width,height,count,expanded,free=height){
 }
 
 export function perspective(f,y){
-  return f.expanded ? .88+.16*(y-f.top)/(f.bottom-f.top) : 1;
+  if(!f.expanded)return 1;
+  const span=f.bottom-f.top||1;
+  return clamp(.88+.16*(y-f.top)/span,.76,1.06);
 }
 
 // O destino mais espaçoso entre alguns pontos do tapete evita formar filas
@@ -65,11 +67,11 @@ function stop(w,a,action,duration,face='front'){
 export function createRoom(floor,count,climate,rng=Math.random){
   const {left,right,top,bottom,expanded}=floor;
   const w={floor,climate,random:rng,time:0,actors:[],dialog:null,nextTalk:1900,
-    nextFront:count===1?9200:8000,turn:0,comment:0,contact:null};
+    nextFront:count===1?9200:8000,nextSocial:count>1?12800:Infinity,socialTurn:0,turn:0,comment:0,contact:null};
   for(let id=0;id<count;id++){
     const x=lerp(left,right,expanded&&count>2 ? (id+.16)/(count-.68) : (id+.5)/count);
     const depth=expanded&&count>1 ? (id%2 ? .87 : .12) : .5;
-    w.actors.push({id,x,y:lerp(top,bottom,depth),face:'front',stride:rng()*2,
+    w.actors.push({id,x,y:lerp(top,bottom,depth),face:'front',stride:rng()*2,pinned:false,
       nextMeal:(count===1?5600:3000)+id*2700,meal:id,
       nextPlay:10500+id*1900,nextRest:18000+id*10500,rests:id});
   }
@@ -88,11 +90,22 @@ function separate(w){
     let touched=false;
     for(const a of w.actors)for(let i=a.id+1;i<w.actors.length;i++){
       const b=w.actors[i];
+      if(a.pinned&&b.pinned)continue;
       const dx=(b.x-a.x)/rx,dy=expanded?(b.y-a.y)/ry:0;
       if(Math.abs(dx)>=1||Math.abs(dy)>=1)continue;
       const d=Math.hypot(dx,dy);
       if(d>=1)continue;
       const pushX=rx*(1-d)*(d?dx/d:1),pushY=ry*(1-d)*(d?dy/d:0);
+      if(a.pinned){
+        b.x=clamp(b.x+pushX,left,right);
+        b.y=clamp(b.y+pushY,top,bottom);
+        touched=true;continue;
+      }
+      if(b.pinned){
+        a.x=clamp(a.x-pushX,left,right);
+        a.y=clamp(a.y-pushY,top,bottom);
+        touched=true;continue;
+      }
       const mobileA=a.action==='walk',mobileB=b.action==='walk';
       const weight=a.called?0:yielding||mobileA===mobileB ? .5 : Number(mobileA);
       const x=a.x,y=a.y;
@@ -147,6 +160,15 @@ function move(w,a,ms){
 }
 
 function activities(w,a,ms){
+  if(a.pinned){
+    if(a.action!=='pinned'&&w.time>=a.until){
+      a.action='pinned';
+      a.face='front';
+      a.start=w.time;
+      a.until=Infinity;
+    }
+    return;
+  }
   if(a.action!=='walk'){
     if(w.time<a.until)return;
     walk(w,a);
@@ -170,25 +192,54 @@ function activities(w,a,ms){
   move(w,a,ms);
 }
 
+const SOCIAL_KINDS=['highfive','dance','snack'];
+
+function closestPair(w,available){
+  let first=available[0],second,best=Infinity;
+  for(const a of available)for(const b of available){
+    if(a.id>=b.id)continue;
+    const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
+    const score=Math.hypot(dx,dy*1.5)+Math.max(0,w.floor.size*.5-dx)*2;
+    if(score<best){first=a;second=b;best=score}
+  }
+  return {first,second,best};
+}
+
 // Um único balão de fala por vez. Os demais continuam suas próprias rotas.
 function converse(w){
   if(w.contact&&w.time>=w.contact.end)w.contact=null;
   if(w.dialog&&w.time>=w.dialog.end)w.dialog=null;
-  if(w.contact||w.dialog||w.time<Math.min(w.nextTalk,w.nextFront))return;
+  const dueMain=w.time>=Math.min(w.nextTalk,w.nextFront);
+  const dueSocial=w.actors.length>1&&w.time>=w.nextSocial;
+  if(w.contact||w.dialog||(!dueMain&&!dueSocial))return;
   const n=w.actors.length;
-  const available=w.actors.filter(a=>a.action==='walk'&&!a.called);
+  const available=w.actors.filter(a=>a.action==='walk'&&!a.called&&!a.pinned);
   if(!available.length)return;
   const period=n===1?24100:Math.max(11000,61000/n);
+  if(!dueMain&&dueSocial){
+    if(available.length<2)return;
+    const {first,second}=closestPair(w,available);
+    if(!second)return;
+    const kind=SOCIAL_KINDS[w.socialTurn++%SOCIAL_KINDS.length];
+    const face=first.x>second.x?'left':'right';
+    const opp=face==='left'?'right':'left';
+    const duration=kind==='highfive'?2200:2600;
+    if(kind==='snack'){
+      const food=w.socialTurn%2?'ramen':'popcorn';
+      first.food=second.food=food;
+      stop(w,first,'eat',duration,face);
+      stop(w,second,'eat',duration,opp);
+    }else{
+      stop(w,first,kind,duration,face);
+      stop(w,second,kind,duration,opp);
+    }
+    w.dialog={first,second,social:kind,end:w.time+duration};
+    w.nextSocial=w.time+Math.max(19000,68000/n);
+    return;
+  }
   if(w.nextTalk<=w.nextFront){
     if(n>1&&available.length<2)return;
-    let first=available[0],second;
-    let best=Infinity;
-    for(const a of available)for(const b of available){
-      if(a.id>=b.id)continue;
-      const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
-      const score=Math.hypot(dx,dy*1.5)+Math.max(0,w.floor.size*.5-dx)*2;
-      if(score<best){first=a;second=b;best=score}
-    }
+    let {first,second,best}=closestPair(w,available);
     // Em um palco largo, aproximar a dupla antes de iniciar o diálogo.
     // O limite evita que uma cadeira no caminho silencie a sala.
     if(second&&w.floor.expanded&&best>w.floor.size*1.75&&w.time-w.nextTalk<5000){
@@ -227,6 +278,7 @@ export function speech(w){
   if(w.contact)return w.contact;
   const d=w.dialog;
   if(!d)return null;
+  if(d.social)return {index:d.first.id,kind:'social',social:d.social};
   if(d.comment!=null)return {index:d.first.id,kind:'fourth',number:d.comment};
   const reply=d.second&&w.time>=d.reply;
   const text=SMALL_TALK[w.climate]||SMALL_TALK['natal-classico'];
@@ -237,7 +289,10 @@ function interrupt(w,a){
   if(w.contact?.index===a.id)w.contact=null;
   const d=w.dialog;
   if(d&&(a===d.first||a===d.second)){
-    for(const b of [d.first,d.second])if(b&&b!==a)walk(w,b);
+    for(const b of [d.first,d.second])if(b&&b!==a){
+      if(b.pinned){b.action='pinned';b.face='front';b.start=w.time;b.until=Infinity;}
+      else walk(w,b);
+    }
     w.dialog=null;
   }
 }
@@ -250,10 +305,65 @@ export function greet(w,index,kind){
   w.contact={index,kind,end:a.until};
 }
 
+export function pairInteract(w,indexA,indexB,kind){
+  const a=w.actors[indexA];
+  const b=w.actors[indexB];
+  if(!a&&!b)return;
+  if(!b||a===b){
+    const target=a||b;
+    const action=kind==='snack'?'eat':kind;
+    interrupt(w,target);
+    if(action==='eat')target.food='ramen';
+    stop(w,target,action,2600,'front');
+    w.contact={index:target.id,kind:'social',social:kind,end:target.until};
+    return;
+  }
+  interrupt(w,a);
+  interrupt(w,b);
+  const face=a.x>b.x?'left':'right';
+  const opp=face==='left'?'right':'left';
+  const duration=kind==='highfive'?2400:2800;
+  if(kind==='snack'){
+    a.food=b.food='ramen';
+    stop(w,a,'eat',duration,face);
+    stop(w,b,'eat',duration,opp);
+  }else{
+    const action=kind==='pet'?'pet':kind;
+    stop(w,a,action,duration,face);
+    stop(w,b,action,duration,opp);
+  }
+  w.contact={index:b.id,kind:'social',social:kind,end:w.time+duration};
+}
+
+export function pinActor(w,index,x,y,bounds=null){
+  const a=w.actors[index];
+  if(!a)return;
+  interrupt(w,a);
+  const box=bounds||w.floor;
+  a.x=clamp(x,box.left,box.right);
+  a.y=clamp(y,box.top,box.bottom);
+  a.pinned=true;
+  a.called=false;
+  a.action='pinned';
+  a.face='front';
+  a.start=w.time;
+  a.until=Infinity;
+}
+
+export function unpinActor(w,index){
+  const a=w.actors[index];
+  if(!a||!a.pinned)return;
+  a.pinned=false;
+  a.x=clamp(a.x,w.floor.left,w.floor.right);
+  a.y=clamp(a.y,w.floor.top,w.floor.bottom);
+  walk(w,a);
+}
+
 export function callPet(w,x,y){
   const {left,right,top,bottom,expanded}=w.floor;
   if(!expanded||y<top-5||y>bottom+5)return;
   const a=w.actors[0];
+  if(!a||a.pinned)return;
   interrupt(w,a);
   a.action='walk';
   a.start=w.time;
@@ -277,6 +387,20 @@ export function poseAt(a,time){
     lift=arc*(walk ? .085 : .143);
     tilt=arc*(Math.floor(cycle)%2?5:-5);
     squash=1-2*arc;
+  }else if(a.action==='highfive'){
+    const hc=(age/420)%1;
+    const harc=4*hc*(1-hc);
+    lift=harc*.16;
+    tilt=(a.face==='left'?-1:1)*harc*8;
+    squash=1-2*harc;
+  }else if(a.action==='dance'){
+    const beat=age/210;
+    const wave=Math.sin(beat*Math.PI);
+    lift=Math.abs(wave)*.11;
+    tilt=Math.sin(beat*Math.PI*.5)*9;
+    squash=-Math.abs(wave)*.65;
+  }else if(a.action==='pinned'){
+    squash=-Math.sin(age/520)*.22;
   }else if(['chat','hover','front'].includes(a.action)){
     lift=.029*Math.abs(Math.sin(age/185));
     tilt=3*Math.sin(age/185);

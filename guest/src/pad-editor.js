@@ -1,10 +1,11 @@
-import { statesEqual } from './pad-mapping.js?v=153';
-import { padArt } from './pad-art.js?v=153';
+import { statesEqual } from './pad-mapping.js?v=160';
+import { padArt } from './pad-art.js?v=160';
 import {
-  ACTIONS, STICKS, PRESETS, PROFILE_STORE, createProfile, loadProfiles, controlBox,
-  controlName, faceLabel, profileName, clamp, stickMotion, touchesToState,
+  ACTIONS, STICKS, PRESETS, PRESET_GALLERY, PROFILE_STORE, GHOST_SECONDARY_IDS,
+  createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
+  clamp, stickMotion, touchesToState, mirrorTouchLayout, resolveFnAction,
   padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
-} from './pad-layout.js?v=153';
+} from './pad-layout.js?v=160';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -61,6 +62,15 @@ function checkbox(title, callback) {
   return element('label', 'pad-check', input, title);
 }
 function renderArt(action, kind) {
+  if (action === 'fn') {
+    const badge = element('span', 'pad-fn-badge',
+      element('span', 'pad-fn-key', 'FN'),
+      element('span', 'pad-fn-mode', '2ª'));
+    badge.setPressed = value => badge.classList.toggle('is-pressed', Boolean(value));
+    const face = group('pad-face pad-fn-face', badge);
+    face.setAttribute('aria-hidden', 'true');
+    return { face, cap: badge };
+  }
   const directional = action.startsWith('ls_') || action.startsWith('rs_');
   const cap = padArt(directional ? action.slice(0, 2) : action, kind);
   const face = group('pad-face', cap);
@@ -86,10 +96,18 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   let mode = 'off';
   let testing = false;
   let groupMode = false;
+  let seeThrough = false;
+  let galleryOpen = false;
+  let autoWalkLocked = false;
+  let fnHeld = false;
+  let fnLocked = false;
+  let lastFnTapAt = 0;
+  let ghostTimer = null;
   let grant = null;
   let drag = null;
   let selected = 'a';
   let orientation;
+  const GHOST_SET = new Set(GHOST_SECONDARY_IDS);
   const undo = [];
   const redo = [];
   const touches = new Map();
@@ -132,7 +150,50 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   modeSingleBtn.title = 'Editar um botão por vez';
   modeGroupBtn.title = 'Selecionar e mover conjuntos (A/B/X/Y, L2+R2, Select+Start…) juntos';
   const modeSwitch = group('pad-mode-switch', modeSingleBtn, modeGroupBtn);
+  const galleryBtn = button('⊞ Layouts', () => setGalleryOpen(!galleryOpen), 'pad-gallery-btn');
+  galleryBtn.title = 'Galeria de layouts prontos por gênero';
+  galleryBtn.setAttribute('aria-pressed', 'false');
+  const leftyBtn = button('⇄ Canhoto', () => {
+    if (testing) return;
+    record();
+    store.profiles[store.active] = mirrorTouchLayout(current());
+    refresh();
+    save();
+    clearTimeout(tipTimer);
+    hint.textContent = 'Layout invertido para canhotos (A/B/X/Y preservado)';
+    tipTimer = setTimeout(() => { if (!testing) hint.textContent = currentEditTip(); }, 2000);
+  }, 'pad-lefty-btn');
+  leftyBtn.title = 'Inverter layout para canhotos em 1 toque (mantendo A/B/X/Y corretos)';
+  const seeThroughBtn = button('👁 Ver Jogo', () => setSeeThrough(!seeThrough), 'pad-seethrough-btn');
+  seeThroughBtn.title = 'Deixar fundo do editor transparente para enxergar o jogo atrás';
+  seeThroughBtn.setAttribute('aria-pressed', 'false');
   const test = button('Testar', () => setTesting(!testing));
+  const presetGallery = group('pad-preset-gallery');
+  presetGallery.hidden = true;
+  const galleryCards = new Map();
+  for (const meta of PRESET_GALLERY) {
+    const card = element('button', 'pad-preset-card',
+      element('span', 'pad-preset-ico', meta.icon),
+      element('span', 'pad-preset-name', meta.label),
+      element('span', 'pad-preset-hint', meta.hint));
+    card.type = 'button';
+    card.dataset.presetId = meta.id;
+    card.onclick = () => applyGalleryPreset(meta.id);
+    galleryCards.set(meta.id, card);
+    presetGallery.append(card);
+  }
+  const autoWalkPill = element('button', 'pad-autowalk-pill', '🔒 Andar');
+  autoWalkPill.type = 'button';
+  autoWalkPill.hidden = true;
+  autoWalkPill.setAttribute('aria-label', 'Travar andar sozinho');
+  autoWalkPill.onpointerdown = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (mode !== 'play' && !testing) return;
+    autoWalkLocked = !autoWalkLocked;
+    updateAutoWalkUi();
+    send();
+  };
   const canvas = group('pad-layout-board');
   const viewport = group('pad-preview', canvas);
   const touchPanel = group('pad-touch');
@@ -158,13 +219,49 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     refresh();
     save();
   });
-  const invert = checkbox('Inverter eixo Y', flip => {
+  const invertX = checkbox('Inv. X', flip => {
+    record();
+    for (const id of targetIds()) {
+      if (STICKS[id]) current().items[id].flipX = flip;
+    }
+    save();
+  });
+  const invert = checkbox('Inv. Y', flip => {
     record();
     for (const id of targetIds()) {
       if (STICKS[id]) current().items[id].flipY = flip;
     }
     save();
   });
+  const flipRow = group('pad-flip-row', invertX, invert);
+  const fnHint = element('p', 'pad-fn-hint', '2ª camada (FN): A→R3 · B→L3 · X→Select · Y→Start · L1→L2 · R1→R2');
+  fnHint.hidden = true;
+  const floatingToggle = checkbox('Stick Flutuante', enabled => {
+    record();
+    current().floatingLeftStick = enabled;
+    save();
+  });
+  const autoWalkToggle = checkbox('Trava Andar', enabled => {
+    record();
+    current().autoWalkEnabled = enabled;
+    if (!enabled) autoWalkLocked = false;
+    save();
+  });
+  const ghostToggle = checkbox('👻 Fantasma', enabled => {
+    record();
+    current().ghostFade = enabled;
+    save();
+  });
+  const fnLayerToggle = checkbox('Camada FN', enabled => {
+    record();
+    if (current().items.fn) current().items.fn.shown = enabled;
+    if (enabled) selected = 'fn';
+    refresh();
+    save();
+  });
+  const profileExtras = group('pad-profile-extras',
+    element('span', 'pad-label', 'Extras de jogabilidade'),
+    floatingToggle, autoWalkToggle, ghostToggle, fnLayerToggle);
   const groupBanner = element('div', 'pad-group-banner');
   groupBanner.hidden = true;
   const alignGroupBtn = button('⊞ Alinhar grupo', () => {
@@ -214,19 +311,21 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     return element('label', 'pad-slider', group('pad-range-title', title, value), range);
   }
   const axes = group('pad-axis-adjust',
-    slider('deadzone', 'Zona morta', 0, 45), slider('gain', 'Resposta', 50, 175, 5), invert);
+    slider('deadzone', 'Zona morta', 0, 45), slider('gain', 'Resposta', 50, 175, 5), flipRow);
   inspector.append(
     groupBanner,
     group('pad-choice', label('Botão', control), show),
     label('Enviar comando', action),
+    fnHint,
     slider('scale', 'Tamanho', 60, 180, 5),
     slider('opacity', 'Opacidade', 15, 100, 5),
-    axes, alignGroupBtn, restore,
+    axes, alignGroupBtn, restore, profileExtras,
   );
   const readout = element('p', 'pad-readout');
   readout.setAttribute('role', 'status');
-  const toolbar = group('pad-tool-row', skin, modeSwitch, group('pad-history', back, forward), test);
-  touchPanel.append(group('pad-preview-col', toolbar, viewport, hint), inspector, readout);
+  const toolbar = group('pad-tool-row',
+    skin, modeSwitch, galleryBtn, leftyBtn, seeThroughBtn, group('pad-history', back, forward), test);
+  touchPanel.append(group('pad-preview-col', toolbar, presetGallery, viewport, hint), inspector, readout);
   const devicePanel = group('pad-device-panel');
   const devices = bindDevices(devicePanel);
   const useTouch = checkbox('Botões na tela', enabled => {
@@ -244,9 +343,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   profiles.setAttribute('aria-label', 'Opções do perfil');
   const full = button('Tela cheia', () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else stage.parentElement.requestFullscreen?.().catch(() => {});
+    else stage.parentElement?.requestFullscreen?.().catch(() => {});
   });
-  full.hidden = !document.fullscreenEnabled || !stage.parentElement.requestFullscreen;
+  full.hidden = !document.fullscreenEnabled || !stage.parentElement?.requestFullscreen;
   const hudBar = group('pad-hud-bar', button('Layout', open), full, button('Sair', close));
   if (mediaButton) hudBar.prepend(mediaButton);
   const hudField = group('pad-hud-field');
@@ -259,6 +358,99 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     if (!groupMode) return [selected];
     const grp = padGroupFor(selected);
     return grp ? grp.items.filter(id => Object.hasOwn(current().items, id)) : [selected];
+  }
+  function setSeeThrough(next) {
+    seeThrough = Boolean(next);
+    dialog.classList.toggle('is-see-through', seeThrough);
+    seeThroughBtn.setAttribute('aria-pressed', String(seeThrough));
+  }
+  function setGalleryOpen(next) {
+    galleryOpen = Boolean(next && !testing);
+    presetGallery.hidden = !galleryOpen;
+    galleryBtn.setAttribute('aria-pressed', String(galleryOpen));
+    fit();
+  }
+  function applyGalleryPreset(presetId) {
+    if (!Object.hasOwn(PRESETS, presetId)) return;
+    setGalleryOpen(false);
+    if (!store.active.startsWith('custom-')) {
+      activate(presetId);
+      return;
+    }
+    record();
+    const tpl = createProfile(presetId);
+    current().preset = presetId;
+    current().kind = tpl.kind;
+    current().items = tpl.items;
+    refresh();
+    save();
+  }
+  function isFnActive() {
+    return fnHeld || fnLocked;
+  }
+  function syncFnVisuals() {
+    const activeFn = isFnActive();
+    canvas.classList.toggle('is-fn-active', activeFn);
+    const fnRef = keys.get('fn');
+    if (fnRef) {
+      fnRef.button.classList.toggle('is-fn-active', activeFn);
+      fnRef.button.classList.toggle('is-fn-locked', fnLocked);
+      const modeTag = fnRef.button.querySelector('.pad-fn-mode');
+      if (modeTag) modeTag.textContent = fnLocked ? 'LOCK' : '2ª';
+    }
+    const fnMap = current().fnMap || {};
+    for (const [id, ref] of keys) {
+      if (id === 'fn' || STICKS[id]) continue;
+      const baseAction = current().items[id]?.action;
+      const resolved = resolveFnAction(baseAction, fnMap);
+      const mapped = resolved !== baseAction;
+      ref.button.classList.toggle('is-fn-mapped', activeFn && mapped);
+      if (ref.fnSub) {
+        ref.fnSub.hidden = !(activeFn && mapped);
+        if (mapped) ref.fnSub.textContent = faceLabel(labels(), resolved);
+      }
+    }
+  }
+  function positionAutoWalkPill(box) {
+    if (!box) return;
+    const x = clamp(box.x, 56, Math.max(56, canvas.clientWidth - 56));
+    const y = Math.max(24, box.y - box.h / 2 - 26);
+    autoWalkPill.style.left = x + 'px';
+    autoWalkPill.style.top = y + 'px';
+  }
+  function updateAutoWalkUi(showCandidate = false, armed = false, refBox = null) {
+    const allowed = (mode === 'play' || testing) && current().autoWalkEnabled && current().items.ls?.shown;
+    if (!allowed) {
+      autoWalkLocked = false;
+      autoWalkPill.hidden = true;
+      autoWalkPill.classList.remove('is-locked', 'is-armed');
+      return;
+    }
+    const visible = autoWalkLocked || showCandidate;
+    autoWalkPill.hidden = !visible;
+    autoWalkPill.classList.toggle('is-locked', autoWalkLocked);
+    autoWalkPill.classList.toggle('is-armed', !autoWalkLocked && armed);
+    autoWalkPill.textContent = autoWalkLocked ? '🔒 Andando' : armed ? '🔒 Solte p/ travar' : '🔒 Andar';
+    if (visible) positionAutoWalkPill(refBox || keys.get('ls')?.box);
+  }
+  function clearGhostFade() {
+    clearTimeout(ghostTimer);
+    ghostTimer = null;
+    hud.classList.remove('is-ghost-idle');
+  }
+  function scheduleGhostFade() {
+    clearTimeout(ghostTimer);
+    ghostTimer = null;
+    if (mode !== 'play' || !current().ghostFade) {
+      hud.classList.remove('is-ghost-idle');
+      return;
+    }
+    hud.classList.remove('is-ghost-idle');
+    ghostTimer = setTimeout(() => {
+      if (mode === 'play' && current().ghostFade) {
+        hud.classList.add('is-ghost-idle');
+      }
+    }, 3500);
   }
   function setGroupMode(next) {
     if (testing) return;
@@ -355,9 +547,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       dismiss.focus();
     }
     if (scope === 'options') {
-      const mirror = button('Espelhar posições', () => {
+      const mirror = button('⇄ Espelhar (Canhoto)', () => {
         record();
-        for (const item of Object.values(current().items)) item[orientation].x = 100 - item[orientation].x;
+        store.profiles[store.active] = mirrorTouchLayout(current());
         profiles.close();
         refresh();
         save();
@@ -390,16 +582,25 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     control.value = id;
     show.querySelector('input').checked = isMulti ? members.some(k => current().items[k].shown) : item.shown;
     axes.hidden = !STICKS[id];
+    invertX.querySelector('input').checked = Boolean(item.flipX);
     invert.querySelector('input').checked = Boolean(item.flipY);
     for (const [name, refs] of sliders) {
       if (!Object.hasOwn(item, name)) continue;
       refs.range.value = item[name];
       refs.value.textContent = item[name] + '%';
     }
-    const ids = Object.keys(STICKS[id] ? STICKS : ACTIONS);
-    action.replaceChildren(...ids.map(target => new Option(menuLabel(target), target)));
-    action.value = item.action;
-    action.disabled = isMulti;
+    if (id === 'fn') {
+      action.replaceChildren(new Option('Camada FN (2ª página)', 'fn'));
+      action.value = 'fn';
+      action.disabled = true;
+      fnHint.hidden = false;
+    } else {
+      const ids = Object.keys(STICKS[id] ? STICKS : ACTIONS);
+      action.replaceChildren(...ids.map(target => new Option(menuLabel(target), target)));
+      action.value = item.action;
+      action.disabled = isMulti;
+      fnHint.hidden = true;
+    }
     groupBanner.hidden = !isMulti;
     if (isMulti && grp) {
       const tag = grp.mode === 'mirror' ? 'Simétrico' : 'Conjunto';
@@ -430,6 +631,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     skin.value = current().kind;
     devices.setKind?.(skin.value);
     useTouch.querySelector('input').checked = current().touch;
+    floatingToggle.querySelector('input').checked = Boolean(current().floatingLeftStick);
+    autoWalkToggle.querySelector('input').checked = current().autoWalkEnabled !== false;
+    ghostToggle.querySelector('input').checked = Boolean(current().ghostFade);
+    fnLayerToggle.querySelector('input').checked = Boolean(current().items.fn?.shown);
+    for (const [pid, card] of galleryCards) {
+      card.setAttribute('aria-pressed', String(current().preset === pid));
+    }
     control.replaceChildren(...Object.entries(current().items).map(([id, item]) =>
       new Option(menuLabel(id) + (item.shown ? '' : ' · oculto'), id)));
     buildBoard();
@@ -446,6 +654,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     release();
     clearTimeout(tipTimer);
     testing = next;
+    if (testing) setGalleryOpen(false);
     test.textContent = testing ? 'Voltar' : 'Testar';
     test.setAttribute('aria-pressed', String(testing));
     touchPanel.classList.toggle('is-testing', testing);
@@ -456,6 +665,10 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     hint.textContent = testing ? 'Teste local · comandos pausados' : currentEditTip();
     modeSingleBtn.disabled = testing;
     modeGroupBtn.disabled = testing;
+    galleryBtn.disabled = testing;
+    leftyBtn.disabled = testing;
+    syncFloatZone();
+    updateAutoWalkUi(false, false);
     updateHistory();
     choose(selected);
   }
@@ -468,11 +681,19 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       node.type = 'button';
       node.dataset.padKey = id;
       node.dataset.action = item.action;
+      if (GHOST_SET.has(id)) node.classList.add('is-ghost-secondary');
+      if (id === 'fn') node.classList.add('pad-key-fn');
       node.hidden = !item.shown;
       const name = controlName(labels(), item.action);
       node.setAttribute('aria-label', name);
       const { face, cap } = renderArt(item.action, current().kind);
       node.append(face);
+      let fnSub = null;
+      if (id !== 'fn' && !STICKS[id]) {
+        fnSub = element('span', 'pad-fn-sub');
+        fnSub.hidden = true;
+        node.append(fnSub);
+      }
       node.onpointerdown = event => begin(event, id);
       node.onpointermove = move;
       node.onpointerup = end;
@@ -483,9 +704,11 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       node.onclick = event => {
         if (!event.detail && mode === 'edit' && !testing) choose(id);
       };
-      keys.set(id, { button: node, cap });
+      keys.set(id, { button: node, cap, fnSub });
       canvas.append(node);
     }
+    canvas.append(autoWalkPill);
+    syncFnVisuals();
     fit();
   }
 
@@ -534,10 +757,35 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     for (const key of keys.keys()) place(key);
   }
   const sender = touchSender(onState);
-  function begin(event, id) {
+  const floatZone = element('div', 'pad-float-zone');
+  floatZone.setAttribute('aria-hidden', 'true');
+  floatZone.onpointerdown = event => {
+    if (event.button !== 0 || !event.isTrusted) return;
+    if ((mode !== 'play' || !grant || !current().touch) && !testing) return;
+    if (!current().floatingLeftStick || !current().items.ls?.shown) return;
+    if ([...touches.values()].some(item => item.id === 'ls')) return;
+    const lsRef = keys.get('ls');
+    if (!lsRef?.box) return;
+    event.preventDefault();
+    const cRect = canvas.getBoundingClientRect();
+    const fx = clamp(event.clientX - cRect.left, lsRef.box.w / 2, cRect.width - lsRef.box.w / 2);
+    const fy = clamp(event.clientY - cRect.top, lsRef.box.h / 2, cRect.height - lsRef.box.h / 2);
+    lsRef.button.style.left = fx + 'px';
+    lsRef.button.style.top = fy + 'px';
+    lsRef.button.classList.add('is-floating-active');
+    lsRef.floatBox = { x: fx, y: fy, w: lsRef.box.w, h: lsRef.box.h };
+    begin(event, 'ls', true);
+  };
+  function syncFloatZone() {
+    const activeFloat = (mode === 'play' || testing) && Boolean(current().floatingLeftStick) && Boolean(current().items.ls?.shown);
+    floatZone.hidden = !activeFloat;
+    if (!canvas.contains(floatZone)) canvas.prepend(floatZone);
+  }
+  function begin(event, id, floating = false) {
     if (event.button !== 0 || mode === 'off' || !event.isTrusted) return;
     event.preventDefault();
     const ref = keys.get(id);
+    if (!ref) return;
     ref.button.setPointerCapture(event.pointerId);
     if (mode === 'edit' && !testing) {
       if (drag) return;
@@ -559,8 +807,36 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       return;
     }
     if (mode === 'play' && (!grant || !current().touch)) return;
+    if (mode === 'play' && GHOST_SET.has(id)) scheduleGhostFade();
+
+    // Tecla FN: segurar ativa 2ª camada; duplo-toque trava/destrava 2ª camada.
+    if (id === 'fn') {
+      const now = performance.now();
+      if (now - lastFnTapAt < 320) {
+        fnLocked = !fnLocked;
+        lastFnTapAt = 0;
+      } else {
+        lastFnTapAt = now;
+      }
+      fnHeld = true;
+      touches.set(event.pointerId, { id, action: 'fn', rect: ref.button.getBoundingClientRect() });
+      ref.button.classList.add('is-pressed');
+      ref.cap.setPressed?.(true);
+      syncFnVisuals();
+      send();
+      return;
+    }
+
+    // Tocar no analógico esquerdo destrava Auto-Walk imediatamente.
+    if (id === 'ls' && autoWalkLocked) {
+      autoWalkLocked = false;
+      updateAutoWalkUi(false, false);
+    }
+
     const rect = ref.button.getBoundingClientRect();
-    touches.set(event.pointerId, { id, action: current().items[id].action, rect });
+    const baseAction = current().items[id].action;
+    const resolvedAction = isFnActive() && !STICKS[id] ? resolveFnAction(baseAction, current().fnMap) : baseAction;
+    touches.set(event.pointerId, { id, action: resolvedAction, rect, floating, autoWalkArmed: false });
     ref.button.classList.add('is-pressed');
     if (STICKS[id]) move(event, true);
     else {
@@ -588,21 +864,52 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     const touch = touches.get(id);
     if (!touch || !STICKS[touch.id]) return;
     const { rect } = touch;
-    Object.assign(touch, stickMotion(current().items[touch.id],
-      (event.clientX - rect.left - rect.width / 2) / (.38 * rect.width),
-      (event.clientY - rect.top - rect.height / 2) / (.38 * rect.height)));
+    const nx = (event.clientX - rect.left - rect.width / 2) / (.38 * rect.width);
+    const ny = (event.clientY - rect.top - rect.height / 2) / (.38 * rect.height);
+    Object.assign(touch, stickMotion(current().items[touch.id], nx, ny));
+
+    // Trava "Andar Sozinho" (Auto-Walk) ao empurrar o analógico esquerdo para cima (ny < -0.78).
+    if (touch.id === 'ls' && current().autoWalkEnabled && (mode === 'play' || testing)) {
+      const showCandidate = ny < -0.78;
+      let armed = false;
+      if (showCandidate) {
+        const refBox = touch.floating ? keys.get('ls')?.floatBox : keys.get('ls')?.box;
+        updateAutoWalkUi(true, false, refBox);
+        const pillRect = autoWalkPill.getBoundingClientRect();
+        const overPill = pillRect.width > 0 &&
+          event.clientX >= pillRect.left - 18 && event.clientX <= pillRect.right + 18 &&
+          event.clientY >= pillRect.top - 18 && event.clientY <= pillRect.bottom + 14;
+        armed = ny < -1.25 || overPill;
+        touch.autoWalkArmed = armed;
+        updateAutoWalkUi(true, armed, refBox);
+      } else {
+        touch.autoWalkArmed = false;
+        updateAutoWalkUi(false, false);
+      }
+    }
+
     send(!initial);
   }
   function send(motion = false) {
-    const state = touchesToState(touches.values());
+    const activeTouches = [...touches.values()];
+    if (autoWalkLocked && current().autoWalkEnabled && current().items.ls?.shown &&
+        !activeTouches.some(item => item.id === 'ls')) {
+      const vec = stickMotion(current().items.ls, 0, -1);
+      activeTouches.push({ id: 'ls', action: current().items.ls.action, x: vec.x, y: vec.y });
+    }
+    const state = touchesToState(activeTouches);
     if (mode === 'play' && grant) sender.push(state, motion);
     if (testing) {
-      const summary = [...touches.values()].map(({ action, x, y }) => {
-        if (action === 'dpad') return 'Direcional ' + (y > .26 ? '↑' : y < -.26 ? '↓' : '') +
-          (x > .26 ? '→' : x < -.26 ? '←' : '');
-        if (STICKS[action]) return controlName(labels(), action) + ' ' + Math.round(Math.hypot(x, y) * 100) + '%';
-        return controlName(labels(), action);
-      });
+      const summary = activeTouches
+        .filter(({ action }) => action !== 'fn')
+        .map(({ action, x, y }) => {
+          if (action === 'dpad') return 'Direcional ' + (y > .26 ? '↑' : y < -.26 ? '↓' : '') +
+            (x > .26 ? '→' : x < -.26 ? '←' : '');
+          if (STICKS[action]) return controlName(labels(), action) + ' ' + Math.round(Math.hypot(x, y) * 100) + '%';
+          return controlName(labels(), action);
+        });
+      if (isFnActive()) summary.unshift(fnLocked ? 'FN 🔒' : 'FN');
+      if (autoWalkLocked) summary.push('🔒 Andar');
       readout.textContent = summary.length ? summary.join(' + ') : 'Todos os botões soltos';
     }
     for (const [id, { cap }] of keys) {
@@ -626,26 +933,50 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     const touch = touches.get(event.pointerId);
     if (!touch) return;
     touches.delete(event.pointerId);
+    if (touch.id === 'ls' && touch.autoWalkArmed && current().autoWalkEnabled) {
+      autoWalkLocked = true;
+    }
     if (![...touches.values()].some(item => item.id === touch.id)) {
       const ref = keys.get(touch.id);
-      ref.button.classList.remove('is-pressed');
-      ref.cap.setPressed?.(false);
+      if (ref) {
+        ref.button.classList.remove('is-pressed', 'is-floating-active');
+        ref.cap.setPressed?.(false);
+        if (touch.floating) {
+          ref.floatBox = null;
+          place(touch.id);
+        }
+      }
+      if (touch.id === 'fn') {
+        fnHeld = false;
+        syncFnVisuals();
+      }
     }
+    if (touch.id === 'ls') updateAutoWalkUi(false, false);
     send();
   }
   function release() {
     if (drag?.moved) save();
     drag = null;
-    if (!touches.size && mode !== 'play') return;
+    const hadExtra = autoWalkLocked || fnHeld || fnLocked;
+    autoWalkLocked = false;
+    fnHeld = false;
+    fnLocked = false;
+    updateAutoWalkUi(false, false);
+    syncFnVisuals();
+    if (!touches.size && !hadExtra && mode !== 'play') return;
+    const hadFloating = [...touches.values()].some(item => item.floating);
     touches.clear();
-    for (const { button, cap } of keys.values()) {
-      button.classList.remove('is-pressed');
+    for (const [keyId, { button: btn, cap }] of keys.entries()) {
+      btn.classList.remove('is-pressed', 'is-floating-active');
       cap.setPressed?.(false);
+      if (hadFloating && keyId === 'ls') place('ls');
     }
     send();
   }
   function panel(devicesVisible) {
     setTesting(false);
+    setGalleryOpen(false);
+    if (devicesVisible) setSeeThrough(false);
     tabTouch.setAttribute('aria-pressed', String(!devicesVisible));
     tabDevices.setAttribute('aria-pressed', String(devicesVisible));
     devicePanel.hidden = !devicesVisible;
@@ -656,6 +987,11 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   function changeMode(next) {
     release();
     sender.reset();
+    clearGhostFade();
+    if (next !== 'edit') {
+      setSeeThrough(false);
+      setGalleryOpen(false);
+    }
     mode = next;
     hud.hidden = next !== 'play';
     stage.classList.toggle('pad-playing', next === 'play');
@@ -666,6 +1002,8 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       if (dialog.open) dialog.close();
       devices.setActive(false);
     }
+    syncFloatZone();
+    if (next === 'play') scheduleGhostFade();
     onMode(next);
   }
   function open() {
@@ -675,20 +1013,36 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     panel(false);
     refresh();
   }
-  function launch() {
-    if (!grant || mode !== 'edit' || play.disabled) return;
+  function enterPlayMode() {
+    const empty = current().touch && !Object.values(current().items).some(item => item.shown);
+    if (!grant || empty) return false;
     setTesting(false);
     changeMode('play');
     hudField.append(canvas);
     hudField.hidden = !current().touch;
     full.textContent = document.fullscreenElement ? 'Reduzir' : 'Tela cheia';
+    buildBoard();
     choose(selected);
+    syncFloatZone();
     fit();
+    scheduleGhostFade();
     document.activeElement?.blur?.();
+    return true;
+  }
+  function launch() {
+    if (!grant || mode !== 'edit' || play.disabled) return;
+    enterPlayMode();
+  }
+  function resumePlay() {
+    if (mode === 'play') return true;
+    return enterPlayMode();
   }
   function close() {
     if (mode !== 'off') changeMode('off');
   }
+  listen(hudBar, 'pointerdown', () => {
+    if (mode === 'play') scheduleGhostFade();
+  });
   const observer = new ResizeObserver(fit);
   observer.observe(viewport);
   observer.observe(hudField);
@@ -714,6 +1068,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     open,
     showDevices() { open(); panel(true); },
     close,
+    releaseAll: release,
+    resumePlay,
+    isPlaying: () => mode === 'play',
     setMediaPaused(paused) {
       if (paused) {
         release();
@@ -731,6 +1088,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     destroy() {
       close();
       clearTimeout(tipTimer);
+      clearGhostFade();
       listeners.abort();
       observer.disconnect();
       devices.destroy();

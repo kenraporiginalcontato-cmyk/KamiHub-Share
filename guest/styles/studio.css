@@ -1,0 +1,263 @@
+/* KamiHub v1.6.0 — Estilos 16-bit do Grupo D (Webcam 11 efeitos, Palco Vivo com amigos, Arrastar/Fixar Mascotes) */
+
+/* ---------- Webcam 16-bit: grade de 11 estilos ---------- */
+.kc-style-row.kc-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.kc-style-row.kc-style-grid .kc-style-btn {
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 17px;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+}
+
+/* ---------- Game Hub: emblema dos jogos Mini-Arcade ---------- */
+.gh-arcade-glyph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--ouro, #f5c84c);
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+/* ---------- Botão rápido "Palco na Sala" na barra social ---------- */
+#social-toolbar #studio-live-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--painel-claro, #242144);
+  color: var(--ciano, #68e1fd);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 3px 3px 0 var(--contorno, #080b14), inset 0 2px rgba(255, 255, 255, 0.08);
+  font: 700 14px/1.2 'Cascadia Mono', Consolas, monospace;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+#social-toolbar #studio-live-stage:hover {
+  filter: brightness(1.18);
+}
+
+/* ---------- Widget do Mascote (#pet-room): arrastável p/ cantos + botão Palco ---------- */
+#pet-room {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  border-radius: 0;
+}
+
+#pet-room.is-dragging {
+  cursor: grabbing;
+  outline: 2px solid var(--ouro, #f5c84c);
+  box-shadow: 5px 5px 0 var(--contorno, #080b14);
+}
+
+#pet-room.is-floating {
+  box-shadow: 4px 4px 0 var(--contorno, #080b14);
+  border: 3px solid var(--contorno, #080b14);
+  outline: 2px solid var(--ciano, #68e1fd);
+  outline-offset: -5px;
+}
+
+#pet-room .pet-stage-btn {
+  align-self: center;
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 3px 6px;
+  margin-right: 4px;
+  background: #20294e;
+  color: var(--ouro, #f5c84c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font: 700 13px/1 'VT323', Consolas, monospace;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+#pet-room .pet-stage-btn:hover {
+  filter: brightness(1.18);
+}
+
+#pet-room .pet-undock {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+  min-height: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: #4e2238;
+  color: #ffe8d6;
+  border: 2px solid var(--contorno, #080b14);
+  font: 700 13px/1 monospace;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+/* ---------- Palco Vivo: mascotes dos amigos, pin no canto e popover ---------- */
+.live-room .lr-actor {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.live-room .lr-actor[data-dragging="true"] {
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 0 rgba(8, 11, 20, 0.7));
+}
+
+.live-room .lr-actor[data-remote="true"] .lr-owner {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%);
+  max-width: 120px;
+  padding: 1px 6px;
+  background: #10162ee8;
+  color: var(--ciano, #68e1fd);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font: 400 14px/1.05 'VT323', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  border-radius: 0;
+}
+
+.live-room .lr-pin {
+  position: absolute;
+  top: 2%;
+  left: 6%;
+  padding: 0 3px;
+  background: #17122ce6;
+  color: var(--ouro, #f5c84c);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font: 14px/1.1 'VT323', monospace;
+  pointer-events: none;
+  border-radius: 0;
+}
+
+.live-room .lr-pin[hidden] {
+  display: none !important;
+}
+
+.live-room .lr-actor[data-action="highfive"] .lr-emote {
+  color: #7af59b;
+}
+
+.live-room .lr-actor[data-action="dance"] .lr-emote {
+  color: #e9a8ff;
+}
+
+/* Mini-popover 16-bit de interações sobre mascotes */
+.lr-pet-popover {
+  position: absolute;
+  z-index: 18;
+  box-sizing: border-box;
+  padding: 8px;
+  background: var(--painel, #181f3b);
+  color: var(--branco, #f7f9ff);
+  border: 3px solid var(--contorno, #080b14);
+  outline: 2px solid var(--ouro, #f5c84c);
+  outline-offset: -5px;
+  box-shadow: 4px 4px 0 var(--contorno, #080b14);
+  pointer-events: auto;
+  border-radius: 0;
+}
+
+.lr-pet-popover[hidden] {
+  display: none !important;
+}
+
+.lr-pet-popover * {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.lr-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--contorno, #080b14);
+}
+
+.lr-pop-title {
+  color: var(--ouro, #f5c84c);
+  font: 400 17px/1 'VT323', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lr-pop-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: #5b2336;
+  color: #ffdfcc;
+  border: 2px solid var(--contorno, #080b14);
+  font: 700 17px/1 monospace;
+  cursor: pointer;
+}
+
+.lr-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.lr-pop-btn {
+  min-height: 32px;
+  padding: 4px 6px;
+  background: #23305e;
+  color: #f7f9ff;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font: 400 17px/1 'VT323', monospace;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lr-pop-btn:hover {
+  background: #354784;
+  color: var(--ouro, #f5c84c);
+}
+
+.lr-pop-btn.is-unpin {
+  grid-column: 1 / -1;
+  background: #4e2238;
+  color: #ffd9a0;
+}
+
+@media (max-width: 600px) {
+  .kc-style-row.kc-style-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .live-room .lr-actor[data-remote="true"] .lr-owner {
+    font-size: 13px;
+    top: -14px;
+    max-width: 96px;
+  }
+}

@@ -2,7 +2,21 @@
 // Microfone com VU meter 16-bit, ganho 100%-250% e botão gigante Segure p/ Falar (PTT),
 // mais Webcam PIP 16-bit P2P ultraleve (144x108 WebP ~7 FPS) sem afetar o vídeo principal.
 
-export const CAM_STYLES = Object.freeze(['normal', 'pixel16', 'gameboy']);
+export const CAM_STYLE_LIST = Object.freeze([
+  Object.freeze(['normal', 'Normal']),
+  Object.freeze(['pixel16', '16-bit']),
+  Object.freeze(['gameboy', 'Game Boy']),
+  Object.freeze(['virtualboy', 'Virtual Boy']),
+  Object.freeze(['crt', 'TV Tubo']),
+  Object.freeze(['cyber', 'Cyber Neon']),
+  Object.freeze(['thermal', 'Térmica']),
+  Object.freeze(['noir', 'Noir P&B']),
+  Object.freeze(['sepia', 'Sépia 90s']),
+  Object.freeze(['terror', 'VHS Terror']),
+  Object.freeze(['matrix', 'Matrix']),
+]);
+
+export const CAM_STYLES = Object.freeze(CAM_STYLE_LIST.map(([id]) => id));
 export const MAX_CAM_FRAME_CHARS = 7000;
 export const CAM_WIDTH = 144;
 export const CAM_HEIGHT = 108;
@@ -19,10 +33,27 @@ const DMG_PALETTE = Object.freeze([
   [155, 188, 15],
 ]);
 
+const VIRTUALBOY_PALETTE = Object.freeze([
+  [12, 0, 2],
+  [78, 2, 10],
+  [172, 8, 22],
+  [255, 36, 48],
+]);
+
+const THERMAL_STOPS = Object.freeze([
+  [12, 20, 140],   // azul
+  [122, 20, 188],  // roxo
+  [228, 30, 38],   // vermelho
+  [252, 140, 18],  // laranja
+  [255, 246, 148], // amarelo
+]);
+
 const BAYER_2X2 = Object.freeze([
   [0, 2],
   [3, 1],
 ]);
+
+let terrorPhase = 0;
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
@@ -60,6 +91,7 @@ export function validKamiCamPacket(p) {
 
 export function applyPixelFilter(rgba, width, height, style) {
   if (!rgba || !width || !height || style === 'normal') return rgba;
+
   if (style === 'pixel16') {
     for (let y = 0; y < height; y += 2) {
       for (let x = 0; x < width; x += 2) {
@@ -80,14 +112,16 @@ export function applyPixelFilter(rgba, width, height, style) {
     }
     return rgba;
   }
-  if (style === 'gameboy') {
+
+  if (style === 'gameboy' || style === 'virtualboy') {
+    const pal = style === 'gameboy' ? DMG_PALETTE : VIRTUALBOY_PALETTE;
     for (let y = 0; y < height; y += 2) {
       for (let x = 0; x < width; x += 2) {
         const i0 = (y * width + x) * 4;
         const lum = 0.299 * rgba[i0] + 0.587 * rgba[i0 + 1] + 0.114 * rgba[i0 + 2];
         const bayer = (BAYER_2X2[(y >> 1) & 1][(x >> 1) & 1] - 1.5) * 18;
         const level = Math.max(0, Math.min(3, Math.floor(((lum + bayer) / 256) * 4)));
-        const [r, g, b] = DMG_PALETTE[level];
+        const [r, g, b] = pal[level];
         for (let dy = 0; dy < 2 && y + dy < height; dy++) {
           for (let dx = 0; dx < 2 && x + dx < width; dx++) {
             const idx = ((y + dy) * width + (x + dx)) * 4;
@@ -101,6 +135,174 @@ export function applyPixelFilter(rgba, width, height, style) {
     }
     return rgba;
   }
+
+  if (style === 'crt') {
+    const rowCopy = new Uint8ClampedArray(width * 4);
+    const halfW = width * 0.5 || 1;
+    const halfH = height * 0.5 || 1;
+    for (let y = 0; y < height; y++) {
+      const rowOff = y * width * 4;
+      rowCopy.set(rgba.subarray(rowOff, rowOff + width * 4));
+      const scan = (y & 1) === 0 ? 0.68 : 1.07;
+      const ny = (y + 0.5 - halfH) / halfH;
+      const ny2 = ny * ny;
+      for (let x = 0; x < width; x++) {
+        const nx = (x + 0.5 - halfW) / halfW;
+        const vig = Math.max(0.55, 1 - (nx * nx + ny2) * 0.22);
+        const mul = scan * vig;
+        const lx = x > 0 ? x - 1 : 0;
+        const rx = x + 1 < width ? x + 1 : width - 1;
+        const dst = rowOff + x * 4;
+        rgba[dst] = Math.min(255, Math.round(rowCopy[lx * 4] * mul));
+        rgba[dst + 1] = Math.min(255, Math.round(rowCopy[x * 4 + 1] * mul));
+        rgba[dst + 2] = Math.min(255, Math.round(rowCopy[rx * 4 + 2] * mul));
+        rgba[dst + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
+  if (style === 'cyber') {
+    for (let i = 0; i < rgba.length; i += 4) {
+      const lum = (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) / 255;
+      const t = Math.max(0, Math.min(1, (lum - 0.08) * 1.18));
+      let r, g, b;
+      if (t < 0.5) {
+        const k = t * 2;
+        r = 18 + (230 - 18) * k;
+        g = 8 + (36 - 8) * k;
+        b = 46 + (135 - 46) * k;
+      } else {
+        const k = (t - 0.5) * 2;
+        r = 230 + (66 - 230) * k;
+        g = 36 + (245 - 36) * k;
+        b = 135 + (255 - 135) * k;
+      }
+      rgba[i] = Math.round(r);
+      rgba[i + 1] = Math.round(g);
+      rgba[i + 2] = Math.round(b);
+      rgba[i + 3] = 255;
+    }
+    return rgba;
+  }
+
+  if (style === 'thermal') {
+    const segs = THERMAL_STOPS.length - 1;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const lum = (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) / 255;
+      const scaled = Math.max(0, Math.min(segs - 0.0001, lum * segs));
+      const idx = Math.floor(scaled);
+      const frac = scaled - idx;
+      const a = THERMAL_STOPS[idx];
+      const b = THERMAL_STOPS[idx + 1];
+      rgba[i] = Math.round(a[0] + (b[0] - a[0]) * frac);
+      rgba[i + 1] = Math.round(a[1] + (b[1] - a[1]) * frac);
+      rgba[i + 2] = Math.round(a[2] + (b[2] - a[2]) * frac);
+      rgba[i + 3] = 255;
+    }
+    return rgba;
+  }
+
+  if (style === 'noir') {
+    const halfW = width * 0.5 || 1;
+    const halfH = height * 0.5 || 1;
+    for (let y = 0; y < height; y++) {
+      const ny = (y + 0.5 - halfH) / halfH;
+      const ny2 = ny * ny;
+      for (let x = 0; x < width; x++) {
+        const nx = (x + 0.5 - halfW) / halfW;
+        const vig = Math.max(0.28, 1 - (nx * nx + ny2) * 0.44);
+        const i = (y * width + x) * 4;
+        const lum = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+        const high = Math.max(0, Math.min(255, (lum - 128) * 1.52 + 128));
+        const v = Math.round(high * vig);
+        rgba[i] = v;
+        rgba[i + 1] = v;
+        rgba[i + 2] = v;
+        rgba[i + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
+  if (style === 'sepia') {
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const r = rgba[i];
+        const g = rgba[i + 1];
+        const b = rgba[i + 2];
+        const grain = ((((x * 37 + y * 17) & 15) - 7.5) * 0.9);
+        rgba[i] = Math.max(0, Math.min(255, Math.round(0.393 * r + 0.769 * g + 0.189 * b + 8 + grain)));
+        rgba[i + 1] = Math.max(0, Math.min(255, Math.round(0.349 * r + 0.686 * g + 0.168 * b + 2 + grain * 0.8)));
+        rgba[i + 2] = Math.max(0, Math.min(255, Math.round(0.272 * r + 0.534 * g + 0.131 * b - 6 + grain * 0.6)));
+        rgba[i + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
+  if (style === 'terror') {
+    terrorPhase = (terrorPhase + 3) % Math.max(1, height);
+    const bandH = Math.max(2, Math.floor(height / 14));
+    const rowCopy = new Uint8ClampedArray(width * 4);
+    for (let y = 0; y < height; y++) {
+      const rowOff = y * width * 4;
+      rowCopy.set(rgba.subarray(rowOff, rowOff + width * 4));
+      const inBand = ((y - terrorPhase + height) % height) < bandH;
+      const shift = inBand ? ((y & 1) ? 3 : -2) : 0;
+      const scan = (y & 1) === 0 ? 0.84 : 1.0;
+      for (let x = 0; x < width; x++) {
+        const sx = (x + shift + width) % width;
+        const src = sx * 4;
+        const dst = rowOff + x * 4;
+        const lum = (0.299 * rowCopy[src] + 0.587 * rowCopy[src + 1] + 0.114 * rowCopy[src + 2]) / 255;
+        let t = Math.max(0, Math.min(1, lum * 1.12));
+        let r, g, b;
+        if (t < 0.55) {
+          const k = t / 0.55;
+          r = 14 + (132 - 14) * k;
+          g = 5 + (14 - 5) * k;
+          b = 11 + (30 - 11) * k;
+        } else {
+          const k = (t - 0.55) / 0.45;
+          r = 132 + (255 - 132) * k;
+          g = 14 + (98 - 14) * k;
+          b = 30 + (112 - 30) * k;
+        }
+        if (inBand) {
+          const hash = (((x * 73 + y * 29 + terrorPhase * 13) & 31) - 12) * 3.2;
+          r += hash + 28;
+          g += hash * 0.45;
+          b += hash * 0.5;
+        }
+        rgba[dst] = Math.max(0, Math.min(255, Math.round(r * scan)));
+        rgba[dst + 1] = Math.max(0, Math.min(255, Math.round(g * scan)));
+        rgba[dst + 2] = Math.max(0, Math.min(255, Math.round(b * scan)));
+        rgba[dst + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
+  if (style === 'matrix') {
+    for (let y = 0; y < height; y++) {
+      const colScan = (y % 3 === 0) ? 0.86 : 1.04;
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const lum = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+        const bayer = (BAYER_2X2[y & 1][x & 1] - 1.5) * 16;
+        const q = Math.max(0, Math.min(5, Math.floor(((lum + bayer) / 256) * 6))) / 5;
+        const k = Math.min(1, q * colScan);
+        rgba[i] = Math.round(3 + (24 - 3) * k);
+        rgba[i + 1] = Math.round(16 + (255 - 16) * k);
+        rgba[i + 2] = Math.round(6 + (98 - 6) * k);
+        rgba[i + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
   return rgba;
 }
 
@@ -236,16 +438,14 @@ export function mountKamiCam(ctx) {
   const mirrorBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-secondary', '🪞 Espelhar');
   mirrorBtn.setAttribute('aria-pressed', 'true');
 
-  const styleRow = el(camSec, 'div', 'kc-style-row');
+  const styleRow = el(camSec, 'div', 'kc-style-row kc-style-grid');
   styleRow.setAttribute('role', 'group');
   styleRow.setAttribute('aria-label', 'Estilo visual da webcam');
+  styleRow.style.gridTemplateColumns = 'repeat(auto-fill, minmax(92px, 1fr))';
   const styleButtons = new Map();
-  for (const [id, label] of [
-    ['normal', 'Nítida'],
-    ['pixel16', '16-Bit Pixel'],
-    ['gameboy', 'GameBoy'],
-  ]) {
+  for (const [id, label] of CAM_STYLE_LIST) {
     const b = el(styleRow, 'button', 'kc-style-btn', label);
+    b.dataset.style = id;
     b.setAttribute('aria-pressed', String(id === style));
     b.onclick = () => {
       style = id;

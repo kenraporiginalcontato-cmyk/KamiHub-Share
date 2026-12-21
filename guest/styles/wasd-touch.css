@@ -1,13 +1,18 @@
-/* KamiHub v1.5.2 • Controle Híbrido WASD + Mouse no Touch com Editor de Layout (Pixel Art 16-bit) */
+/* KamiHub v1.6.0 • Controle Híbrido WASD + Mouse no Touch com Editor Completo (Pixel Art 16-bit) */
 
 .wt-overlay[hidden],
 .wt-topbar[hidden],
+.wt-cam-menu[hidden],
 .wt-editor-dock[hidden],
 .wt-edit-grid[hidden],
+.wt-ed-inspector[hidden],
+.wt-ed-field[hidden],
 .wt-ed-hidden-row[hidden],
+.wt-ed-btn[hidden],
 .wt-widget[hidden],
 .wt-look-hint[hidden],
-.wt-sprint-tag[hidden] {
+.wt-sprint-tag[hidden],
+.wt-autowalk-pill[hidden] {
   display: none !important;
 }
 
@@ -23,6 +28,11 @@
   overflow: hidden;
   background: transparent;
   font-family: var(--fonte-texto, 'VT323', monospace);
+  border-radius: 0;
+}
+
+.wt-overlay * {
+  border-radius: 0;
 }
 
 /* Superfície livre de câmera/toque ocupando toda a tela abaixo dos controles */
@@ -103,6 +113,25 @@
   transform-origin: center center;
 }
 
+.wt-widget.is-dynamic-origin {
+  z-index: 5;
+}
+
+/* Modo Fantasma: volta em 0 ms ao primeiro toque; entra em 0.16 suavemente após 3,5 s */
+.wt-secondary {
+  transition: none;
+}
+
+.wt-secondary.is-ghost-idle {
+  opacity: 0.16;
+  transition: opacity 260ms steps(5, end);
+}
+
+.wt-overlay.is-editing .wt-secondary.is-ghost-idle {
+  opacity: 1;
+  transition: none;
+}
+
 .wt-overlay.is-editing .wt-widget {
   cursor: grab;
   outline: 2px dashed rgba(104, 225, 253, 0.7);
@@ -141,9 +170,13 @@
   justify-content: space-between;
   gap: 5px;
   padding: 4px 6px;
-  background: rgba(12, 19, 41, 0.88);
+  background: rgba(12, 19, 41, 0.9);
   border: 2px solid var(--contorno, #080b14);
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-overlay.is-offline-editor .wt-topbar {
+  left: 8px;
 }
 
 .guest-stage-wrap[data-phone-full="tools"] .wt-topbar {
@@ -208,25 +241,46 @@
   transform: translate(1px, 1px);
 }
 
+/* Menu flutuante de Câmera (Inv. X, Inv. Y, QTE) */
+.wt-cam-menu {
+  position: absolute;
+  top: calc(48px + env(safe-area-inset-top, 0px));
+  left: 56px;
+  z-index: 9;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 68px);
+  padding: 5px 7px;
+  background: rgba(12, 19, 41, 0.96);
+  border: 2px solid var(--ciano, #68e1fd);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+}
+
 /* Painel flutuante do Editor de Layout */
 .wt-editor-dock {
   position: absolute;
-  top: calc(52px + env(safe-area-inset-top, 0px));
+  top: calc(48px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: min(680px, calc(100vw - 16px));
-  padding: 5px 7px;
+  gap: 5px;
+  width: min(760px, calc(100% - 16px));
+  max-height: calc(100% - 58px);
+  overflow-y: auto;
+  padding: 6px 8px;
   background: rgba(12, 19, 41, 0.96);
   border: 2px solid var(--ouro, #f5c84c);
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 4px 4px 0 var(--contorno, #080b14);
   color: var(--branco, #f7f9ff);
 }
 
-.wt-ed-row {
+.wt-ed-row,
+.wt-ed-inspector,
+.wt-ed-opts-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -234,10 +288,59 @@
   gap: 6px;
 }
 
+.wt-ed-inspector {
+  justify-content: flex-start;
+  padding-top: 4px;
+  border-top: 1px dashed var(--borda, #34447d);
+}
+
+.wt-ed-opts-row {
+  justify-content: flex-start;
+  padding-top: 4px;
+  border-top: 1px dashed var(--borda, #34447d);
+}
+
 .wt-ed-group {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.wt-ed-group.is-wrap {
+  flex-wrap: wrap;
+}
+
+.wt-ed-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wt-ed-select,
+.wt-ed-input {
+  min-height: 26px;
+  padding: 2px 6px;
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--branco, #f7f9ff);
+  background: var(--noite, #0c1329);
+  border: 2px solid var(--borda, #34447d);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+.wt-ed-select {
+  max-width: 158px;
+}
+
+.wt-ed-input {
+  width: 92px;
+}
+
+.wt-ed-select:focus,
+.wt-ed-input:focus {
+  outline: none;
+  border-color: var(--ouro, #f5c84c);
 }
 
 .wt-ed-seg {
@@ -257,6 +360,12 @@
 
 .wt-ed-btn.is-align {
   color: var(--ciano, #68e1fd);
+  box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 2px 2px 0 var(--contorno, #080b14);
+}
+
+.wt-ed-btn.is-add {
+  background: #1f4c7a;
+  color: var(--branco, #f7f9ff);
   box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 2px 2px 0 var(--contorno, #080b14);
 }
 
@@ -331,7 +440,41 @@
   color: var(--ciano, #68e1fd);
 }
 
-/* Analógico Virtual WASD */
+/* Analógico Virtual WASD + Trava Auto-Walk */
+.wt-stick-container {
+  position: relative;
+  display: inline-block;
+}
+
+.wt-autowalk-pill {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  appearance: none;
+  padding: 4px 10px;
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--branco, #f7f9ff);
+  background: rgba(12, 19, 41, 0.94);
+  border: 2px solid var(--ciano, #68e1fd);
+  box-shadow: 3px 3px 0 var(--contorno, #080b14);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.wt-autowalk-pill.is-hover-lock,
+.wt-autowalk-pill.is-locked {
+  color: #121628;
+  background: var(--ouro, #f5c84c);
+  border-color: var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px #fff3c0, 3px 3px 0 var(--contorno, #080b14);
+}
+
 .wt-stick-base {
   position: relative;
   width: 124px;
@@ -378,7 +521,7 @@
 .wt-stick-base.is-sprinting .wt-sprint-ring {
   border-style: solid;
   border-color: var(--ouro, #f5c84c);
-  box-shadow: 0 0 0 2px var(--contorno, #080b14), inset 0 0 12px rgba(245, 200, 76, 0.38);
+  box-shadow: 0 0 0 2px var(--contorno, #080b14);
 }
 
 .wt-stick-base.is-sprinting .wt-sprint-tag {
@@ -403,7 +546,7 @@
 
 .wt-stick-dir.is-lit {
   color: var(--ouro, #f5c84c);
-  text-shadow: 0 0 6px rgba(245, 200, 76, 0.7), 1px 1px 0 var(--contorno, #080b14);
+  text-shadow: 1px 1px 0 var(--contorno, #080b14);
 }
 
 .wt-stick-knob {
@@ -464,6 +607,51 @@
   font-weight: 700;
 }
 
+.wt-key-btn.is-custom {
+  min-width: 50px;
+  min-height: 42px;
+  padding: 4px 9px;
+  font-size: 19px;
+  font-weight: 700;
+  background: rgba(45, 31, 78, 0.88);
+  box-shadow: inset 0 0 0 1px #c084fc, 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-key-btn.is-fn {
+  min-width: 54px;
+  min-height: 38px;
+  font-weight: 700;
+  background: rgba(66, 36, 96, 0.9);
+  box-shadow: inset 0 0 0 1px #d8b4fe, 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-key-btn.is-fn.is-fn-locked,
+.wt-key-btn.is-fn-layer {
+  background: #6d28d9;
+  color: #fef08a;
+  box-shadow: inset 0 0 0 2px #f5c84c, 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-key-btn.is-qte {
+  min-width: 82px;
+  min-height: 46px;
+  padding: 5px 10px;
+  font-size: 19px;
+  font-weight: 700;
+  background: rgba(145, 45, 16, 0.92);
+  color: #fff4c2;
+  box-shadow: inset 0 0 0 2px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-key-btn.is-qte.is-pulsing {
+  animation: wt-qte-flash 100ms steps(2, end) infinite;
+}
+
+@keyframes wt-qte-flash {
+  0% { background: var(--ouro, #f5c84c); color: #121628; }
+  100% { background: #dc2626; color: #fff7ed; }
+}
+
 .wt-key-btn.is-cyan {
   box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
 }
@@ -504,6 +692,12 @@
   box-shadow: inset 0 0 0 1px var(--ciano, #68e1fd), 3px 3px 0 var(--contorno, #080b14);
 }
 
+.wt-mouse-btn.is-fn-layer {
+  background: #6d28d9;
+  color: #fef08a;
+  box-shadow: inset 0 0 0 2px #f5c84c, 3px 3px 0 var(--contorno, #080b14);
+}
+
 .wt-mouse-btn.is-pressed {
   transform: translate(2px, 2px);
   color: #121628;
@@ -511,7 +705,7 @@
   box-shadow: inset 0 0 0 1px #fff3c0, 1px 1px 0 var(--contorno, #080b14);
 }
 
-/* Hotbar 1-5 e Roda do Mouse como widgets independentes */
+/* Hotbar 1-5 (6-0 com FN) e Roda do Mouse */
 .wt-hotbar,
 .wt-wheel {
   display: inline-flex;
@@ -521,6 +715,11 @@
   background: rgba(12, 19, 41, 0.84);
   border: 2px solid var(--contorno, #080b14);
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+}
+
+.wt-hotbar.is-fn-layer {
+  border-color: var(--ouro, #f5c84c);
+  box-shadow: inset 0 0 0 1px #d8b4fe, 3px 3px 0 var(--contorno, #080b14);
 }
 
 .wt-hot-btn,
@@ -539,6 +738,11 @@
   box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
   cursor: pointer;
   touch-action: none;
+}
+
+.wt-hotbar.is-fn-layer .wt-hot-btn {
+  background: #4c1d95;
+  color: #fef08a;
 }
 
 .wt-hot-btn.is-selected {
@@ -563,6 +767,45 @@
   opacity: 0.42;
 }
 
+/* Backdrop 16:9 do Editor Offline (fora de sala) */
+.wt-offline-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: rgba(6, 9, 20, 0.92);
+}
+
+.wt-offline-stage {
+  position: relative;
+  width: min(98vw, calc(92dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-height: 92dvh;
+  background:
+    linear-gradient(180deg, rgba(16, 26, 56, 0.96), rgba(8, 13, 28, 0.98));
+  border: 3px solid var(--ouro, #f5c84c);
+  box-shadow: 6px 6px 0 var(--contorno, #080b14);
+  overflow: hidden;
+}
+
+.wt-offline-watermark {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 3px 8px;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  color: rgba(104, 225, 253, 0.55);
+  background: rgba(8, 11, 20, 0.72);
+  border: 1px solid var(--borda, #34447d);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 @media (max-height: 430px) {
   .wt-stick-base {
     width: 108px;
@@ -580,5 +823,9 @@
   .wt-wheel-btn {
     min-width: 30px;
     min-height: 30px;
+  }
+  .wt-editor-dock {
+    padding: 4px 6px;
+    gap: 3px;
   }
 }

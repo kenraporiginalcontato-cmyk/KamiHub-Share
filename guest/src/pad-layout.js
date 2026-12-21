@@ -1,9 +1,52 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=153';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=160';
 
-export const PRESETS = { full: 'Completo', gba: 'GBA', ps2: 'PS2', fight: 'Luta' };
+export const PRESETS = {
+  full: 'Completo',
+  gba: 'GBA',
+  ps2: 'PS2',
+  fight: 'Luta',
+  'tps-re5': 'TPS / RE5',
+  fight6: 'Luta 6 Botões',
+  racing: 'Corrida',
+  platform: 'Plataforma',
+  rpg: 'RPG / Turnos',
+};
+
+export const PRESET_GALLERY = Object.freeze([
+  Object.freeze({ id: 'full', label: 'Completo', icon: '🎮', hint: 'Todos os botões Xbox' }),
+  Object.freeze({ id: 'ps2', label: 'PS2', icon: '△', hint: 'Estilo DualShock' }),
+  Object.freeze({ id: 'gba', label: 'GBA', icon: '👾', hint: 'D-Pad + A/B + L/R' }),
+  Object.freeze({ id: 'fight', label: 'Luta', icon: '🥊', hint: 'Clássico 4+2 botões' }),
+  Object.freeze({ id: 'tps-re5', label: 'TPS / RE5', icon: '🧟', hint: '2 sticks + L2/R2 grandes' }),
+  Object.freeze({ id: 'fight6', label: 'Luta 6 Botões', icon: '🥋', hint: 'Arcade 2×3 + D-Pad amplo' }),
+  Object.freeze({ id: 'racing', label: 'Corrida', icon: '🏎', hint: 'Stick amplo + pedais L2/R2' }),
+  Object.freeze({ id: 'platform', label: 'Plataforma', icon: '🍄', hint: 'D-Pad + A/X destacados' }),
+  Object.freeze({ id: 'rpg', label: 'RPG / Turnos', icon: '⚔', hint: 'D-Pad + A/B/X/Y limpo' }),
+]);
+
 export const PROFILE_STORE = 'kamihub.guest.touch.v1';
+
+// Mapeamento padrão da Camada Extra (FN). Chaves e valores usam os IDs canônicos do pad.
+export const DEFAULT_FN_MAP = Object.freeze({
+  a: 'r3',
+  b: 'l3',
+  x: 'back',
+  y: 'start',
+  lb: 'lt',
+  rb: 'rt',
+});
+
+const FN_ALIASES = Object.freeze({
+  select: 'back',
+  l1: 'lb',
+  r1: 'rb',
+  l2: 'lt',
+  r2: 'rt',
+});
+
+export const GHOST_SECONDARY_IDS = Object.freeze(['back', 'start', 'l3', 'r3', 'fn']);
 
 // Grupos lógicos de botões para mover, redimensionar e alinhar em conjunto no Editor.
 export const PAD_GROUPS = Object.freeze({
@@ -123,15 +166,17 @@ export const BUTTONS = {
 export const STICKS = { ls: 'Analógico esquerdo', rs: 'Analógico direito', dpad: 'Direcional' };
 const ps2 = { a: '×', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' };
 const gba = { lb: 'L', rb: 'R' };
-const controlLabels = { ls: 'E', rs: 'D', dpad: 'D-pad' };
+const controlLabels = { ls: 'E', rs: 'D', dpad: 'D-pad', fn: 'FN' };
 
 export function faceLabel(preset, action) {
+  if (action === 'fn') return 'FN';
   if (action.startsWith('ls_') || action.startsWith('rs_')) return ACTIONS[action];
   const custom = preset === 'ps2' ? ps2 : preset === 'gba' ? gba : {};
   return custom[action] || BUTTONS[action] || controlLabels[action];
 }
 
 export function controlName(preset, action) {
+  if (action === 'fn') return 'Camada FN';
   if (STICKS[action]) return STICKS[action];
   for (const [id, name] of Object.entries({ ls: 'Analógico E', rs: 'Analógico D', dpad: 'Direcional' })) {
     if (action.startsWith(id + '_')) return name + ' ' + BUTTONS[action.replace(id, 'dpad')];
@@ -155,7 +200,11 @@ const defaults = {
   rt: [94, 11, 88, 9], rb: [83, 11, 67, 9],
   l3: [10, 87, 14, 91], r3: [90, 87, 86, 91],
   back: [44, 85, 38, 91], start: [56, 85, 62, 91],
+  fn: [50, 12, 50, 9],
 };
+
+export const CONTROLS = Object.freeze(Object.keys(defaults));
+
 const gbaLayout = {
   dpad: [15, 61, 21, 49], a: [90, 51, 86, 43], b: [80, 65, 66, 56],
   lb: [9, 16, 15, 12], rb: [91, 16, 85, 12],
@@ -167,29 +216,202 @@ const fightLayout = {
   rb: [93, 40, 90, 23], rt: [93, 63, 90, 70],
   lb: [7, 14, 12, 10], lt: [19, 14, 33, 10],
 };
+const tpsRe5Layout = {
+  ls: [10, 49, 20, 36], rs: [71, 75, 79, 71], dpad: [28, 76, 20, 71],
+  a: [89, 64, 79, 50], b: [96, 48, 93, 37],
+  x: [82, 48, 65, 37], y: [89, 32, 79, 24],
+  lt: [7, 11, 13, 9], lb: [21, 11, 36, 9],
+  rt: [93, 11, 87, 9], rb: [79, 11, 64, 9],
+  l3: [10, 88, 14, 92], r3: [90, 88, 86, 92],
+  back: [44, 86, 38, 92], start: [56, 86, 62, 92],
+};
+const fight6Layout = {
+  dpad: [14, 58, 22, 54],
+  x: [71, 45, 56, 40], y: [81, 41, 72, 36], rb: [93, 37, 90, 32],
+  a: [71, 69, 56, 60], b: [81, 65, 72, 56], rt: [93, 61, 90, 52],
+  lt: [7, 12, 13, 10], lb: [20, 12, 34, 10],
+  back: [42, 86, 37, 90], start: [55, 86, 63, 90],
+};
+const racingLayout = {
+  ls: [15, 58, 24, 56],
+  rt: [90, 66, 84, 64], lt: [73, 68, 59, 66],
+  a: [89, 36, 86, 34], b: [76, 39, 68, 37],
+  lb: [10, 14, 16, 12], rb: [90, 14, 84, 12],
+  back: [42, 87, 37, 90], start: [56, 87, 63, 90],
+};
+const platformLayout = {
+  dpad: [15, 58, 22, 54],
+  a: [88, 66, 80, 58], x: [76, 50, 62, 44],
+  b: [95, 48, 93, 42], y: [86, 32, 78, 28],
+  lt: [7, 12, 13, 10], lb: [20, 12, 34, 10],
+  rb: [80, 12, 66, 10], rt: [93, 12, 87, 10],
+  back: [43, 86, 37, 90], start: [56, 86, 63, 90],
+};
+const rpgLayout = {
+  dpad: [16, 58, 22, 52],
+  a: [88, 66, 80, 56], b: [95, 49, 93, 41],
+  x: [80, 49, 66, 41], y: [88, 32, 80, 26],
+  lb: [11, 15, 16, 12], rb: [89, 15, 84, 12],
+  back: [42, 85, 37, 90], start: [58, 85, 63, 90],
+};
+
+const PRESET_SPECS = {
+  gba: {
+    extra: gbaLayout,
+    hidden: id => !(id in gbaLayout) && !['start', 'back'].includes(id),
+    scale: id => (['a', 'b', 'dpad'].includes(id) ? 125 : 100),
+  },
+  fight: {
+    extra: fightLayout,
+    hidden: id => ['rs', 'l3', 'r3', 'fn'].includes(id),
+    scale: () => 100,
+  },
+  'tps-re5': {
+    extra: tpsRe5Layout,
+    hidden: id => id === 'fn',
+    scale: id => (['lt', 'rt'].includes(id) ? 115 : ['ls', 'rs'].includes(id) ? 105 : 100),
+  },
+  fight6: {
+    extra: fight6Layout,
+    hidden: id => ['ls', 'rs', 'l3', 'r3', 'fn'].includes(id),
+    scale: id => (id === 'dpad' ? 120 : ['a', 'b', 'x', 'y'].includes(id) ? 105 : 100),
+  },
+  racing: {
+    extra: racingLayout,
+    hidden: id => ['rs', 'dpad', 'x', 'y', 'l3', 'r3', 'fn'].includes(id),
+    scale: id => (id === 'rt' ? 130 : id === 'lt' ? 125 : id === 'ls' ? 120 : 100),
+  },
+  platform: {
+    extra: platformLayout,
+    hidden: id => ['ls', 'rs', 'l3', 'r3', 'fn'].includes(id),
+    scale: id => (['dpad', 'a', 'x'].includes(id) ? 118 : 100),
+  },
+  rpg: {
+    extra: rpgLayout,
+    hidden: id => ['ls', 'rs', 'lt', 'rt', 'l3', 'r3', 'fn'].includes(id),
+    scale: id => (id === 'dpad' ? 120 : id === 'a' ? 110 : 100),
+  },
+};
+
+export function normalizeFnMap(raw) {
+  const out = { ...DEFAULT_FN_MAP };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [rawKey, rawTarget] of Object.entries(raw)) {
+    const key = FN_ALIASES[rawKey] || rawKey;
+    const target = FN_ALIASES[rawTarget] || rawTarget;
+    if (Object.hasOwn(ACTIONS, key) && Object.hasOwn(ACTIONS, target)) {
+      out[key] = target;
+    }
+  }
+  return out;
+}
+
+export function resolveFnAction(baseAction, fnMap = DEFAULT_FN_MAP) {
+  if (typeof baseAction !== 'string') return baseAction;
+  const key = FN_ALIASES[baseAction] || baseAction;
+  const mapped = fnMap && typeof fnMap === 'object' ? (fnMap[key] || fnMap[baseAction]) : null;
+  const target = mapped ? (FN_ALIASES[mapped] || mapped) : null;
+  return target && Object.hasOwn(ACTIONS, target) ? target : baseAction;
+}
 
 export function createProfile(preset) {
-  const extra = preset === 'gba' ? gbaLayout : preset === 'fight' ? fightLayout : {};
+  const spec = PRESET_SPECS[preset];
+  const extra = spec ? spec.extra : {};
   const items = {};
   for (const [id, fallback] of Object.entries(defaults)) {
     const [x, y, px, py] = extra[id] || fallback;
-    const hiddenGba = preset === 'gba' && !(id in extra) && !['start', 'back'].includes(id);
-    const hiddenFight = preset === 'fight' && ['rs', 'l3', 'r3'].includes(id);
+    const hidden = spec ? spec.hidden(id) : id === 'fn';
     items[id] = {
-      action: id, shown: !hiddenGba && !hiddenFight,
-      wide: { x, y }, tall: { x: px, y: py },
-      scale: preset === 'gba' && ['a', 'b', 'dpad'].includes(id) ? 125 : 100,
+      action: id,
+      shown: !hidden,
+      wide: { x, y },
+      tall: { x: px, y: py },
+      scale: spec ? spec.scale(id) : 100,
       opacity: 76,
     };
-    if (STICKS[id]) Object.assign(items[id], { deadzone: 12, gain: 100, flipY: false });
+    if (STICKS[id]) Object.assign(items[id], { deadzone: 12, gain: 100, flipX: false, flipY: false });
   }
-  return { preset, name: PRESETS[preset], touch: true, kind: preset === 'ps2' ? 'ds4' : 'xbox360', items };
+  return {
+    preset,
+    name: PRESETS[preset],
+    touch: true,
+    kind: preset === 'ps2' ? 'ds4' : 'xbox360',
+    floatingLeftStick: false,
+    autoWalkEnabled: true,
+    ghostFade: false,
+    fnMap: { ...DEFAULT_FN_MAP },
+    items,
+  };
 }
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const number = (value, fallback, min, max) => Number.isFinite(value) ? clamp(value, min, max) : fallback;
 export const profileName = value => typeof value === 'string'
   ? value.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 26) : '';
+
+const roundCoord = value => Math.round(value * 10000) / 10000;
+
+/**
+ * Espelha horizontalmente um layout de controle touch para canhotos (ou reverte para destros),
+ * preservando a orientação natural do diamante A/B/X/Y (X à esquerda, B à direita, Y em cima, A embaixo)
+ * em torno do novo centro espelhado do grupo `face`.
+ * Função pura: não altera o objeto original e suporta coordenadas `0..1` ou `0..100` (`wide`/`tall` ou plano).
+ */
+export function mirrorTouchLayout(layout) {
+  if (!layout || typeof layout !== 'object') return layout;
+  const clone = JSON.parse(JSON.stringify(layout));
+  const map = clone.items && typeof clone.items === 'object' ? clone.items : clone;
+  const entries = Object.entries(map).filter(([, v]) => v && typeof v === 'object');
+  if (!entries.length) return clone;
+
+  const hasOrientations = entries.some(([, v]) =>
+    (v.wide && Number.isFinite(v.wide.x)) || (v.tall && Number.isFinite(v.tall.x)));
+
+  const planes = hasOrientations ? ['wide', 'tall'] : [null];
+  for (const plane of planes) {
+    const getPos = entry => (plane ? entry?.[plane] : entry);
+    const coords = entries
+      .map(([id, item]) => ({ id, item, pos: getPos(item) }))
+      .filter(({ pos }) => pos && Number.isFinite(pos.x));
+    if (!coords.length) continue;
+
+    // Detecta automaticamente se as coordenadas estão em 0..1 ou em 0..100.
+    const maxVal = Math.max(...coords.map(({ pos }) => Math.abs(pos.x)));
+    const scale = maxVal <= 1 ? 1 : 100;
+
+    // Guarda posições originais antes de espelhar.
+    const origX = new Map(coords.map(({ id, pos }) => [id, pos.x]));
+
+    for (const { pos } of coords) {
+      pos.x = roundCoord(clamp(scale - pos.x, 0, scale));
+    }
+
+    // Preserva a geometria relativa do diamante A/B/X/Y em torno do novo centro espelhado.
+    const faceAll = ['a', 'b', 'x', 'y']
+      .map(id => coords.find(c => c.id === id))
+      .filter(Boolean);
+    const faceRef = faceAll.some(c => typeof c.item.shown === 'boolean')
+      ? faceAll.filter(c => c.item.shown)
+      : faceAll;
+    const faceTargets = faceAll.length >= 2 ? faceAll : faceRef;
+
+    if (faceRef.length >= 2) {
+      const origCx = faceRef.reduce((sum, c) => sum + origX.get(c.id), 0) / faceRef.length;
+      const newCx = scale - origCx;
+      let shift = 0;
+      const desired = faceTargets.map(c => ({ c, x: newCx + (origX.get(c.id) - origCx) }));
+      const minX = Math.min(...desired.map(d => d.x));
+      const maxX = Math.max(...desired.map(d => d.x));
+      if (minX < 0) shift = -minX;
+      else if (maxX > scale) shift = scale - maxX;
+      for (const { c, x } of desired) {
+        c.pos.x = roundCoord(clamp(x + shift, 0, scale));
+      }
+    }
+  }
+
+  return clone;
+}
 
 export function loadProfiles(data) {
   const profiles = {};
@@ -202,11 +424,19 @@ export function loadProfiles(data) {
     if (id !== preset) profile.name = profileName(input.name) || 'Meu jogo';
     profile.touch = input?.touch !== false;
     if (['xbox360', 'ds4'].includes(input?.kind)) profile.kind = input.kind;
+    profile.floatingLeftStick = input?.floatingLeftStick === true;
+    profile.autoWalkEnabled = input?.autoWalkEnabled !== false;
+    profile.ghostFade = input?.ghostFade === true;
+    profile.fnMap = normalizeFnMap(input?.fnMap);
     for (const [key, item] of Object.entries(profile.items)) {
       const source = input?.items?.[key];
       if (!source) continue;
-      const targets = STICKS[key] ? STICKS : ACTIONS;
-      if (typeof source.action === 'string' && Object.hasOwn(targets, source.action)) item.action = source.action;
+      if (key === 'fn') {
+        item.action = 'fn';
+      } else {
+        const targets = STICKS[key] ? STICKS : ACTIONS;
+        if (typeof source.action === 'string' && Object.hasOwn(targets, source.action)) item.action = source.action;
+      }
       if (typeof source.shown === 'boolean') item.shown = source.shown;
       item.scale = number(source.scale, item.scale, 60, 180);
       item.opacity = number(source.opacity, item.opacity, 15, 100);
@@ -216,6 +446,7 @@ export function loadProfiles(data) {
       if (STICKS[key]) {
         item.deadzone = number(source.deadzone, item.deadzone, 0, 45);
         item.gain = number(source.gain, item.gain, 50, 175);
+        item.flipX = source.flipX === true;
         item.flipY = source.flipY === true;
       }
     }
@@ -231,7 +462,7 @@ export function controlBox(id, item, orientation, width, height) {
   const unit = Math.min(width / (tall ? 9.7 : 16), height / (tall ? 9.6 : 7.4), 86);
   const size = unit * item.scale / 100;
   const stick = Boolean(STICKS[id]);
-  const horizontal = ['lt', 'rt', 'lb', 'rb', 'back', 'start'].includes(id);
+  const horizontal = ['lt', 'rt', 'lb', 'rb', 'back', 'start', 'fn'].includes(id);
   const w = Math.min(width, size * (stick ? 2.68 : horizontal ? 1.68 : 1.1));
   const h = Math.min(height, size * (stick ? 2.68 : horizontal ? 0.96 : 1.1));
   const x = clamp(width * item[orientation].x / 100, w / 2, width - w / 2);
@@ -244,13 +475,17 @@ export function stickMotion(item, dx, dy) {
   const deadzone = item.deadzone / 100;
   if (length <= deadzone) return { x: 0, y: 0 };
   const factor = clamp((length - deadzone) / (1 - deadzone) * item.gain / 100, 0, 1) / length;
-  return { x: dx * factor, y: (item.flipY ? dy : -dy) * factor };
+  return {
+    x: (item.flipX ? -dx : dx) * factor,
+    y: (item.flipY ? dy : -dy) * factor,
+  };
 }
 
 export function touchesToState(touches) {
   const pressed = new Set();
   const axes = [];
   for (const { action, x, y } of touches) {
+    if (action === 'fn') continue;
     if (action === 'dpad') {
       // Habilita movimentos diagonais com um dedo.
       if (Math.abs(x) > .26) pressed.add(x > 0 ? 'dpad_right' : 'dpad_left');

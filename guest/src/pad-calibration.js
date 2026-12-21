@@ -1,4 +1,4 @@
-import { sanitizeGamepadState } from './pad-mapping.js?v=153';
+import { sanitizeGamepadState } from './pad-mapping.js?v=160';
 
 // Leituras em unidades XInput para que a Web Gamepad API e o daemon usem a mesma curva.
 const AXES = ['lx', 'ly', 'rx', 'ry'];
@@ -111,16 +111,28 @@ export function autoCalibration() {
     released ??= now;
     run.progress = Math.min(100, Math.round((now - released) * 100 / RELEASE_MS));
     if (now - released < RELEASE_MS) return;
+    const leftDz = round3(clamp(leftZone / 100, 0, 0.45));
+    const rightDz = round3(clamp(rightZone / 100, 0, 0.45));
     run.result = {
       ...idleProfile,
       leftGain: gain(Math.min(...confirmed.slice(0, 4)), leftZone),
       rightGain: gain(Math.min(...confirmed.slice(4, 8)), rightZone),
       triggerGain: gain(Math.min(...confirmed.slice(8)), triggerZone),
+      leftDeadzoneX: leftDz,
+      leftDeadzoneY: leftDz,
+      rightDeadzoneX: rightDz,
+      rightDeadzoneY: rightDz,
+      leftOuter: 1,
+      rightOuter: 1,
     };
     run.phase = 'done';
   }
   return run;
 }
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const round3 = value => Math.round(value * 1000) / 1000;
+const round2 = value => Math.round(value * 100) / 100;
 
 export const controls = [
   ['leftZone', 'Zona morta · esquerdo', 0, 50, 10],
@@ -131,13 +143,45 @@ export const controls = [
   ['triggerGain', 'Sensibilidade de LT e RT', 25, 200, 100],
 ];
 
+// Sliders cirúrgicos anti-drift (em frações normalizadas 0..0.45 e 0.65..1.00).
+export const SURGICAL_CONTROLS = Object.freeze([
+  Object.freeze({ key: 'leftDeadzoneX', label: 'Zona morta Esq. X', min: 0, max: 45, fallback: 10, scale: 100, unit: '%' }),
+  Object.freeze({ key: 'leftDeadzoneY', label: 'Zona morta Esq. Y', min: 0, max: 45, fallback: 10, scale: 100, unit: '%' }),
+  Object.freeze({ key: 'leftOuter', label: 'Booster alcance Esq. (Outer)', min: 65, max: 100, fallback: 100, scale: 100, unit: '%' }),
+  Object.freeze({ key: 'rightDeadzoneX', label: 'Zona morta Dir. X', min: 0, max: 45, fallback: 10, scale: 100, unit: '%' }),
+  Object.freeze({ key: 'rightDeadzoneY', label: 'Zona morta Dir. Y', min: 0, max: 45, fallback: 10, scale: 100, unit: '%' }),
+  Object.freeze({ key: 'rightOuter', label: 'Booster alcance Dir. (Outer)', min: 65, max: 100, fallback: 100, scale: 100, unit: '%' }),
+]);
+
 export function normalizeSettings(value) {
+  const src = value && typeof value === 'object' ? value : {};
   const profile = {};
   for (const [key, , min, max, fallback] of controls) {
-    const number = value?.[key];
+    let number = src[key];
+    // Retrocompatibilidade com formato leftDeadzone / rightDeadzone (0..0.45).
+    if (!Number.isFinite(number) && key === 'leftZone' && Number.isFinite(src.leftDeadzone)) {
+      number = src.leftDeadzone * 100;
+    } else if (!Number.isFinite(number) && key === 'rightZone' && Number.isFinite(src.rightDeadzone)) {
+      number = src.rightDeadzone * 100;
+    }
     profile[key] = Number.isFinite(number) ? Math.max(min, Math.min(max, Math.round(number))) : fallback;
   }
-  const center = value?.center;
+
+  const leftBaseDz = Number.isFinite(src.leftDeadzone)
+    ? clamp(src.leftDeadzone, 0, 0.45)
+    : clamp(profile.leftZone / 100, 0, 0.45);
+  const rightBaseDz = Number.isFinite(src.rightDeadzone)
+    ? clamp(src.rightDeadzone, 0, 0.45)
+    : clamp(profile.rightZone / 100, 0, 0.45);
+
+  profile.leftDeadzoneX = round3(Number.isFinite(src.leftDeadzoneX) ? clamp(src.leftDeadzoneX, 0, 0.45) : leftBaseDz);
+  profile.leftDeadzoneY = round3(Number.isFinite(src.leftDeadzoneY) ? clamp(src.leftDeadzoneY, 0, 0.45) : leftBaseDz);
+  profile.rightDeadzoneX = round3(Number.isFinite(src.rightDeadzoneX) ? clamp(src.rightDeadzoneX, 0, 0.45) : rightBaseDz);
+  profile.rightDeadzoneY = round3(Number.isFinite(src.rightDeadzoneY) ? clamp(src.rightDeadzoneY, 0, 0.45) : rightBaseDz);
+  profile.leftOuter = round2(Number.isFinite(src.leftOuter) ? clamp(src.leftOuter, 0.65, 1.0) : 1.0);
+  profile.rightOuter = round2(Number.isFinite(src.rightOuter) ? clamp(src.rightOuter, 0.65, 1.0) : 1.0);
+
+  const center = src.center;
   const axes = ['lx', 'ly', 'rx', 'ry'];
   if (axes.every(k => Number.isInteger(center?.[k]) && Math.abs(center[k]) <= 8192)) {
     profile.center = Object.fromEntries(axes.map(k => [k, center[k]]));
@@ -145,36 +189,66 @@ export function normalizeSettings(value) {
   return profile;
 }
 
+export const normalizeCalibration = normalizeSettings;
+
 export function webPadKey(pad) {
   return `web:${pad.index}:${(pad.id || 'Gamepad').slice(0, 120)}`;
 }
 
-function response(value, zone, gain) {
-  const fraction = Math.max(0, value - zone / 100) / (1 - zone / 100);
-  return Math.min(1, fraction * gain / 100);
+function response(value, zone, gainPct) {
+  const fraction = Math.max(0, value - zone / 100) / Math.max(0.05, 1 - zone / 100);
+  return Math.min(1, fraction * gainPct / 100);
 }
 
-// Zona morta radial preserva a direção mesmo perto da diagonal.
-function tuneStick(state, x, y, zone, gain) {
-  const radius = Math.hypot(state[x], state[y]);
-  if (!radius) return;
-  const scale = response(radius / 32767, zone, gain) * 32767 / radius;
-  state[x] = Math.round(state[x] * scale) || 0;
-  state[y] = Math.round(state[y] * scale) || 0;
+// Zona morta radial (quando X==Y) ou elíptica/axial independente X/Y + Booster de Alcance (Outer).
+function tuneStick(state, xKey, yKey, zone, gainPct, dzX, dzY, outer = 1) {
+  const nx = state[xKey] / 32767;
+  const ny = state[yKey] / 32767;
+  const effDzX = Number.isFinite(dzX) ? clamp(dzX, 0, 0.45) : clamp(zone / 100, 0, 0.45);
+  const effDzY = Number.isFinite(dzY) ? clamp(dzY, 0, 0.45) : clamp(zone / 100, 0, 0.45);
+  const effOuter = Number.isFinite(outer) ? clamp(outer, 0.65, 1.0) : 1.0;
+
+  // Caso simétrico: usa zona morta radial pura para preservar perfeitamente a direção diagonal.
+  if (Math.abs(effDzX - effDzY) < 1e-6) {
+    const radius = Math.hypot(nx, ny);
+    if (!radius) return;
+    const span = Math.max(0.05, effOuter - effDzX);
+    const mag = Math.min(1, (Math.max(0, radius - effDzX) / span) * (gainPct / 100));
+    const scale = (mag * 32767) / radius;
+    state[xKey] = Math.round(nx * scale) || 0;
+    state[yKey] = Math.round(ny * scale) || 0;
+    return;
+  }
+
+  // Caso cirúrgico assimétrico X/Y: elimina drift em um único eixo sem perder precisão no outro.
+  const spanX = Math.max(0.05, effOuter - effDzX);
+  const spanY = Math.max(0.05, effOuter - effDzY);
+  let outX = Math.abs(nx) <= effDzX ? 0 : Math.sign(nx) * ((Math.abs(nx) - effDzX) / spanX) * (gainPct / 100);
+  let outY = Math.abs(ny) <= effDzY ? 0 : Math.sign(ny) * ((Math.abs(ny) - effDzY) / spanY) * (gainPct / 100);
+  const mag = Math.hypot(outX, outY);
+  if (mag > 1) {
+    outX /= mag;
+    outY /= mag;
+  }
+  state[xKey] = Math.round(clamp(outX, -1, 1) * 32767) || 0;
+  state[yKey] = Math.round(clamp(outY, -1, 1) * 32767) || 0;
 }
 
 export function tunePad(raw, key, settings) {
   const state = sanitizeGamepadState(raw);
   if (settings) {
-    if (settings.center) {
+    const norm = settings.leftDeadzoneX !== undefined && settings.leftOuter !== undefined
+      ? settings
+      : normalizeSettings(settings);
+    if (norm.center) {
       for (const axis of ['lx', 'ly', 'rx', 'ry']) {
-        state[axis] = centeredAxis(state[axis], settings.center[axis]);
+        state[axis] = centeredAxis(state[axis], norm.center[axis]);
       }
     }
-    tuneStick(state, 'lx', 'ly', settings.leftZone, settings.leftGain);
-    tuneStick(state, 'rx', 'ry', settings.rightZone, settings.rightGain);
-    state.lt = Math.round(255 * response(state.lt / 255, settings.triggerZone, settings.triggerGain));
-    state.rt = Math.round(255 * response(state.rt / 255, settings.triggerZone, settings.triggerGain));
+    tuneStick(state, 'lx', 'ly', norm.leftZone, norm.leftGain, norm.leftDeadzoneX, norm.leftDeadzoneY, norm.leftOuter);
+    tuneStick(state, 'rx', 'ry', norm.rightZone, norm.rightGain, norm.rightDeadzoneX, norm.rightDeadzoneY, norm.rightOuter);
+    state.lt = Math.round(255 * response(state.lt / 255, norm.triggerZone, norm.triggerGain));
+    state.rt = Math.round(255 * response(state.rt / 255, norm.triggerZone, norm.triggerGain));
   } else if (key?.startsWith('web:')) {
     // Preserva os limites do cliente anterior para controles sem perfil.
     for (const axis of ['lx', 'ly', 'rx', 'ry']) if (Math.abs(state[axis]) < 4915) state[axis] = 0;
@@ -182,4 +256,185 @@ export function tunePad(raw, key, settings) {
     if (state.rt <= 20) state.rt = 0;
   }
   return state;
+}
+
+export function applyCalibration(raw, keyOrSettings, maybeSettings) {
+  if (keyOrSettings && typeof keyOrSettings === 'object' && maybeSettings === undefined) {
+    return tunePad(raw, null, normalizeSettings(keyOrSettings));
+  }
+  return tunePad(raw, keyOrSettings, maybeSettings ? normalizeSettings(maybeSettings) : null);
+}
+
+/**
+ * Analisa amostras coletadas em repouso (~2 s) e sugere calibração cirúrgica anti-drift:
+ * centro compensado + zonas mortas X/Y independentes para cada analógico.
+ * Aceita amostras em escala XInput (`-32768..32767`) ou normalizada (`-1..1`).
+ */
+export function suggestDriftCalibration(samples) {
+  if (!Array.isArray(samples) || samples.length < 3) return null;
+  const valid = samples.filter(s => s && typeof s === 'object' &&
+    AXES.every(k => Number.isFinite(Number(s[k]))));
+  if (valid.length < 3) return null;
+
+  let maxAbs = 0;
+  for (const s of valid) {
+    for (const k of AXES) maxAbs = Math.max(maxAbs, Math.abs(Number(s[k])));
+  }
+  const normalizedInput = maxAbs <= 1.5;
+  const toXInput = v => (normalizedInput ? Math.round(clamp(Number(v), -1, 1) * 32767) : Math.round(clamp(Number(v), -32768, 32767)));
+
+  const xSamples = valid.map(s => ({
+    lx: toXInput(s.lx),
+    ly: toXInput(s.ly),
+    rx: toXInput(s.rx),
+    ry: toXInput(s.ry),
+  }));
+
+  const center = {};
+  for (const k of AXES) {
+    const avg = Math.round(xSamples.reduce((sum, s) => sum + s[k], 0) / xSamples.length);
+    center[k] = clamp(avg, -8192, 8192);
+  }
+
+  // Mede jitter residual pós-centralização e desvio bruto para sugerir zona morta X/Y cirúrgica.
+  const peakResidual = { lx: 0, ly: 0, rx: 0, ry: 0 };
+  const peakRaw = { lx: 0, ly: 0, rx: 0, ry: 0 };
+  for (const s of xSamples) {
+    for (const k of AXES) {
+      const residual = Math.abs(centeredAxis(s[k], center[k])) / 32767;
+      peakResidual[k] = Math.max(peakResidual[k], residual);
+      peakRaw[k] = Math.max(peakRaw[k], Math.abs(s[k]) / 32767);
+    }
+  }
+
+  const pickDz = residual => round3(clamp(Math.ceil((residual + 0.03) * 100) / 100, 0.04, 0.45));
+  const leftDeadzoneX = pickDz(peakResidual.lx);
+  const leftDeadzoneY = pickDz(peakResidual.ly);
+  const rightDeadzoneX = pickDz(peakResidual.rx);
+  const rightDeadzoneY = pickDz(peakResidual.ry);
+
+  const leftZone = Math.round(Math.max(leftDeadzoneX, leftDeadzoneY) * 100);
+  const rightZone = Math.round(Math.max(rightDeadzoneX, rightDeadzoneY) * 100);
+
+  return {
+    center,
+    leftZone,
+    rightZone,
+    leftDeadzoneX,
+    leftDeadzoneY,
+    rightDeadzoneX,
+    rightDeadzoneY,
+    leftOuter: 1,
+    rightOuter: 1,
+    driftPeak: {
+      lx: round3(peakRaw.lx),
+      ly: round3(peakRaw.ly),
+      rx: round3(peakRaw.rx),
+      ry: round3(peakRaw.ry),
+    },
+  };
+}
+
+/**
+ * Desenha visualização 2D 16-bit comparando ponto bruto vs ponto calibrado + Zona Morta X/Y + Booster Outer.
+ */
+export function drawStickCalibrationPreview(canvas, rawStick, calStick, opts = {}) {
+  if (!canvas?.getContext) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h / 2);
+  const r = Math.min(cx, cy) - 10;
+
+  const dzX = clamp(Number(opts.dzX) || 0, 0, 0.45);
+  const dzY = clamp(Number(opts.dzY) || 0, 0, 0.45);
+  const outer = clamp(Number(opts.outer) || 1, 0.65, 1.0);
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0c1329';
+  ctx.fillRect(0, 0, w, h);
+
+  // Moldura e eixos de referência
+  ctx.strokeStyle = '#263460';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, 6);
+  ctx.lineTo(cx, h - 6);
+  ctx.moveTo(6, cy);
+  ctx.lineTo(w - 6, cy);
+  ctx.stroke();
+
+  // Círculo limite 100%
+  ctx.strokeStyle = '#3d5191';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Círculo do Booster de Alcance (Outer)
+  if (outer < 0.999) {
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = '#f5c84c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * outer, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Área da Zona Morta X/Y
+  ctx.fillStyle = 'rgba(255, 93, 115, 0.22)';
+  ctx.strokeStyle = 'rgba(255, 93, 115, 0.78)';
+  ctx.lineWidth = 1.5;
+  if (Math.abs(dzX - dzY) < 1e-6) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * dzX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    const dxPx = r * dzX;
+    const dyPx = r * dzY;
+    ctx.fillRect(cx - dxPx, cy - dyPx, dxPx * 2, dyPx * 2);
+    ctx.strokeRect(cx - dxPx, cy - dyPx, dxPx * 2, dyPx * 2);
+  }
+
+  // Ponto bruto (vermelho/coral)
+  const rawX = clamp((Number(rawStick?.x) || 0) / 32767, -1, 1);
+  const rawY = clamp((Number(rawStick?.y) || 0) / 32767, -1, 1);
+  const rxPx = cx + rawX * r;
+  const ryPx = cy - rawY * r;
+  ctx.strokeStyle = 'rgba(255, 110, 128, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(rxPx, ryPx);
+  ctx.stroke();
+  ctx.fillStyle = '#ff6e80';
+  ctx.fillRect(Math.round(rxPx - 3), Math.round(ryPx - 3), 6, 6);
+
+  // Ponto calibrado (ciano brilhante 16-bit)
+  const calX = clamp((Number(calStick?.x) || 0) / 32767, -1, 1);
+  const calY = clamp((Number(calStick?.y) || 0) / 32767, -1, 1);
+  const kxPx = cx + calX * r;
+  const kyPx = cy - calY * r;
+  ctx.strokeStyle = '#68e1fd';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(kxPx, kyPx);
+  ctx.stroke();
+  ctx.fillStyle = '#68e1fd';
+  ctx.fillRect(Math.round(kxPx - 4), Math.round(kyPx - 4), 8, 8);
+  ctx.strokeStyle = '#080b14';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(Math.round(kxPx - 4), Math.round(kyPx - 4), 8, 8);
+
+  if (opts.label) {
+    ctx.fillStyle = '#f5c84c';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText(opts.label, 5, 12);
+  }
 }

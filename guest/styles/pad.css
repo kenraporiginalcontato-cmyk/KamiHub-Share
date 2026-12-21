@@ -136,10 +136,12 @@
   min-width: 0;
   min-height: 0;
   padding: 12px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+.pad-preview-col > .pad-preview { flex: 1 1 0; min-height: 0; }
+.pad-tool-row { flex-wrap: wrap; }
 .pad-tool-row .pad-input { flex: 0 1 152px; }
 .pad-tool-row .pad-btn { background: var(--painel-claro); }
 .pad-tip, .pad-readout { text-align: center; color: var(--ciano); margin: 0; }
@@ -357,4 +359,345 @@
   .pad-tool-row .pad-input { flex: 0 1 136px; }
   .pad-tool-row > .pad-btn, .pad-tool-row .pad-input { padding-inline: 6px; font-size: 17px; }
   .pad-btn, .pad-input { min-height: 35px; }
+}
+
+/* ================= KamiHub v1.6.0 · Grupo B (16-bit Touch & Hardware) ================= */
+
+/* Feature #12: Galeria de Presets 1-Toque */
+.pad-preset-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 6px;
+  padding: 8px;
+  background: var(--painel);
+  border: 2px solid var(--contorno);
+  box-shadow: inset 0 0 0 1px var(--borda), 3px 3px 0 var(--contorno);
+  max-height: 172px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pad-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 2px solid var(--contorno);
+  border-radius: 0;
+  background: var(--noite);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--borda), 2px 2px 0 var(--contorno);
+  font: 17px/1.05 var(--fonte-texto);
+}
+.pad-preset-card[aria-pressed="true"] {
+  background: var(--painel-claro);
+  border-color: var(--ouro);
+  box-shadow: inset 0 -3px 0 var(--ouro), 2px 2px 0 var(--contorno);
+}
+.pad-preset-card:hover,
+.pad-preset-card:focus-visible { outline: 2px solid var(--luz-amarela); }
+.pad-preset-ico { font-size: 16px; line-height: 1; }
+.pad-preset-name { color: var(--luz-amarela); font-weight: 700; }
+.pad-preset-hint { font-size: 14px; color: var(--ciano); }
+
+/* Feature #18: Fundo Transparente no Editor ("👁 Ver Jogo") */
+.pad-editor.is-see-through::backdrop {
+  background: rgba(6, 10, 24, 0.08);
+}
+.pad-editor.is-see-through {
+  background: rgba(6, 10, 24, 0.08);
+  border-color: var(--ciano);
+  box-shadow: none;
+}
+.pad-editor.is-see-through .pad-touch {
+  background: rgba(6, 10, 24, 0.08);
+}
+.pad-editor.is-see-through .pad-preview .pad-layout-board {
+  background: transparent;
+  outline: 2px dashed rgba(104, 225, 253, 0.65);
+}
+.pad-editor.is-see-through .pad-head,
+.pad-editor.is-see-through .pad-foot,
+.pad-editor.is-see-through .pad-inspector {
+  background: rgba(12, 19, 41, 0.72);
+}
+
+/* Feature #7: Analógico Flutuante + Trava "Andar Sozinho" */
+.pad-float-zone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pad-key.is-floating-active .pad-face {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--ciano));
+}
+.pad-autowalk-pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  pointer-events: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 2px solid var(--contorno);
+  border-radius: 0;
+  background: rgba(12, 19, 41, 0.9);
+  color: var(--texto);
+  font: 18px/1 var(--fonte-texto);
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--ciano), 3px 3px 0 var(--contorno);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.pad-autowalk-pill.is-armed {
+  background: var(--ciano);
+  color: #0b1020;
+  font-weight: 700;
+}
+.pad-autowalk-pill.is-locked {
+  background: var(--ouro);
+  color: var(--sobre-ouro, #121628);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--ouro-escuro), 3px 3px 0 var(--contorno);
+}
+
+/* Feature #10: Tecla Camada Extra (FN) */
+.pad-fn-face {
+  display: grid;
+  place-items: center;
+}
+.pad-fn-badge {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: var(--painel);
+  border: 2px solid var(--contorno);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--ciano), 3px 3px 0 var(--contorno);
+  color: var(--ciano);
+  font-family: var(--fonte-texto);
+}
+.pad-fn-key {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1;
+}
+.pad-fn-mode {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--luz-amarela);
+}
+.pad-key-fn.is-fn-active .pad-fn-badge,
+.pad-key-fn.is-fn-locked .pad-fn-badge {
+  background: var(--ouro);
+  color: var(--sobre-ouro, #121628);
+  box-shadow: inset 0 -3px 0 var(--ouro-escuro), 2px 2px 0 var(--contorno);
+}
+.pad-key-fn.is-fn-active .pad-fn-mode,
+.pad-key-fn.is-fn-locked .pad-fn-mode {
+  color: var(--sobre-ouro, #121628);
+}
+.pad-fn-sub {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  z-index: 4;
+  padding: 1px 4px;
+  background: var(--ouro);
+  color: var(--sobre-ouro, #121628);
+  border: 2px solid var(--contorno);
+  border-radius: 0;
+  font: bold 12px/1 var(--fonte-texto), monospace;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 var(--contorno);
+}
+.pad-key.is-fn-mapped {
+  outline: 2px solid var(--ouro);
+  outline-offset: 2px;
+}
+.pad-fn-hint {
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--noite);
+  border: 2px solid var(--borda);
+  color: var(--ciano);
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+/* Feature #20: Modo Fantasma (Auto-Fade após 3500 ms, restaura em 0 ms) */
+.pad-hud .pad-hud-bar,
+.pad-hud .pad-key.is-ghost-secondary {
+  transition: none;
+}
+.pad-hud.is-ghost-idle .pad-hud-bar,
+.pad-hud.is-ghost-idle .pad-key.is-ghost-secondary {
+  opacity: 0.16;
+  transition: opacity 280ms linear;
+}
+.pad-hud.is-ghost-idle .pad-key.is-ghost-secondary.is-pressed {
+  opacity: 1;
+  transition: none;
+}
+
+/* Feature #21 + Extras no Inspetor */
+.pad-flip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.pad-profile-extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 2px solid var(--contorno);
+}
+.pad-profile-extras > .pad-label {
+  grid-column: 1 / -1;
+}
+@media (max-aspect-ratio: 111/100) {
+  .pad-profile-extras { grid-column: 1 / -1; }
+}
+
+/* Features #11 & #17: Turbo Contínuo (.is-turbo-latched) & Botão ⚡ QTE */
+.pt-mode-row {
+  margin-top: 2px;
+}
+.pt-mode-label {
+  font-size: 15px;
+  color: #b7c7eb;
+}
+.pt-pill.is-turbo-latched,
+.pt-chip.is-turbo-latched {
+  background: var(--ouro, #f5c84c);
+  color: #121628;
+  border-color: var(--luz-amarela, #ffe888);
+  box-shadow: inset 0 -3px 0 var(--ouro-escuro, #b98712), 2px 2px 0 var(--contorno, #080b14);
+}
+.pad-key.is-turbo-latched {
+  outline: 2px solid var(--ouro, #f5c84c);
+  outline-offset: 2px;
+}
+.pt-qte-section {
+  border-top: 1px solid var(--borda, #34447d);
+  padding-top: 6px;
+}
+.pt-qte-toggle {
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 15px;
+}
+.pt-qte-select {
+  width: 100%;
+  min-height: 34px;
+  font-size: 17px;
+  padding: 4px 8px;
+}
+.pt-qte-btn {
+  border-color: var(--ouro, #f5c84c);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+}
+.pt-qte-btn .pt-combo-tag {
+  color: var(--ouro, #f5c84c);
+}
+.pt-qte-btn.is-qte-active {
+  background: #ff5d73;
+  border-color: var(--luz-amarela, #ffe888);
+}
+
+/* Features #3, #8, #22: Teclado+Mouse, Assistente 15s e Calibrador 2D no pad-devices */
+.kh-mouse-box,
+.kh-wizard {
+  padding: 10px;
+  background: var(--noite);
+  border: 2px solid var(--contorno);
+  box-shadow: inset 0 0 0 1px var(--borda), 3px 3px 0 var(--contorno);
+  display: grid;
+  gap: 8px;
+}
+.kh-mouse-head,
+.kh-mouse-controls,
+.kh-pad-tools,
+.kh-cal-actions,
+.kh-wizard-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.kh-tps-btn {
+  color: var(--luz-amarela);
+  border-color: var(--ouro);
+}
+.kh-mouse-sens {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 160px;
+}
+.kh-mouse-sens input {
+  flex: 1;
+  accent-color: var(--ouro);
+}
+.kh-mouse-sens output {
+  color: var(--luz-amarela);
+  min-width: 36px;
+}
+.kh-mouse-hint {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ciano);
+}
+.kh-wizard-step {
+  color: var(--luz-amarela);
+  font-size: 19px;
+}
+.kh-wizard-prog {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--ouro);
+}
+.kh-cal-canvases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.kh-cal-canvas {
+  width: 124px;
+  height: 124px;
+  border: 2px solid var(--contorno);
+  box-shadow: inset 0 0 0 1px var(--borda), 3px 3px 0 var(--contorno);
+  image-rendering: pixelated;
+  background: #0c1329;
+}
+.kh-cal-legend {
+  font-size: 15px;
+  color: var(--ciano);
+  flex: 1 1 180px;
+}
+.kh-surgical-slider {
+  color: var(--ciano);
+}
+
+/* Feature #19: Contêiner 16:9 para Editor Offline fora da sala */
+.pad-offline-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  background: transparent;
 }

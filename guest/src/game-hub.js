@@ -1,9 +1,16 @@
 // Os cartuchos 0 a 15 correspondem à folha compartilhada da forja.
 // Os nomes dos protocolos são independentes dos títulos exibidos no catálogo.
 const filters = [
-  ['all', 'Todos'], ['mini', 'Passar o Tempo'], ['party', 'Party & Criativos'],
+  ['all', 'Todos'], ['arcade', 'Mini-Arcade'], ['mini', 'Passar o Tempo'], ['party', 'Party & Criativos'],
   ['quiz', 'Quiz & Adivinhação'], ['coop', 'RPG & Co-op'],
 ];
+const ARCADE_GLYPHS = Object.freeze({
+  xadrez: '♟',
+  damas: '⛀',
+  ligue4: '🔴',
+  'pong-arcade': '🏓',
+  'velha-arcade': '✕',
+});
 const genres = [
   // engine, identificador de rede, filtro, título, explicação, nº de jogadores, cor
   ['party', 'telefone', 'party', 'Telefone Pixel', 'Passe de frase a desenho e veja a confusão.', '2–4', 'rose'],
@@ -22,6 +29,11 @@ const genres = [
   ['classic', 'guess', 'quiz', 'Adivinha pela imagem', 'Revele o título por trás dos pixels.', '1–4', 'aqua'],
   ['classic', 'gartic', 'party', 'Gartic clássico', 'Ilustre a palavra e peça a nota da Kami.', '1–4', 'jade'],
   ['classic', 'rpg', 'coop', 'Mini-RPG', 'Vote nos rumos de uma aventura de 5 min.', '1–4', 'amber'],
+  ['arcade', 'xadrez', 'arcade', 'Xadrez 16-bit', 'Regras completas P2P ou contra a IA da Kami.', '1–2', 'amber'],
+  ['arcade', 'damas', 'arcade', 'Damas 16-bit', 'Captura obrigatória, dama livre e IA da Kami.', '1–2', 'rose'],
+  ['arcade', 'ligue4', 'arcade', 'Ligue 4', 'Alinhe 4 fichas em duelo P2P ou solo com a Kami.', '1–2', 'aqua'],
+  ['arcade', 'pong-arcade', 'arcade', 'Pong 60 FPS', 'PC × Celular a 60 FPS ou duelo contra a Kami.', '1–2', 'jade'],
+  ['arcade', 'velha-arcade', 'arcade', 'Velha P2P', 'Clássico 3×3 instantâneo com a sala ou a Kami.', '1–2', 'iris'],
 ];
 
 export const GAME_CATALOG = Object.freeze(genres.map(([engine, mode, category, title, description, players, color], icon) =>
@@ -32,7 +44,7 @@ export const PARTY_GAMES = Object.freeze(Object.fromEntries(
 ));
 
 export function catalogFor({desktop = true, filter = 'all'} = {}) {
-  return GAME_CATALOG.filter(g => (desktop || g.engine === 'party') && (filter === 'all' || g.category === filter));
+  return GAME_CATALOG.filter(g => (desktop || g.engine === 'party' || g.engine === 'arcade') && (filter === 'all' || g.category === filter));
 }
 
 function add(container, tag, cls, label) {
@@ -60,7 +72,7 @@ export function mountGameHub(parent, {desktop, host, onSelect}) {
       document.getElementById('kamibox-open')?.click();
     });
   }
-  for (const [id, label] of [['pet-race-open', '🏇 Corrida'], ['tier-list-open', '📊 Tier List']]) {
+  for (const [id, label] of [['mini-arcade-open', '🕹️ Mini-Arcade'], ['pet-race-open', '🏇 Corrida'], ['tier-list-open', '📊 Tier List']]) {
     if (document.getElementById(id)) {
       const btn = add(filtersBar, 'button', 'gh-kamibox', label);
       btn.type = 'button';
@@ -102,22 +114,38 @@ export function mountGameHub(parent, {desktop, host, onSelect}) {
     const {mode, engine, title, description, icon, color, players, reward} = game;
     const card = add(grid, 'button', 'gh-card');
     card.type = 'button';
-    card.dataset[engine === 'party' ? 'mode' : engine === 'mini' ? 'mini' : 'kamiGameMode'] = mode;
+    card.dataset[engine === 'party' ? 'mode' : engine === 'mini' ? 'mini' : engine === 'arcade' ? 'arcade' : 'kamiGameMode'] = mode;
     card.dataset.color = color;
     const tile = add(card, 'span', 'gh-tile');
     tile.setAttribute('aria-hidden', 'true');
-    const art = add(tile, 'span', 'gh-art');
-    art.style.backgroundPosition = (icon % 4) * 100 / 3 + '% ' + Math.floor(icon / 4) * 100 / 3 + '%';
+    if (engine === 'arcade') {
+      const glyph = add(tile, 'span', 'gh-arcade-glyph', ARCADE_GLYPHS[mode] || '🕹');
+      glyph.style.fontSize = '34px';
+      glyph.style.lineHeight = '1';
+      glyph.style.textShadow = '2px 2px 0 #080b14';
+    } else {
+      const art = add(tile, 'span', 'gh-art');
+      art.style.backgroundPosition = (icon % 4) * 100 / 3 + '% ' + Math.floor(icon / 4) * 100 / 3 + '%';
+    }
     const detail = add(card, 'span', 'gh-detail');
     add(detail, 'strong', 'gh-name', title);
     add(detail, 'span', 'gh-copy', description);
     const tags = add(detail, 'span', 'gh-tags');
     add(tags, 'span', 'gh-players', players + ' jog.');
     add(tags, 'span', 'gh-reward', '+' + reward + ' Kami Coins');
-    const canStart = host || engine === 'mini';
+    const canStart = host || engine === 'mini' || engine === 'arcade';
     card.title = canStart ? description : 'O anfitrião escolhe a partida.';
     card.onclick = () => {
       if (busy) return;
+      if (engine === 'arcade') {
+        parent.closest('dialog')?.close();
+        if (document.getElementById('mini-arcade-open')) {
+          window.dispatchEvent(new CustomEvent('kami-mini-arcade-open', { detail: { game: mode } }));
+        } else {
+          onSelect?.(game);
+        }
+        return;
+      }
       if (canStart) onSelect(game);
       else note.textContent = title + ' · ' + players + ' jogadores. Peça um convite ao anfitrião.';
     };

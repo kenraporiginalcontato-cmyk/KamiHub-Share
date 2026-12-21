@@ -1,0 +1,530 @@
+/* Feature #2 — Nitidez & Melhoria Visual + Diálogo Unificado 16-bit + Economia OLED */
+
+.kh-vx-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 560px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border-radius: 0;
+  background: var(--painel, #121B3A);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 3px solid var(--contorno, #060A18);
+  outline: 2px solid var(--borda, #34447D);
+  outline-offset: -5px;
+  box-shadow: var(--sombra-lg, 6px 6px 0 #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+  line-height: 1.2;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.kh-vx-dialog:not([open]) {
+  display: none;
+}
+
+.kh-vx-dialog::backdrop {
+  background: rgba(4, 7, 18, 0.78);
+}
+
+.kh-vx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--painel-claro, #1A2650);
+  border-bottom: 3px solid var(--contorno, #060A18);
+  flex: none;
+}
+
+.kh-vx-title {
+  margin: 0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 9.5px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+  text-shadow: 2px 2px 0 var(--contorno, #060A18);
+}
+
+.kh-vx-close {
+  appearance: none;
+  border-radius: 0;
+  min-width: 30px;
+  min-height: 28px;
+  padding: 2px 8px;
+  background: var(--noite, #0C1329);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-vx-close:hover,
+.kh-vx-close:focus-visible {
+  background: var(--vermelho, #D22B2B);
+  color: #FFFFFF;
+}
+
+.kh-vx-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 10px 6px;
+  background: var(--noite, #0C1329);
+  border-bottom: 2px solid var(--contorno, #060A18);
+  flex: none;
+}
+
+.kh-vx-tab {
+  appearance: none;
+  border-radius: 0;
+  padding: 6px 9px;
+  min-height: 30px;
+  background: var(--painel, #121B3A);
+  color: var(--ciano, #9ADCF8);
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: 2px 2px 0 var(--contorno, #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-vx-tab:hover,
+.kh-vx-tab:focus-visible {
+  background: var(--painel-claro, #1A2650);
+  color: var(--texto, var(--branco, #F4F1FF));
+}
+
+.kh-vx-tab.is-active {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-vx-body {
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.kh-vx-pane[hidden] {
+  display: none !important;
+}
+
+/* ==================== Painel Nitidez & Toggles 16-bit ==================== */
+
+.kh-vx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kh-vx-intro {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ciano, #9ADCF8);
+}
+
+.kh-vx-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+}
+
+.kh-vx-section-title {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+}
+
+.kh-vx-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--contorno, #060A18);
+  background: var(--painel, #121B3A);
+}
+
+.kh-vx-seg-btn {
+  appearance: none;
+  border-radius: 0;
+  border: 0;
+  padding: 7px 8px;
+  min-height: 34px;
+  background: transparent;
+  color: var(--texto, var(--branco, #F4F1FF));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-vx-seg-btn + .kh-vx-seg-btn {
+  border-left: 2px solid var(--contorno, #060A18);
+}
+
+.kh-vx-seg-btn:hover,
+.kh-vx-seg-btn:focus-visible {
+  background: var(--painel-claro, #1A2650);
+}
+
+.kh-vx-seg-btn.is-active {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-vx-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kh-vx-toggle-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+  outline: 1px solid var(--borda, #34447D);
+  outline-offset: -3px;
+  cursor: pointer;
+}
+
+.kh-vx-toggle-row.is-on {
+  outline-color: var(--ouro, #F7C53D);
+  background: var(--painel-claro, #1A2650);
+}
+
+.kh-vx-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kh-vx-toggle-title {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  color: var(--texto, var(--branco, #F4F1FF));
+  line-height: 1.4;
+}
+
+.kh-vx-toggle-row.is-on .kh-vx-toggle-title {
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+}
+
+.kh-vx-toggle-hint {
+  font-size: 16px;
+  color: var(--ciano, #9ADCF8);
+}
+
+.kh-vx-check {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.kh-vx-switch-pill {
+  flex: none;
+  min-width: 44px;
+  padding: 4px 7px;
+  text-align: center;
+  background: var(--painel, #121B3A);
+  color: var(--ciano, #9ADCF8);
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: 2px 2px 0 var(--contorno, #060A18);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  line-height: 1;
+}
+
+.kh-vx-toggle-row.is-on .kh-vx-switch-pill {
+  background: var(--verde, #3FA34D);
+  color: #FFFFFF;
+}
+
+.kh-vx-toggle-row:has(.kh-vx-check:focus-visible) {
+  outline: 2px solid var(--luz-amarela, #FFE37A);
+  outline-offset: 2px;
+}
+
+.kh-vx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.kh-vx-btn {
+  appearance: none;
+  border-radius: 0;
+  padding: 7px 11px;
+  min-height: 34px;
+  background: var(--painel-claro, #1A2650);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-vx-btn.is-primary {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-vx-btn:hover:not(:disabled),
+.kh-vx-btn:focus-visible:not(:disabled) {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-vx-btn.is-primary:hover:not(:disabled) {
+  background: var(--luz-amarela, #FFE37A);
+}
+
+.kh-vx-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kh-vx-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kh-vx-range {
+  flex: 1 1 auto;
+  min-width: 80px;
+  accent-color: var(--ouro, #F7C53D);
+  cursor: pointer;
+}
+
+.kh-vx-slider-val {
+  min-width: 48px;
+  text-align: right;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8.5px;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+}
+
+.kh-vx-pl-status {
+  padding: 7px 9px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+  border-left: 3px solid var(--ouro, #F7C53D);
+  font-size: 16.5px;
+  color: var(--texto, var(--branco, #F4F1FF));
+}
+
+.kh-vx-pl-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kh-vx-pl-chip {
+  appearance: none;
+  border-radius: 0;
+  padding: 4px 8px;
+  min-height: 28px;
+  background: var(--painel, #121B3A);
+  color: var(--ciano, #9ADCF8);
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: 1px 1px 0 var(--contorno, #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.kh-vx-pl-chip.is-active,
+.kh-vx-pl-chip:hover {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+/* Status Wake-Lock embutido no card de Economia OLED */
+.kh-wake-status {
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: var(--painel, #121B3A);
+  border: 2px solid var(--contorno, #060A18);
+  font-size: 16px;
+  color: var(--ciano, #9ADCF8);
+}
+
+.kh-wake-status.is-locked {
+  border-left: 3px solid var(--verde, #3FA34D);
+  color: #B5FFE5;
+}
+
+/* ==================== Barra Discreta do Desktop Viewer (viewer-tools.js) ==================== */
+
+.kh-viewer-tools-bar {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px;
+  background: var(--overlay, rgba(6, 10, 24, 0.88));
+  border: 2px solid var(--contorno, #060A18);
+  outline: 1px solid var(--borda, #34447D);
+  outline-offset: -4px;
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  transition: opacity 180ms ease;
+}
+
+.kh-viewer-tools-btn {
+  appearance: none;
+  border-radius: 0;
+  padding: 4px 8px;
+  min-height: 26px;
+  background: var(--painel-claro, #1A2650);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: 1px 1px 0 var(--contorno, #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16.5px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kh-viewer-tools-btn[hidden] {
+  display: none !important;
+}
+
+.kh-viewer-tools-btn:hover,
+.kh-viewer-tools-btn:focus-visible {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-viewer-tools-btn.is-active {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-viewer-tools-btn.is-locked {
+  background: var(--verde, #3FA34D);
+  color: #FFFFFF;
+}
+
+.remote-video-wrap.is-rewind-open .kh-viewer-tools-bar,
+.remote-video-wrap.is-rewind-open .kh-crop-peek-pill {
+  display: none !important;
+}
+
+body.is-stage-fullscreen.fs-controls-hidden .kh-viewer-tools-bar {
+  opacity: 0.14;
+}
+
+body.is-stage-fullscreen.fs-controls-hidden .kh-viewer-tools-bar:hover,
+body.is-stage-fullscreen.fs-controls-hidden .kh-viewer-tools-bar:focus-within {
+  opacity: 1;
+}
+
+/* ==================== Economia OLED (Feature #23) ====================
+   Escurece bordas estáticas, selos e HUDs em cutscenes/filmes longos
+   mantendo o vídeo 100% aceso e nítido (zero burn-in). */
+
+[data-oled-dim="true"] {
+  background-color: #000000 !important;
+  border-color: #000000 !important;
+  outline-color: #000000 !important;
+}
+
+[data-oled-dim="true"] .kh-perf-hud,
+[data-oled-dim="true"] .kh-crop-peek-pill,
+[data-oled-dim="true"] .kh-viewer-tools-bar,
+[data-oled-dim="true"] .viewer-toolbar,
+[data-oled-dim="true"] .viewer-bottom-right-stack,
+[data-oled-dim="true"] .mv-slot-badge,
+[data-oled-dim="true"] .privacy-curtain-badge,
+[data-oled-dim="true"] .input-osd,
+[data-oled-dim="true"] .guest-route-badge {
+  opacity: 0.15 !important;
+  transition: opacity 600ms ease;
+}
+
+[data-oled-dim="true"] .kh-perf-hud:hover,
+[data-oled-dim="true"] .kh-crop-peek-pill:hover,
+[data-oled-dim="true"] .kh-viewer-tools-bar:hover,
+[data-oled-dim="true"] .viewer-toolbar:hover {
+  opacity: 1 !important;
+  transition: opacity 100ms ease;
+}
+
+[data-oled-dim="true"] .mv-slot.is-focused {
+  outline-color: rgba(247, 197, 61, 0.14) !important;
+}
+
+[data-oled-dim="true"] video {
+  opacity: 1 !important;
+}
+
+@media (max-width: 520px) {
+  .kh-vx-dialog {
+    width: 96vw;
+    max-height: 92dvh;
+  }
+  .kh-vx-tabs {
+    padding: 6px 8px;
+  }
+  .kh-vx-tab {
+    font-size: 15.5px;
+    padding: 5px 7px;
+  }
+  .kh-vx-body {
+    padding: 10px;
+  }
+}
+
+/* Cartão de Editores Offline na tela inicial (#guest-join-view) */
+.kh-offline-editors {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 2px solid var(--contorno, #080b14);
+  background: rgba(12, 19, 41, 0.88);
+  box-shadow: 3px 3px 0 #080b14;
+}
+.kh-offline-editors-head {
+  font-family: var(--font-pixel, 'Press Start 2P', monospace);
+  font-size: 9px;
+  letter-spacing: 0.3px;
+  color: var(--ouro, #ffd23c);
+  margin-bottom: 8px;
+}
+.kh-offline-editors-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kh-offline-editors-row .guest-btn {
+  flex: 1 1 140px;
+}

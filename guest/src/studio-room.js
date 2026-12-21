@@ -1,18 +1,18 @@
-import { mountLiveStage } from './live-stage.js?v=153';
-import { studioStore } from './social-profile.js?v=153';
-import { mountShelf } from './memory-shelf.js?v=153';
-import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=153';
-import { blake3Hex } from './blake3-lite.js?v=153';
-import { mountPet, petStage } from './room-pet.js?v=153';
-import { wardrobe } from './wardrobe-store.js?v=153';
-import { mountCapsule } from './time-capsule.js?v=153';
-import { mountWallet } from './kami-wallet.js?v=153';
-import { ITEMS } from './gacha-catalog.js?v=153';
-import { mountGacha } from './gacha.js?v=153';
-import { mountGifts } from './gacha-gifts.js?v=153';
-import { mountCosmetics } from './gacha-cosmetics.js?v=153';
+import { mountLiveStage } from './live-stage.js?v=160';
+import { studioStore } from './social-profile.js?v=160';
+import { mountShelf } from './memory-shelf.js?v=160';
+import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=160';
+import { blake3Hex } from './blake3-lite.js?v=160';
+import { mountPet, petStage } from './room-pet.js?v=160';
+import { wardrobe } from './wardrobe-store.js?v=160';
+import { mountCapsule } from './time-capsule.js?v=160';
+import { mountWallet } from './kami-wallet.js?v=160';
+import { ITEMS } from './gacha-catalog.js?v=160';
+import { mountGacha } from './gacha.js?v=160';
+import { mountGifts } from './gacha-gifts.js?v=160';
+import { mountCosmetics } from './gacha-cosmetics.js?v=160';
 
-import { mountShop } from './kami-shop.js?v=153';
+import { mountShop } from './kami-shop.js?v=160';
 
 const modules={
   shelf:['Pelúcias',ctx=>mountShelf({...ctx,boxArt:{paintProp,boxWorkCanvas,validBoxGrid,blake3Hex}})],
@@ -44,6 +44,8 @@ export function mountStudio(ctx){
   const roll=add(bar,'button','studio-roll');
   roll.onclick=()=>openTab('gacha');
   const quick=add(ctx.toolbar,'button','studio-menu','Estúdio');
+  const stageQuick=add(ctx.toolbar,'button','studio-live-stage','🐾 Palco na Sala');
+  stageQuick.title='Mostrar ou ocultar os mascotes da sala andando no palco';
   const modal=add(document.body,'dialog','studio-dialog');
   modal.setAttribute('aria-labelledby','studio-title');
   const header=add(modal,'header','studio-header');
@@ -189,11 +191,15 @@ export function mountStudio(ctx){
     return profile.set('gacha',gacha);
   }
   const shared={...ctx,modal,profile,corner,session,openTab,badge,notify,petItems,usePetItem,
+    getRoomPets:ctx.getRoomPets,
+    onRoomPetInteract:ctx.onRoomPetInteract,
+    toggleLiveStage:()=>{ctx.closeToolbar?.();return shared.living?.toggleExpanded?.();},
     identity:id=>views.get('capsule')?.identity(id),
     liveSpin:id=>views.get('gifts')?.liveSpin(id),gift:id=>views.get('gifts')?.open(id),
     equip:id=>views.get('cosmetics')?.equip(id),
     busy:()=>ctx.busy()||!!document.fullscreenElement};
   shared.living=mountLiveStage(shared);
+  stageQuick.onclick=()=>shared.toggleLiveStage();
   views.set('living',shared.living);
   const credit=mountWallet(shared);
   for(const [topic,[title,mount]] of Object.entries(modules)){
@@ -232,7 +238,13 @@ export function mountStudio(ctx){
     const look = wd?.looks?.['pet:' + pet.species] || {};
     return { species: pet.species, stage: petStage(pet).level, look: { ...look } };
   }
-  return {start,finish,openTab,refresh,profile,getLocalPetLook,
+  function syncLive() {
+    shared.living?.rosterChanged?.();
+  }
+  function reactRemotePet(fromId, targetId, actionId) {
+    shared.living?.reactRemote?.(fromId, targetId, actionId);
+  }
+  return {start,finish,openTab,refresh,profile,getLocalPetLook,syncLive,reactRemotePet,
     saveBoxTrophy:(finish,scene)=>views.get('shelf').saveBoxTrophy(finish,scene),
     rewardMemory(){if(!current && latest?.ended && latest.durationSec>=60)credit('session:'+latest.id)},
     sync:id=>{for(const view of views.values())view.sync?.(id)},
@@ -241,6 +253,6 @@ export function mountStudio(ctx){
       clearTimeout(tipTimer);clearTimeout(gainTimer);
       for(const view of views.values())view.destroy?.();
       profile.destroy();
-      modal.remove();dock.remove();quick.remove();tip?.remove();
+      modal.remove();dock.remove();quick.remove();stageQuick.remove();tip?.remove();
     }};
 }

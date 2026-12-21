@@ -15,7 +15,7 @@ import {
   DEFAULT_PIN_ITERATIONS,
   derivePersonalPinHash,
   computePersonalProof,
-} from './blake3-lite.js?v=153';
+} from './blake3-lite.js?v=160';
 import {
   CODE_TO_SCANCODE,
   REMOTE_SHORTCUTS,
@@ -27,18 +27,34 @@ import {
   advanceTrackpadCursor,
   computeZoomAutoPan,
   computeTextDiffForIme,
-} from './remote-desk-input.js?v=153';
+} from './remote-desk-input.js?v=160';
 
 const MODE_KEY = 'kh.remoteDesk.mode';
 const SENS_KEY = 'kh.remoteDesk.sens';
 const LAYOUT_KEY = 'kh.remoteDesk.layout';
 const FAB_POS_KEY = 'kh.remoteDesk.fabPos';
+const INV_X_KEY = 'kh.remoteDesk.invX';
+const INV_Y_KEY = 'kh.remoteDesk.invY';
 
 const SPEEDS = [
   { label: 'Lento', value: 0.9 },
   { label: 'Normal', value: 1.45 },
   { label: 'Rápido', value: 2.25 },
 ];
+
+export function scalePointerLockDelta(
+  movementX,
+  movementY,
+  sensitivity = 1.45,
+  { invertX = false, invertY = false } = {},
+) {
+  const sens = Number.isFinite(sensitivity) ? Math.max(0.2, Math.min(4.0, sensitivity)) : 1.45;
+  const mx = Number.isFinite(movementX) ? Math.max(-600, Math.min(600, movementX)) : 0;
+  const my = Number.isFinite(movementY) ? Math.max(-600, Math.min(600, movementY)) : 0;
+  const sx = mx * sens * (invertX ? -1 : 1);
+  const sy = my * sens * (invertY ? -1 : 1);
+  return { dx: sx === 0 ? 0 : sx, dy: sy === 0 ? 0 : sy };
+}
 
 const NAV_KEYS = [
   { label: 'Esc', code: 'Escape' },
@@ -104,6 +120,11 @@ export function createRemoteDesk({
   let mode = loadPref(MODE_KEY, 'cursor') === 'touch' ? 'touch' : 'cursor';
   let layout = loadPref(LAYOUT_KEY, 'abnt2') === 'us' ? 'us' : 'abnt2';
   let speedIdx = Math.max(0, Math.min(SPEEDS.length - 1, Number(loadPref(SENS_KEY, '1')) || 1));
+  let invertX = loadPref(INV_X_KEY, '0') === '1';
+  let invertY = loadPref(INV_Y_KEY, '0') === '1';
+  let pointerLocked = false;
+  let lockAccumDx = 0;
+  let lockAccumDy = 0;
   let dragLocked = false;
   let kbOpen = false;
   let shortcutsOpen = false;
@@ -132,6 +153,7 @@ export function createRemoteDesk({
 
   const stickyMods = new Set();
   const heldPhysKeys = new Set();
+  const heldMouseButtons = new Set();
   let pasteTimer = null;
 
   // Estado efêmero do desafio BLAKE3 (nunca salvo em disco nem logado)
@@ -202,6 +224,14 @@ export function createRemoteDesk({
     sendWheel(0, -180);
   });
   scrollRail.append(scrollUpBtn, scrollTrack, scrollDownBtn);
+
+  // Pílula discreta no topo durante Trava 3D (Pointer Lock)
+  const lockPill = document.createElement('div');
+  lockPill.id = 'rd-lock-pill';
+  lockPill.className = 'rd-lock-pill';
+  lockPill.hidden = true;
+  lockPill.setAttribute('role', 'status');
+  lockPill.textContent = '🎯 Câmera 3D presa · ESC solta';
 
   // Pílula Flutuante Arrastável (modo recolhido)
   const fab = document.createElement('div');
@@ -287,6 +317,14 @@ export function createRemoteDesk({
     showToast(`Velocidade do cursor: ${SPEEDS[speedIdx].label}`);
   });
 
+  const lockBtn = makeBtn('🎯 Trava 3D', 'rd-btn is-accent', () => {
+    if (pointerLocked) exitPointerLock();
+    else enterPointerLock();
+  });
+  lockBtn.id = 'rd-pointer-lock-btn';
+  lockBtn.setAttribute('aria-pressed', 'false');
+  lockBtn.title = 'Prender cursor na tela para jogos 3D (Roblox, Minecraft, FPS/TPS) — ESC solta';
+
   const collapseBtn = makeBtn('▴', 'rd-btn', () => {
     setKeyboardOpen(false);
     collapsed = true;
@@ -297,7 +335,7 @@ export function createRemoteDesk({
   const closeBtn = makeBtn('×', 'rd-btn is-danger', () => setActive(false));
   closeBtn.title = 'Sair do Kami-Control';
 
-  rightGroup.append(kbBtn, scrollBtn, zoomBtn, speedBtn, collapseBtn, closeBtn);
+  rightGroup.append(lockBtn, kbBtn, scrollBtn, zoomBtn, speedBtn, collapseBtn, closeBtn);
   bar.append(leftGroup, rightGroup);
 
   const hintEl = document.createElement('div');
@@ -355,7 +393,25 @@ export function createRemoteDesk({
     fnToggleBtn.setAttribute('aria-pressed', String(fnOpen));
   });
   fnToggleBtn.setAttribute('aria-pressed', 'false');
-  modRow.append(scToggleBtn, fnToggleBtn);
+  const invXBtn = makeBtn('Inv. X', 'rd-btn rd-kbd-key', () => {
+    invertX = !invertX;
+    savePref(INV_X_KEY, invertX ? '1' : '0');
+    refreshUi();
+    showToast(invertX ? 'Eixo X da Trava 3D invertido.' : 'Eixo X da Trava 3D normal.');
+  });
+  invXBtn.setAttribute('aria-pressed', String(invertX));
+  invXBtn.title = 'Inverter eixo X do mouse na Trava 3D';
+
+  const invYBtn = makeBtn('Inv. Y', 'rd-btn rd-kbd-key', () => {
+    invertY = !invertY;
+    savePref(INV_Y_KEY, invertY ? '1' : '0');
+    refreshUi();
+    showToast(invertY ? 'Eixo Y da Trava 3D invertido.' : 'Eixo Y da Trava 3D normal.');
+  });
+  invYBtn.setAttribute('aria-pressed', String(invertY));
+  invYBtn.title = 'Inverter eixo Y do mouse na Trava 3D';
+
+  modRow.append(scToggleBtn, fnToggleBtn, invXBtn, invYBtn);
 
   const navRow = document.createElement('div');
   navRow.className = 'rd-kb-row';
@@ -386,7 +442,7 @@ export function createRemoteDesk({
   hud.append(bar, kbTray, hintEl);
 
   if (stage) {
-    stage.append(surface, cursorEl, holdRing, scrollRail, hud, fab);
+    stage.append(surface, cursorEl, holdRing, scrollRail, hud, fab, lockPill);
   }
 
   // -------------------- Modal 16-bit de Desbloqueio "Meu PC" --------------------
@@ -653,7 +709,7 @@ export function createRemoteDesk({
   }
 
   function renderLocalCursor() {
-    if (!active || mode !== 'cursor' || !grant?.mouse || !stage) {
+    if (!active || pointerLocked || mode !== 'cursor' || !grant?.mouse || !stage) {
       cursorEl.hidden = true;
       return;
     }
@@ -814,6 +870,134 @@ export function createRemoteDesk({
   scrollTrack.addEventListener('pointerup', endRailDrag);
   scrollTrack.addEventListener('pointercancel', endRailDrag);
 
+  // -------------------- Trava 3D (Pointer Lock Inteligente p/ Notebook/PC) --------------------
+
+  function isSurfacePointerLocked() {
+    return Boolean(typeof document !== 'undefined' && document.pointerLockElement === surface);
+  }
+
+  function enterPointerLock() {
+    if (!active || !grant?.mouse) return false;
+    if (typeof surface.requestPointerLock !== 'function') {
+      showToast('Trava 3D (Pointer Lock) não é suportada neste navegador. Use o Controle WASD!', true);
+      return false;
+    }
+    if (kbOpen) setKeyboardOpen(false);
+    if (dragLocked) setDragLocked(false);
+    dismissHintNow();
+
+    const fallbackPlain = () => {
+      try {
+        const plain = surface.requestPointerLock();
+        if (plain && typeof plain.catch === 'function') {
+          plain.catch(() => {
+            showToast('O navegador recusou a Trava 3D. Tente clicar novamente no botão.', true);
+          });
+        }
+      } catch {
+        showToast('O navegador recusou a Trava 3D neste aparelho.', true);
+      }
+    };
+
+    try {
+      const req = surface.requestPointerLock({ unadjustedMovement: true });
+      if (req && typeof req.catch === 'function') {
+        req.catch(() => fallbackPlain());
+      }
+      return true;
+    } catch {
+      fallbackPlain();
+      return false;
+    }
+  }
+
+  function exitPointerLock() {
+    try {
+      if (isSurfacePointerLocked()) {
+        document.exitPointerLock?.();
+      }
+    } catch {}
+  }
+
+  function mapMouseButtonCode(btn) {
+    if (btn === 2) return 'Right';
+    if (btn === 1) return 'Middle';
+    if (btn === 0) return 'Left';
+    return null;
+  }
+
+  function onLockedMouseMove(e) {
+    if (!active || !grant?.mouse || !isSurfacePointerLocked()) return;
+    const scaled = scalePointerLockDelta(
+      e.movementX,
+      e.movementY,
+      SPEEDS[speedIdx]?.value || 1.45,
+      { invertX, invertY },
+    );
+    lockAccumDx += scaled.dx;
+    lockAccumDy += scaled.dy;
+    const ix = Math.trunc(lockAccumDx);
+    const iy = Math.trunc(lockAccumDy);
+    if (ix === 0 && iy === 0) return;
+    lockAccumDx -= ix;
+    lockAccumDy -= iy;
+    sendHid({ MouseMoveRel: { dx: ix, dy: iy } });
+  }
+
+  function onLockedMouseDown(e) {
+    if (!active || !grant?.mouse || !isSurfacePointerLocked()) return;
+    const button = mapMouseButtonCode(e.button);
+    if (!button) return;
+    e.preventDefault();
+    heldMouseButtons.add(button);
+    sendHid({ MouseButton: { button, pressed: true } });
+  }
+
+  function onLockedMouseUp(e) {
+    const button = mapMouseButtonCode(e.button);
+    if (!button) return;
+    if (!isSurfacePointerLocked() && !heldMouseButtons.has(button)) return;
+    if (heldMouseButtons.has(button)) {
+      heldMouseButtons.delete(button);
+      sendHid({ MouseButton: { button, pressed: false } });
+    }
+  }
+
+  function onPointerLockChange() {
+    const nowLocked = isSurfacePointerLocked();
+    if (pointerLocked && !nowLocked) {
+      pointerLocked = false;
+      lockAccumDx = 0;
+      lockAccumDy = 0;
+      releaseAll();
+      refreshUi();
+      if (active) {
+        showToast('🎯 Trava 3D solta · teclas e mouse liberados com segurança.');
+      }
+      return;
+    }
+    if (!pointerLocked && nowLocked) {
+      pointerLocked = true;
+      lockAccumDx = 0;
+      lockAccumDy = 0;
+      refreshUi();
+    }
+  }
+
+  function onPointerLockError() {
+    pointerLocked = false;
+    lockAccumDx = 0;
+    lockAccumDy = 0;
+    refreshUi();
+    showToast('Não foi possível ativar a Trava 3D neste momento.', true);
+  }
+
+  document.addEventListener('mousemove', onLockedMouseMove);
+  document.addEventListener('mousedown', onLockedMouseDown);
+  document.addEventListener('mouseup', onLockedMouseUp);
+  document.addEventListener('pointerlockchange', onPointerLockChange);
+  document.addEventListener('pointerlockerror', onPointerLockError);
+
   // -------------------- Gestos Touch & Mouse na Superfície --------------------
 
   const pointers = new Map();
@@ -833,7 +1017,7 @@ export function createRemoteDesk({
   }
 
   function handlePointerDown(e) {
-    if (!active) return;
+    if (!active || isSurfacePointerLocked()) return;
     if (e.target !== surface) return;
     if (!hintDismissed) {
       dismissHintNow();
@@ -846,6 +1030,7 @@ export function createRemoteDesk({
       const norm = mapPoint(e.clientX, e.clientY);
       if (norm) queueMouseMoveAbs(norm, true);
       const btn = e.button === 2 ? 'Right' : e.button === 1 ? 'Middle' : 'Left';
+      heldMouseButtons.add(btn);
       sendHid({ MouseButton: { button: btn, pressed: true } });
       return;
     }
@@ -924,7 +1109,7 @@ export function createRemoteDesk({
   }
 
   function handlePointerMove(e) {
-    if (!active) return;
+    if (!active || isSurfacePointerLocked()) return;
 
     if (e.pointerType === 'mouse') {
       if (!grant?.mouse) return;
@@ -1024,11 +1209,12 @@ export function createRemoteDesk({
   }
 
   function handlePointerUp(e) {
-    if (!active) return;
+    if (!active || isSurfacePointerLocked()) return;
 
     if (e.pointerType === 'mouse') {
       flushPendingMove();
       const btn = e.button === 2 ? 'Right' : e.button === 1 ? 'Middle' : 'Left';
+      heldMouseButtons.delete(btn);
       sendHid({ MouseButton: { button: btn, pressed: false } });
       return;
     }
@@ -1276,6 +1462,7 @@ export function createRemoteDesk({
     const scan = CODE_TO_SCANCODE[e.code];
     if (!scan) return;
     e.preventDefault();
+    if (pointerLocked && e.repeat && heldPhysKeys.has(e.code)) return;
     if (!heldPhysKeys.has(e.code)) heldPhysKeys.add(e.code);
     sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: true } });
   }
@@ -1308,6 +1495,8 @@ export function createRemoteDesk({
   function releaseAll() {
     clearLongTimer();
     flushPendingMove();
+    lockAccumDx = 0;
+    lockAccumDy = 0;
     if (pasteTimer) {
       clearInterval(pasteTimer);
       pasteTimer = null;
@@ -1315,12 +1504,23 @@ export function createRemoteDesk({
     pointers.clear();
     single = null;
     multi = null;
-    dragLocked = false;
+    if (dragLocked) {
+      dragLocked = false;
+      sendHid({ MouseButton: { button: 'Left', pressed: false } });
+    }
     dragBtn.setAttribute('aria-pressed', 'false');
     cursorEl.classList.remove('is-dragging');
     cursorBadge.hidden = true;
     clearStickyMods();
+    for (const code of [...heldPhysKeys]) {
+      const scan = CODE_TO_SCANCODE[code];
+      if (scan) sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: false } });
+    }
     heldPhysKeys.clear();
+    for (const btn of [...heldMouseButtons]) {
+      sendHid({ MouseButton: { button: btn, pressed: false } });
+    }
+    heldMouseButtons.clear();
     getClient?.()?.releaseAllInputs?.();
   }
 
@@ -1351,10 +1551,12 @@ export function createRemoteDesk({
     }
 
     surface.hidden = !active;
-    surface.classList.toggle('is-touch-mode', mode === 'touch');
-    hud.hidden = !active || collapsed;
-    fab.hidden = !active || !collapsed;
-    scrollRail.hidden = !active || !scrollRailOpen || !grant?.mouse;
+    surface.classList.toggle('is-touch-mode', mode === 'touch' && !pointerLocked);
+    surface.classList.toggle('is-pointer-locked', pointerLocked);
+    hud.hidden = !active || collapsed || pointerLocked;
+    fab.hidden = !active || !collapsed || pointerLocked;
+    lockPill.hidden = !active || !pointerLocked;
+    scrollRail.hidden = !active || !scrollRailOpen || !grant?.mouse || pointerLocked;
     if (!active) {
       cursorEl.hidden = true;
       hideHoldRing();
@@ -1368,6 +1570,10 @@ export function createRemoteDesk({
 
     speedBtn.textContent = SPEEDS[speedIdx].label;
     speedBtn.hidden = mode !== 'cursor' || !grant?.mouse;
+    lockBtn.hidden = !grant?.mouse;
+    lockBtn.setAttribute('aria-pressed', String(pointerLocked));
+    invXBtn.setAttribute('aria-pressed', String(invertX));
+    invYBtn.setAttribute('aria-pressed', String(invertY));
     layoutBtn.textContent = layout === 'abnt2' ? 'ABNT2' : 'US';
     leftClickBtn.hidden = !grant?.mouse;
     dblClickBtn.hidden = !grant?.mouse;
@@ -1395,6 +1601,8 @@ export function createRemoteDesk({
       return active;
     }
     if (!want) {
+      exitPointerLock();
+      pointerLocked = false;
       releaseAll();
       setKeyboardOpen(false);
       scrollRailOpen = false;
@@ -1525,14 +1733,30 @@ export function createRemoteDesk({
 
   return {
     isActive: () => active,
+    isPointerLocked: () => pointerLocked,
     hasGrant: () => Boolean(grant && (grant.mouse || grant.keyboard)),
     setActive,
+    releaseAll,
+    enterPointerLock,
+    exitPointerLock,
+    setCameraInvert(opts = {}) {
+      if (typeof opts.invertX === 'boolean') {
+        invertX = opts.invertX;
+        savePref(INV_X_KEY, invertX ? '1' : '0');
+      }
+      if (typeof opts.invertY === 'boolean') {
+        invertY = opts.invertY;
+        savePref(INV_Y_KEY, invertY ? '1' : '0');
+      }
+      refreshUi();
+    },
     openPinDialog,
     setInputGrant(next) {
       grant = next && (next.mouse || next.keyboard) ? { mouse: Boolean(next.mouse), keyboard: Boolean(next.keyboard) } : null;
       if (!grant) {
         setActive(false);
       } else {
+        if (!grant.mouse && pointerLocked) exitPointerLock();
         if (!grant.keyboard && kbOpen) setKeyboardOpen(false);
         if (autoOpenAfterPin) {
           autoOpenAfterPin = false;
@@ -1550,19 +1774,29 @@ export function createRemoteDesk({
     onPersonalAuthChallengeReply,
     onPersonalAuthResult,
     onPrivacyCurtain(curtainOn) {
-      if (curtainOn) releaseAll();
+      if (curtainOn) {
+        exitPointerLock();
+        releaseAll();
+      }
     },
     reset() {
       grant = null;
       personalAvailable = false;
       autoOpenAfterPin = false;
+      exitPointerLock();
       closePinDialog();
       setActive(false);
       refreshUi();
     },
     destroy() {
       dismissHintNow();
+      exitPointerLock();
       releaseAll();
+      document.removeEventListener('mousemove', onLockedMouseMove);
+      document.removeEventListener('mousedown', onLockedMouseDown);
+      document.removeEventListener('mouseup', onLockedMouseUp);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      document.removeEventListener('pointerlockerror', onPointerLockError);
       window.removeEventListener('keydown', onWindowKeyDown);
       window.removeEventListener('keyup', onWindowKeyUp);
       window.removeEventListener('blur', releaseAll);
@@ -1574,6 +1808,7 @@ export function createRemoteDesk({
       scrollRail.remove();
       hud.remove();
       fab.remove();
+      lockPill.remove();
       pinDialog.remove();
     },
   };

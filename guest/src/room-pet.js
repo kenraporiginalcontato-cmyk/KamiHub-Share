@@ -1,10 +1,32 @@
-import { drawLook, PLUSHIES } from './wardrobe-art.js?v=153';
-import { wardrobe, toggleStage } from './wardrobe-store.js?v=153';
-import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=153';
-import { validatePlushie } from './kami_plushie_forge.js?v=153';
+import { drawLook, PLUSHIES } from './wardrobe-art.js?v=160';
+import { wardrobe, toggleStage } from './wardrobe-store.js?v=160';
+import { species, validLook, chooseCompanion, climate, companions, mountRack } from './wardrobe-view.js?v=160';
+import { validatePlushie } from './kami_plushie_forge.js?v=160';
 
 const gear = { auto:'Automático',none:'Sem acessório',bow:'Laço',hat:'Gorro',crown:'Coroa',lantern:'Lanterna' };
 const stages = ['Filhote','Companheiro','Guardião','Estrela da sala'];
+const WIDGET_POS_KEY = 'kamihub.pet.widget.pos';
+
+function readWidgetPos() {
+  try {
+    const raw = localStorage.getItem(WIDGET_POS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) return null;
+    const corner = ['tl', 'tr', 'bl', 'br'].includes(parsed.corner) ? parsed.corner : 'br';
+    return { corner, x: Math.round(parsed.x), y: Math.round(parsed.y) };
+  } catch {
+    return null;
+  }
+}
+
+function writeWidgetPos(pos) {
+  try {
+    if (!pos) localStorage.removeItem(WIDGET_POS_KEY);
+    else localStorage.setItem(WIDGET_POS_KEY, JSON.stringify(pos));
+  } catch {}
+}
 
 const actions = { pet:'happy',snack:'eating',toy:'happy' };
 const counters = ['films','coopSeconds','fridays','games','plushies'];
@@ -125,7 +147,17 @@ export function mountPet(ctx) {
   const details=el(nook,'button','details');
   el(details,'small','','Mascote da sala');
   const roomName=el(details,'strong');
-  details.title='Abrir o cantinho do mascote';
+  details.title='Abrir o cantinho do mascote (segure e arraste para mover de canto)';
+  let liveQuickBtn=null;
+  if (typeof ctx.toggleLiveStage==='function') {
+    liveQuickBtn=el(nook,'button','stage-btn','🐾 Palco','pet-live-quick');
+    liveQuickBtn.title='Mostrar ou ocultar o Palco Vivo na sala com os mascotes dos amigos';
+    liveQuickBtn.setAttribute('aria-label','Palco na Sala');
+  }
+  const resetDockBtn=el(nook,'button','undock','↩');
+  resetDockBtn.title='Voltar mascote para a barra lateral';
+  resetDockBtn.setAttribute('aria-label','Voltar mascote para a barra');
+  resetDockBtn.hidden=true;
   const stage=el(root,'section','stage');
   const form=el(stage,'div','form');
   const speciesSelect=el(el(form,'label','','Vestir'),'select','','','pet-species');
@@ -357,6 +389,99 @@ export function mountPet(ctx) {
     refresh();
   });
   observer.observe(nook);observer.observe(scene);
+  let widgetDrag=null,suppressNookClickUntil=0;
+  function applyFloatingPos(x,y) {
+    const w=Math.max(196,Math.min(264,nook.getBoundingClientRect().width||224));
+    const h=Math.max(58,nook.getBoundingClientRect().height||76);
+    const maxX=Math.max(8,window.innerWidth-w-8);
+    const maxY=Math.max(8,window.innerHeight-h-8);
+    const cx=Math.max(8,Math.min(maxX,Math.round(x)));
+    const cy=Math.max(8,Math.min(maxY,Math.round(y)));
+    nook.classList.add('is-floating');
+    nook.style.position='fixed';
+    nook.style.width=w+'px';
+    nook.style.left=cx+'px';
+    nook.style.top=cy+'px';
+    nook.style.right='auto';
+    nook.style.bottom='auto';
+    nook.style.zIndex='24';
+    resetDockBtn.hidden=false;
+    const corner=(cy<window.innerHeight/2?'t':'b')+(cx<window.innerWidth/2?'l':'r');
+    nook.dataset.corner=corner;
+    return {corner,x:cx,y:cy};
+  }
+  function clearFloatingPos() {
+    nook.classList.remove('is-floating','is-dragging');
+    nook.style.position='';
+    nook.style.width='';
+    nook.style.left='';
+    nook.style.top='';
+    nook.style.right='';
+    nook.style.bottom='';
+    nook.style.zIndex='';
+    delete nook.dataset.corner;
+    resetDockBtn.hidden=true;
+    writeWidgetPos(null);
+  }
+  const initialPos=readWidgetPos();
+  if (initialPos) applyFloatingPos(initialPos.x,initialPos.y);
+  on(nook,'pointerdown',e=>{
+    if (e.button>0||e.target===resetDockBtn) return;
+    const rect=nook.getBoundingClientRect();
+    widgetDrag={
+      pointerId:e.pointerId,
+      startX:e.clientX,
+      startY:e.clientY,
+      offsetX:e.clientX-rect.left,
+      offsetY:e.clientY-rect.top,
+      moved:false,
+    };
+  });
+  on(window,'pointermove',e=>{
+    if (!widgetDrag||e.pointerId!==widgetDrag.pointerId) return;
+    const dist=Math.hypot(e.clientX-widgetDrag.startX,e.clientY-widgetDrag.startY);
+    if (!widgetDrag.moved&&dist>=7) {
+      widgetDrag.moved=true;
+      nook.classList.add('is-dragging');
+    }
+    if (widgetDrag.moved) {
+      applyFloatingPos(e.clientX-widgetDrag.offsetX,e.clientY-widgetDrag.offsetY);
+    }
+  });
+  const endWidgetDrag=e=>{
+    if (!widgetDrag||e.pointerId!==widgetDrag.pointerId) return;
+    const wasMoved=widgetDrag.moved;
+    widgetDrag=null;
+    nook.classList.remove('is-dragging');
+    if (wasMoved) {
+      suppressNookClickUntil=performance.now()+280;
+      const rect=nook.getBoundingClientRect();
+      writeWidgetPos(applyFloatingPos(rect.left,rect.top));
+    }
+  };
+  on(window,'pointerup',endWidgetDrag);
+  on(window,'pointercancel',endWidgetDrag);
+  on(window,'resize',()=>{
+    if (!nook.classList.contains('is-floating')) return;
+    const rect=nook.getBoundingClientRect();
+    applyFloatingPos(rect.left,rect.top);
+  });
+  nook.addEventListener('click',e=>{
+    if (performance.now()<suppressNookClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },{signal,capture:true});
+  on(resetDockBtn,'click',e=>{
+    e.stopPropagation();
+    clearFloatingPos();
+  });
+  if (liveQuickBtn) {
+    on(liveQuickBtn,'click',e=>{
+      e.stopPropagation();
+      ctx.toggleLiveStage?.();
+    });
+  }
   on(details,'click',()=>ctx.openTab('pet'));
   for(const button of [lobby,main,cuddle]) on(button,'click',()=>interact('pet'));
   on(snack,'click',()=>interact('snack'));

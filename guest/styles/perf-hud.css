@@ -1,0 +1,148 @@
+/* Feature #15 — Mini-HUD de Performance 16-bit em 1 Linha */
+
+.kh-perf-hud {
+  position: absolute;
+  z-index: 23;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  background: var(--overlay, rgba(6, 10, 24, 0.88));
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  outline: 1px solid var(--borda, #34447D);
+  outline-offset: -4px;
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kh-perf-hud[hidden] {
+  display: none !important;
+}
+
+.kh-perf-hud.is-dragging {
+  cursor: grabbing;
+  outline-color: var(--ouro, #F7C53D);
+  z-index: 35;
+}
+
+.kh-perf-hud[data-corner="tl"] {
+  top: 8px;
+  left: 8px;
+  right: auto;
+  bottom: auto;
+}
+
+.kh-perf-hud[data-corner="tr"] {
+  top: 8px;
+  right: 8px;
+  left: auto;
+  bottom: auto;
+}
+
+.kh-perf-hud[data-corner="bl"] {
+  bottom: 8px;
+  left: 8px;
+  top: auto;
+  right: auto;
+}
+
+.kh-perf-hud[data-corner="br"] {
+  bottom: 8px;
+  right: 8px;
+  top: auto;
+  left: auto;
+}
+
+/* Indicador LED 16-bit */
+.kh-perf-led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--contorno, #060A18);
+  background: var(--borda, #34447D);
+}
+
+.kh-perf-hud[data-level="good"] .kh-perf-led {
+  background: #48D964;
+}
+
+.kh-perf-hud[data-level="warn"] .kh-perf-led {
+  background: #F7C53D;
+}
+
+.kh-perf-hud[data-level="bad"] .kh-perf-led {
+  background: #EF4444;
+}
+
+.kh-perf-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Controles de canto no cartão de toggle */
+.kh-perf-toggle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kh-perf-corners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+}
+
+.kh-perf-corners[hidden] {
+  display: none !important;
+}
+
+.kh-perf-corners-lbl {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7px;
+  color: var(--ciano, #9ADCF8);
+  margin-right: 2px;
+}
+
+.kh-perf-corner-btn {
+  appearance: none;
+  border-radius: 0;
+  padding: 4px 7px;
+  min-height: 26px;
+  background: var(--painel, #121B3A);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: 1px 1px 0 var(--contorno, #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 15.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-perf-corner-btn.is-active,
+.kh-perf-corner-btn:hover,
+.kh-perf-corner-btn:focus-visible {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+@media (max-width: 480px) {
+  .kh-perf-hud {
+    font-size: 6.5px;
+    padding: 3px 6px;
+    gap: 5px;
+  }
+}

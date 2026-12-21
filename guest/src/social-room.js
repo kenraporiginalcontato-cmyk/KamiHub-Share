@@ -1,18 +1,19 @@
-import { createAvatarElement } from './profile-avatar.js?v=153';
-import { finishBox } from './kami-wallet.js?v=153';
-import { sendSocial } from './social-wire.js?v=153';
-import { mountCinemaFx } from './cinema-fx.js?v=153';
-import { mountBingo } from './session-bingo.js?v=153';
-import { mountStudio } from './studio-room.js?v=153';
-import { mountKamiBoxController } from './kamibox-controller.js?v=153';
-import { mountKamiVoice } from './kami-voice.js?v=153';
-import { mountParty } from './party-room.js?v=153';
-import { getStudioStamp } from './gacha-cosmetics.js?v=153';
-import { mountRouteRadar } from './route-radar.js?v=153';
-import { mountPetSocial } from './pet-social.js?v=153';
-import { mountPetRace } from './pet-race.js?v=153';
-import { mountTierList } from './tier-list.js?v=153';
-import { mountKamiCam } from './kami-cam.js?v=153';
+import { createAvatarElement } from './profile-avatar.js?v=160';
+import { finishBox } from './kami-wallet.js?v=160';
+import { sendSocial } from './social-wire.js?v=160';
+import { mountCinemaFx } from './cinema-fx.js?v=160';
+import { mountBingo } from './session-bingo.js?v=160';
+import { mountStudio } from './studio-room.js?v=160';
+import { mountKamiBoxController } from './kamibox-controller.js?v=160';
+import { mountKamiVoice } from './kami-voice.js?v=160';
+import { mountParty } from './party-room.js?v=160';
+import { getStudioStamp } from './gacha-cosmetics.js?v=160';
+import { mountRouteRadar } from './route-radar.js?v=160';
+import { mountPetSocial } from './pet-social.js?v=160';
+import { mountPetRace } from './pet-race.js?v=160';
+import { mountTierList } from './tier-list.js?v=160';
+import { mountKamiCam } from './kami-cam.js?v=160';
+import { mountMiniArcade } from './mini-arcade.js?v=160';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -147,15 +148,30 @@ export function mountSocialRoom(config) {
   const box=config.mountBox ? config.mountBox(boxCtx,mountKamiBoxController) : mountKamiBoxController(boxCtx);
   instances.set('kamibox',box);
   let playing = false;
+  let petSocial = null;
+  let lastStagePetInteractAt = -Infinity;
   const studio=mountStudio({...ctx,busy:()=>playing||ctx.busy(),
+    getRoomPets:()=>petSocial?.getRoomPets?.()||[],
+    onRoomPetInteract:(peerId,actionId)=>{
+      if(!live()||typeof peerId!=='string'||typeof actionId!=='string')return false;
+      if(typeof petSocial?.interact==='function')return petSocial.interact(peerId,actionId);
+      const now=performance.now();
+      if(now-lastStagePetInteractAt<750)return false;
+      lastStagePetInteractAt=now;
+      return sendSocial(client,'pet-social',{op:'interact',target:peerId,action:actionId});
+    },
     sendTo:(topic,payload,id)=>live()&&sendSocial(client,topic,payload,id)});
   const getLocalPetLook = () => studio.getLocalPetLook();
-  const petSocial = mountPetSocial({
+  petSocial = mountPetSocial({
     ...ctx,
     getLocalPetLook,
     send: (payload, id) => live() && sendSocial(client, 'pet-social', payload, id),
   });
   instances.set('pet-social', petSocial);
+  window.addEventListener('kami-room-pets-change', () => {
+    if (live()) studio.syncLive?.();
+  }, { signal });
+  studio.syncLive?.();
   const petRace = mountPetRace({
     ...ctx,
     getLocalPetLook,
@@ -173,6 +189,14 @@ export function mountSocialRoom(config) {
     send: (payload, id) => live() && sendSocial(client, 'kamicam', payload, id),
   });
   instances.set('kamicam', kamiCam);
+  const miniArcade = mountMiniArcade({
+    ...ctx,
+    send: (payload, id) => live() && sendSocial(client, 'miniarcade', payload, id),
+  });
+  instances.set('miniarcade', miniArcade);
+  window.addEventListener('kami-mini-arcade-open', e => {
+    if (live()) miniArcade.open(e.detail?.game);
+  }, { signal });
   const routeRadar = mountRouteRadar(ctx);
   instances.set('route-radar', routeRadar);
   const party=mountParty({...ctx,send:(payload,id)=>live()&&sendSocial(client,'party',payload,id),
@@ -216,14 +240,22 @@ export function mountSocialRoom(config) {
     petRace,
     tierList,
     kamiCam,
+    miniArcade,
     routeRadar,
     get expanded() {
       return !toolbar.hidden ||
-        !!document.querySelector('#studio-dialog[open],#pet-social-dialog[open],#pet-race-dialog[open],#tier-list-dialog[open],#kami-cam-dialog[open],#route-radar-dialog[open]');
+        !!document.querySelector('#studio-dialog[open],#pet-social-dialog[open],#pet-race-dialog[open],#tier-list-dialog[open],#kami-cam-dialog[open],#mini-arcade-dialog[open],#route-radar-dialog[open]');
     },
     receive(peer, topic, payload) {
       if (!live() || !peer || client.peers.get(peer.id) !== peer || peer.closed) return;
-      if(instances.has(topic))return instances.get(topic).receive?.(peer,payload);
+      if (instances.has(topic)) {
+        const res = instances.get(topic).receive?.(peer, payload);
+        if (topic === 'pet-social' && res) {
+          if (payload?.op === 'sync') studio.syncLive?.();
+          else if (payload?.op === 'interact') studio.reactRemotePet?.(peer.id, payload.target, payload.action);
+        }
+        return res;
+      }
       if(topic==='party')return party.receive(peer,payload);
       return studio.receive(peer,topic,payload);
     },
@@ -232,6 +264,7 @@ export function mountSocialRoom(config) {
       refresh();
       for (const view of instances.values()) view.sync?.(id);
       studio.sync(id);
+      studio.syncLive?.();
       party.sync(id);
     },
     destroy() {

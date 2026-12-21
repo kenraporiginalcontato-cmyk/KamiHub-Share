@@ -1,8 +1,8 @@
 // Relógio do palco em milissegundos ativos. Sem data de parede, DOM ou rede.
-import { companions, validLook } from './wardrobe-view.js?v=153';
-import { stageRoster } from './wardrobe-store.js?v=153';
-import { WEARABLES } from './wardrobe-art.js?v=153';
-import { petLook } from './room-pet.js?v=153';
+import { companions, validLook, species as SPECIES_LABELS } from './wardrobe-view.js?v=160';
+import { stageRoster } from './wardrobe-store.js?v=160';
+import { WEARABLES } from './wardrobe-art.js?v=160';
+import { petLook } from './room-pet.js?v=160';
 
 const extras = new Map(WEARABLES.map(item=>[item.id,item.label]));
 export const MENU = ['ramen','popcorn','cake','cookie'];
@@ -22,7 +22,14 @@ export const SMALL_TALK = {
   terror:['A porta rangeu. Foi você?!', 'Nem tenho chave… olha atrás da cortina!', 'Se o abajur piscar, me esconde na estante!'],
 };
 
-export function liveCast(profile,legacy=[]) {
+function cleanOwner(raw, fallback = 'Amigo') {
+  const s = String(raw || '')
+    .replace(/[\u0000-\u001f\u007f-\u009f<>\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, '')
+    .trim();
+  return Array.from(s).slice(0, 18).join('') || fallback;
+}
+
+export function liveCast(profile,legacy=[],remotePets=[]) {
   const inventory=profile.get('wardrobe');
   const shelf=profile.get('shelf'),gacha=profile.get('gacha');
   const {list,active}=companions(profile,inventory,shelf,gacha);
@@ -38,6 +45,28 @@ export function liveCast(profile,legacy=[]) {
     const subject={...entry.subject};
     if(target===active)subject.gear=petLook(profile.get('pet'),false,legacy,look).accessory;
     roster.push({target,name:entry.name,subject,look});
+  }
+  if(Array.isArray(remotePets) && remotePets.length){
+    const seenPeers=new Set();
+    let added=0;
+    for(const rp of remotePets){
+      if(!rp || rp.isLocal || typeof rp.peerId!=='string' || !rp.peerId || seenPeers.has(rp.peerId)) continue;
+      seenPeers.add(rp.peerId);
+      const sp=Object.hasOwn(SPECIES_LABELS,rp.species)?rp.species:'bunny';
+      const look=validLook(rp.look)?{...rp.look}:{};
+      const ownerName=cleanOwner(rp.ownerName ?? rp.name, 'Amigo');
+      roster.push({
+        target:'remote:'+rp.peerId,
+        name:ownerName,
+        ownerName,
+        petName:SPECIES_LABELS[sp],
+        peerId:rp.peerId,
+        isRemote:true,
+        subject:{species:sp,action:'idle',frame:0,gear:'none'},
+        look,
+      });
+      if(++added>=4) break;
+    }
   }
   return roster;
 }

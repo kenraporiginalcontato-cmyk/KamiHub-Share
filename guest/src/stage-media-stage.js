@@ -2,8 +2,8 @@
 // autorização de cada ação pertencem ao StageMediaControl da sala.
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=153';
-import { getStageStickers } from './stage-media-tray.js?v=153';
+} from './stage-media-overlay.js?v=160';
+import { getStageStickers } from './stage-media-tray.js?v=160';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
