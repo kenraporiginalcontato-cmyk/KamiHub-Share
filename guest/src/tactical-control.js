@@ -1,8 +1,8 @@
 // O apontador é social. Só usa o control original da sala, nunca o HID ou
 // o canal homônimo de soltura do transporte de vídeo nativo.
-import { LASER_COLORS } from './tactical-overlay.js?v=162';
+import { LASER_COLORS, MAX_TACTICAL_TEXT_LEN } from './tactical-overlay.js?v=170';
 
-import { validTip } from './laser-art.js?v=162';
+import { validTip } from './laser-art.js?v=170';
 
 // Os clientes antigos reconhecem seis cores. Mantemos uma cor próxima
 // no campo original e restauramos a tinta exata entre versões novas.
@@ -32,6 +32,7 @@ function admit(peer, type, limit = 60) {
 }
 
 function packet(msg) {
+  if (!msg || typeof msg !== 'object') return null;
   const targetPeerId = msg.targetPeerId ?? null;
   if (targetPeerId !== null && !validId(targetPeerId)) return null;
   const {type} = msg;
@@ -44,6 +45,14 @@ function packet(msg) {
     if (!validNorm(x) || !validNorm(y) || !['start','move','end','ping'].includes(phase)) return null;
     if (msg.tip !== undefined && !validTip(msg.tip)) return null;
     return {type, targetPeerId, color, ...(msg.tip && msg.tip !== 'colecao' ? {tip:msg.tip} : {}), phase, x, y, xNorm:x, yNorm:y};
+  }
+  if (type === 'tactical-text') {
+    const x = msg.xNorm ?? msg.x, y = msg.yNorm ?? msg.y;
+    if (!validId(msg.textId) || !validNorm(x) || !validNorm(y) || typeof msg.text !== 'string') return null;
+    if (/[\u0000-\u001F\u007F]/.test(msg.text)) return null;
+    const text = msg.text.trim();
+    if (!text || text.length > MAX_TACTICAL_TEXT_LEN) return null;
+    return {type, targetPeerId, color, textId:msg.textId, x, y, xNorm:x, yNorm:y, text};
   }
   if (type !== 'draw-stroke' || !validId(msg.strokeId) ||
       !Array.isArray(msg.points) || msg.points.length > 48 ||
@@ -98,7 +107,8 @@ export function receiveTactical(mesh, peer, msg) {
   const author = label(via ? msg.author : peer.name);
   const payload = {...data, author, room:mesh.roomCode};
   const cb = data.type === 'laser-ping' ? 'onLaserPing' :
-    data.type === 'draw-stroke' ? 'onDrawStroke' : 'onDrawClear';
+    data.type === 'draw-stroke' ? 'onDrawStroke' :
+    data.type === 'tactical-text' ? 'onTacticalText' : 'onDrawClear';
   if (mesh.callbacks[cb]?.(payload, authorId, author) === false) return false;
   // Um único salto. O nome e a identidade enviados pelo convidado nunca
   // são usados como identidade da retransmissão. O autor já desenhou localmente.

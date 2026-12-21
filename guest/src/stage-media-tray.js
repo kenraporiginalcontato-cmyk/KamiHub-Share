@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=162';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=170';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=162', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=170', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,10 +21,12 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=162';
-import { MAX_BYTES } from './stage-media-wire.js?v=162';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=170';
+import { MAX_BYTES } from './stage-media-wire.js?v=170';
+import { createDigitalBoardPane } from './stage-digital-board.js?v=170';
+import { createStickerCreatorPane } from './sticker-creator.js?v=170';
 
-const tabs = [['pack', '16-Bit Kami'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
+const tabs = [['pack', '16-Bit Kami'], ['board', 'Painel'], ['create', 'Criar 16-bit'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
 const sizes = {P:.14, M:.22, G:.36};
 const searchKey = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const byteLabel = n => n < 1024 ? `${n} B`
@@ -391,6 +393,44 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     pane.dataset.view = key;
     pane.scrollTop = 0;
     if (key === 'upload') return showUpload();
+    if (key === 'board') {
+      const boardPane = createDigitalBoardPane({
+        onPlace: ({ blob, spec, title }) => {
+          pick({ blob, title: title || 'Painel Digital', boardSpec: spec, ttlMs: 0 });
+        },
+        onSave: async ({ blob, spec, title }) => {
+          try {
+            const { sha256Hex } = await import('./stage-media-wire.js?v=170');
+            const sha256 = await sha256Hex(blob);
+            await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Painel Digital');
+          } catch {
+            onNotice('Não foi possível salvar o painel em Minhas.');
+          }
+        },
+        onNotice,
+      });
+      if (boardPane) pane.replaceChildren(boardPane);
+      return;
+    }
+    if (key === 'create') {
+      const creatorPane = createStickerCreatorPane({
+        onPlace: ({ blob, title }) => {
+          pick({ blob, title: title || 'Figurinha 16-bit' });
+        },
+        onSave: async ({ blob, title }) => {
+          try {
+            const { sha256Hex } = await import('./stage-media-wire.js?v=170');
+            const sha256 = await sha256Hex(blob);
+            await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Figurinha 16-bit');
+          } catch {
+            onNotice('Não foi possível salvar a figurinha em Minhas.');
+          }
+        },
+        onNotice,
+      });
+      if (creatorPane) pane.replaceChildren(creatorPane);
+      return;
+    }
     pane.replaceChildren(element('div', 'smt-empty', 'Carregando…'));
     try {
       if (key === 'pack') {

@@ -1,7 +1,7 @@
-import { createPadEditor } from './pad-editor.js?v=162';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=162';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=162';
-import { createPadTurbo } from './pad-turbo.js?v=162';
+import { createPadEditor } from './pad-editor.js?v=170';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=170';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=170';
+import { createPadTurbo } from './pad-turbo.js?v=170';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
@@ -70,7 +70,34 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
       onMode,
       onState: state => updateState('touch', state),
       bindDevices: container => {
-        devices = createPadDevices(container, { onState: state => updateState('hardware', state) });
+        const sendMouse = ev => getClient?.()?.sendInputEvent?.(ev);
+        devices = createPadDevices(container, {
+          onState: state => updateState('hardware', state),
+          onMouseMoveRel: (dx, dy) => sendMouse({ MouseMoveRel: { dx: Math.round(dx), dy: Math.round(dy) } }),
+          onMouseButton: (btn, pressed) => sendMouse({
+            MouseButton: { button: btn === 'right' ? 'Right' : btn === 'middle' ? 'Middle' : 'Left', pressed: Boolean(pressed) },
+          }),
+          onMouseWheel: (wx, wy) => sendMouse({ MouseWheel: { delta_x: Math.round(wx), delta_y: Math.round(wy) } }),
+          onMouseShortcut: kind => {
+            if (kind === 'double-click') {
+              sendMouse({ MouseButton: { button: 'Left', pressed: true } });
+              sendMouse({ MouseButton: { button: 'Left', pressed: false } });
+              setTimeout(() => {
+                sendMouse({ MouseButton: { button: 'Left', pressed: true } });
+                sendMouse({ MouseButton: { button: 'Left', pressed: false } });
+              }, 45);
+            } else if (kind === 'escape-or-kb') {
+              sendMouse({ KeyScan: { scancode: 0x01, extended: false, pressed: true } });
+              sendMouse({ KeyScan: { scancode: 0x01, extended: false, pressed: false } });
+            } else if (kind === 'enter') {
+              sendMouse({ KeyScan: { scancode: 0x1c, extended: false, pressed: true } });
+              sendMouse({ KeyScan: { scancode: 0x1c, extended: false, pressed: false } });
+            }
+          },
+          onGamepadMouseToggle: on => notify?.(on
+            ? '🖱 Controle físico em MODO MOUSE (Esq=cursor · A=clique · B=dir · Dir=scroll · Select+L1 volta ao jogo)'
+            : '🎮 Controle físico de volta ao MODO JOGO'),
+        });
         devices.setPlaying(playing);
         return devices;
       },

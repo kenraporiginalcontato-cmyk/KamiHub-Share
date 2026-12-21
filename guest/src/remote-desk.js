@@ -15,7 +15,7 @@ import {
   DEFAULT_PIN_ITERATIONS,
   derivePersonalPinHash,
   computePersonalProof,
-} from './blake3-lite.js?v=162';
+} from './blake3-lite.js?v=170';
 import {
   CODE_TO_SCANCODE,
   REMOTE_SHORTCUTS,
@@ -27,7 +27,8 @@ import {
   advanceTrackpadCursor,
   computeZoomAutoPan,
   computeTextDiffForIme,
-} from './remote-desk-input.js?v=162';
+} from './remote-desk-input.js?v=170';
+import { createPersonalToolsModal } from './second-monitor.js?v=170';
 
 const MODE_KEY = 'kh.remoteDesk.mode';
 const SENS_KEY = 'kh.remoteDesk.sens';
@@ -317,6 +318,19 @@ export function createRemoteDesk({
     showToast(`Velocidade do cursor: ${SPEEDS[speedIdx].label}`);
   });
 
+  const personalTools = createPersonalToolsModal({
+    sendPersonalOp: (op, payload) => {
+      const c = getClient?.();
+      return c?.sendPersonalOp ? c.sendPersonalOp(op, payload) : Promise.resolve({ ok: false, error: 'Host indisponível.' });
+    },
+    sendCombo: (codes) => sendKeyEvents(comboToKeyScanEvents(codes)),
+    showToast,
+  });
+
+  const toolsBtn = makeBtn('⚡ Meu PC', 'rd-btn is-accent', () => personalTools.open());
+  toolsBtn.id = 'rd-personal-tools-btn';
+  toolsBtn.title = '2º Monitor, Digitar Texto (Type Text), Top 5 Processos e Reset de GPU';
+
   const lockBtn = makeBtn('🎯 Trava 3D', 'rd-btn is-accent', () => {
     if (pointerLocked) exitPointerLock();
     else enterPointerLock();
@@ -335,7 +349,7 @@ export function createRemoteDesk({
   const closeBtn = makeBtn('×', 'rd-btn is-danger', () => setActive(false));
   closeBtn.title = 'Sair do Kami-Control';
 
-  rightGroup.append(lockBtn, kbBtn, scrollBtn, zoomBtn, speedBtn, collapseBtn, closeBtn);
+  rightGroup.append(toolsBtn, lockBtn, kbBtn, scrollBtn, zoomBtn, speedBtn, collapseBtn, closeBtn);
   bar.append(leftGroup, rightGroup);
 
   const hintEl = document.createElement('div');
@@ -1751,6 +1765,7 @@ export function createRemoteDesk({
       refreshUi();
     },
     openPinDialog,
+    openPersonalTools: () => personalTools.open(),
     setInputGrant(next) {
       grant = next && (next.mouse || next.keyboard) ? { mouse: Boolean(next.mouse), keyboard: Boolean(next.keyboard) } : null;
       if (!grant) {
@@ -1810,6 +1825,7 @@ export function createRemoteDesk({
       fab.remove();
       lockPill.remove();
       pinDialog.remove();
+      personalTools.destroy();
     },
   };
 }

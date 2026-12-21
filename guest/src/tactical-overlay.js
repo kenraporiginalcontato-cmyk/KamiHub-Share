@@ -2,8 +2,8 @@
 // Zero permissão de mouse no host, coordenadas normalizadas 0..1 alinhadas a contain/cover/fill,
 // e loop requestAnimationFrame estritamente sob demanda (0% CPU/GPU quando ocioso).
 
-import { validTip, drawLaserArt } from './laser-art.js?v=162';
-export { mountLaserPalette } from './laser-art.js?v=162';
+import { validTip, drawLaserArt } from './laser-art.js?v=170';
+export { mountLaserPalette } from './laser-art.js?v=170';
 
 export const LASER_COLORS = Object.freeze([
   'amarelo',
@@ -42,6 +42,10 @@ export const STROKE_TTL_MS = 4000;
 export const STROKE_BATCH_MS = 34; // <= 30 Hz
 export const LASER_RATE_LIMIT_PER_SEC = 5;
 export const MAX_ACTIVE_STROKES = 40;
+export const TEXT_SOLID_MS = 11500;
+export const TEXT_TTL_MS = 13500;
+export const MAX_ACTIVE_TEXTS = 24;
+export const MAX_TACTICAL_TEXT_LEN = 80;
 
 const LASER_MOVE_MS = 34;
 const LASER_TRAIL_MS = 220;
@@ -49,9 +53,20 @@ const LASER_FADE_MS = 460;
 const MAX_TRAIL_POINTS = 20;
 const FULL_CROP = Object.freeze({x:0,y:0,w:1,h:1});
 
-const VALID_TOOLS = new Set(['none', 'laser', 'draw']);
+const VALID_TOOLS = new Set(['none', 'laser', 'draw', 'text']);
 const STROKE_MIN_DELTA_NORM = 0.002;
 const MAX_POINTS_PER_STROKE = 240;
+
+/**
+ * Sanitiza texto efêmero tático: remove caracteres de controle, aplica trim e limita a 80 caracteres.
+ */
+export function sanitizeTacticalText(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, MAX_TACTICAL_TEXT_LEN);
+}
 
 /**
  * Sanitiza cor do apontador/traço contra whitelist estrita de 6 cores.
@@ -201,6 +216,7 @@ export function createTacticalOverlay({
   getTargetPeerId = null,
   onSendLaser = null,
   onSendStroke = null,
+  onSendText = null,
   onSendClear = null,
   onBlockedNotice = null,
   nowFn = null,
@@ -226,7 +242,7 @@ export function createTacticalOverlay({
   let canvasCssH = canvasEl?.height || 0;
   let dpr = 1;
 
-  let tool = 'none'; // 'none' | 'laser' | 'draw'
+  let tool = 'none'; // 'none' | 'laser' | 'draw' | 'text'
   let localTip = 'colecao';
   let localColor = 'amarelo';
   const policy = {
@@ -236,6 +252,7 @@ export function createTacticalOverlay({
 
   const pings = [];
   const strokes = [];
+  const texts = [];
   const strokeById = new Map();
   const laserRateByPeer = new Map();
   let laser = null;
@@ -248,6 +265,9 @@ export function createTacticalOverlay({
   let batchTimer = null;
   let rafId = 0;
   let strokeSeq = 0;
+  let textSeq = 0;
+  let activeTextPop = null;
+  let lastHandledTextEvent = null;
   let destroyed = false;
 
   function applyPointerEventsInvariant() {
@@ -384,7 +404,7 @@ export function createTacticalOverlay({
   }
 
   function stopLoopIfIdle() {
-    if (pings.length === 0 && strokes.length === 0 && !activeLocalStroke) {
+    if (pings.length === 0 && strokes.length === 0 && texts.length === 0 && !activeLocalStroke) {
       if (rafId) {
         cancelFrame(rafId);
         rafId = 0;
@@ -397,7 +417,7 @@ export function createTacticalOverlay({
 
   function ensureLoop() {
     if (destroyed || rafId) return;
-    if (pings.length === 0 && strokes.length === 0 && !activeLocalStroke) return;
+    if (pings.length === 0 && strokes.length === 0 && texts.length === 0 && !activeLocalStroke) return;
     rafId = requestFrame(() => {
       rafId = 0;
       renderFrame(getNow());
@@ -416,6 +436,11 @@ export function createTacticalOverlay({
         const expired = strokes[i];
         strokes.splice(i, 1);
         strokeById.delete(expired.id);
+      }
+    }
+    for (let i = texts.length - 1; i >= 0; i -= 1) {
+      if (now - texts[i].updatedAt >= TEXT_TTL_MS) {
+        texts.splice(i, 1);
       }
     }
   }
@@ -546,11 +571,139 @@ export function createTacticalOverlay({
     ctx.restore();
   }
 
+  function wrapCanvasText(text, maxWidthPx) {
+    const measure = (str) =>
+      typeof ctx?.measureText === 'function' ? ctx.measureText(str).width : str.length * 8;
+    const words = text.split(/\s+/).filter(Boolean);
+    if (!words.length) return [text];
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (measure(candidate) <= maxWidthPx || !current) {
+        if (measure(word) > maxWidthPx && !current) {
+          let chunk = '';
+          for (const ch of word) {
+            if (chunk && measure(chunk + ch) > maxWidthPx) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          current = chunk;
+        } else {
+          current = candidate;
+        }
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.slice(0, 4);
+  }
+
+  function drawTacticalText(entry, rect, c, now) {
+    if (!ctx || !entry || !entry.text) return;
+    const age = Math.max(0, now - entry.updatedAt);
+    let alpha = 1;
+    if (age > TEXT_SOLID_MS) {
+      alpha = Math.max(0, 1 - (age - TEXT_SOLID_MS) / (TEXT_TTL_MS - TEXT_SOLID_MS));
+    }
+    if (alpha <= 0.01) return;
+
+    const pt = mapPoint(entry, rect, c);
+    const hex = LASER_HEX[entry.color] || LASER_HEX.amarelo;
+    const maxLineW = Math.max(120, Math.min(320, rect.width - 28));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = false;
+    ctx.font = 'bold 14px monospace';
+
+    const lines = wrapCanvasText(entry.text, maxLineW);
+    const measure = (str) =>
+      typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * 8;
+    let maxTextW = 0;
+    for (const line of lines) {
+      maxTextW = Math.max(maxTextW, measure(line));
+    }
+
+    const padX = 10;
+    const padY = 7;
+    const lineH = 17;
+    const barH = 2;
+    const boxW = Math.min(Math.max(44, Math.ceil(maxTextW + padX * 2 + 4)), Math.max(60, Math.floor(rect.width - 12)));
+    const boxH = Math.ceil(lines.length * lineH + padY * 2 + barH);
+
+    const authorLabel = entry.author || 'Amigo';
+    ctx.font = 'bold 11px monospace';
+    const tagW = Math.min(boxW, Math.ceil(measure(authorLabel) + 12));
+    const tagH = 15;
+
+    const minX = rect.x + 4;
+    const maxX = Math.max(minX, rect.x + rect.width - boxW - 6);
+    const minY = rect.y + tagH + 4;
+    const maxY = Math.max(minY, rect.y + rect.height - boxH - 6);
+    const bx = Math.round(Math.max(minX, Math.min(maxX, pt.x - boxW / 2)));
+    const by = Math.round(Math.max(minY, Math.min(maxY, pt.y - boxH / 2)));
+
+    // Sombra sólida deslocada 16-bit
+    ctx.fillStyle = '#070410';
+    ctx.fillRect(bx + 3, by + 3, boxW + 2, boxH + 2);
+
+    // Contorno externo escuro
+    ctx.fillStyle = '#1a1020';
+    ctx.fillRect(bx - 2, by - 2, boxW + 4, boxH + 4);
+
+    // Fundo escuro da pílula pixelada
+    ctx.fillStyle = '#121831';
+    ctx.fillRect(bx, by, boxW, boxH);
+
+    // Contorno interno colorido (1px) + barra lateral esquerda em cor do laser
+    ctx.fillStyle = hex;
+    ctx.fillRect(bx, by, boxW, 2);
+    ctx.fillRect(bx, by, 4, boxH);
+    ctx.fillRect(bx + boxW - 1, by, 1, boxH);
+
+    // Etiqueta do autor acoplada no topo esquerdo
+    const tagY = by - tagH;
+    ctx.fillStyle = '#1a1020';
+    ctx.fillRect(bx - 2, tagY - 1, tagW + 4, tagH + 2);
+    ctx.fillStyle = hex;
+    ctx.fillRect(bx, tagY, 3, tagH);
+    if (typeof ctx.fillText === 'function') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = hex;
+      ctx.fillText(authorLabel, bx + 6, tagY + 11);
+
+      // Texto principal com sombra pixelada 1px
+      ctx.font = 'bold 14px monospace';
+      for (let i = 0; i < lines.length; i += 1) {
+        const ty = by + padY + 12 + i * lineH;
+        ctx.fillStyle = '#090512';
+        ctx.fillText(lines[i], bx + padX + 3, ty + 1);
+        ctx.fillStyle = '#fff8e8';
+        ctx.fillText(lines[i], bx + padX + 2, ty);
+      }
+    }
+
+    // Barra sutil de contagem regressiva no rodapé da pílula
+    const remainRatio = Math.max(0, Math.min(1, 1 - age / TEXT_TTL_MS));
+    ctx.fillStyle = '#080c1c';
+    ctx.fillRect(bx + 4, by + boxH - barH, boxW - 5, barH);
+    ctx.fillStyle = hex;
+    ctx.fillRect(bx + 4, by + boxH - barH, Math.round((boxW - 5) * remainRatio), barH);
+
+    ctx.restore();
+  }
+
   function renderFrame(now) {
     if (destroyed) return;
     pruneExpired(now);
 
-    if (pings.length === 0 && strokes.length === 0 && !activeLocalStroke) {
+    if (pings.length === 0 && strokes.length === 0 && texts.length === 0 && !activeLocalStroke) {
       rafId = 0;
       clearCanvasSurface();
       return;
@@ -587,6 +740,9 @@ export function createTacticalOverlay({
       if (activeLocalStroke) {
         drawStroke(activeLocalStroke, rect, c, now);
       }
+      for (let i = 0; i < texts.length; i += 1) {
+        drawTacticalText(texts[i], rect, c, now);
+      }
       for (let i = 0; i < pings.length; i += 1) {
         drawLaserPing(pings[i], rect, c, now);
       }
@@ -594,6 +750,12 @@ export function createTacticalOverlay({
     }
 
     ensureLoop();
+  }
+
+  function enforceTextCap() {
+    while (texts.length > MAX_ACTIVE_TEXTS) {
+      texts.shift();
+    }
   }
 
   function enforceStrokeCap() {
@@ -648,16 +810,188 @@ export function createTacticalOverlay({
     }, STROKE_BATCH_MS);
   }
 
+  function ensureTextPopStyles(doc) {
+    if (!doc || !doc.head || doc.getElementById?.('kh-tact-text-pop-style')) return;
+    const style = doc.createElement('style');
+    style.id = 'kh-tact-text-pop-style';
+    style.textContent = [
+      '.kh-tact-text-pop{',
+      '  position:absolute;z-index:24;display:flex;align-items:center;gap:4px;',
+      '  padding:5px;background:var(--painel,#121b3a);color:var(--branco,#fff8e8);',
+      '  border:2px solid var(--contorno,#1a1020);',
+      '  box-shadow:inset 0 0 0 2px var(--kh-tact-accent,#ffd23c),4px 4px 0 var(--contorno,#1a1020);',
+      '  font:17px/1 var(--fonte-texto,"VT323",monospace);pointer-events:auto;',
+      '  max-width:min(320px,calc(100% - 12px));box-sizing:border-box;',
+      '}',
+      '.kh-tact-text-pop input{',
+      '  flex:1 1 160px;min-width:110px;height:28px;padding:2px 6px;',
+      '  font:inherit;color:var(--branco,#fff8e8);background:var(--noite,#0b1024);',
+      '  border:2px solid var(--contorno,#1a1020);outline:none;border-radius:0;',
+      '}',
+      '.kh-tact-text-pop input:focus{border-color:var(--kh-tact-accent,#ffd23c);}',
+      '.kh-tact-text-pop button{',
+      '  flex:none;height:28px;padding:0 8px;font:inherit;line-height:1;cursor:pointer;',
+      '  border:2px solid var(--contorno,#1a1020);border-radius:0;',
+      '  box-shadow:inset 0 2px #ffffff26,inset 0 -2px #00000040;',
+      '}',
+      '.kh-tact-text-pop button[type="submit"]{',
+      '  background:var(--kh-tact-accent,#ffd23c);color:#1a1020;font-weight:bold;',
+      '}',
+      '.kh-tact-text-pop button[type="button"]{',
+      '  width:28px;padding:0;background:var(--vermelho-escuro,#9c1b2c);color:#fff;',
+      '  font-size:20px;',
+      '}',
+    ].join('\n');
+    doc.head.append(style);
+  }
+
+  function closeTextPrompt() {
+    if (!activeTextPop) return;
+    const pop = activeTextPop;
+    activeTextPop = null;
+    pop.cleanup?.();
+    pop.form?.remove?.();
+  }
+
+  function openTextPromptAt(clientX, clientY, sourceEvent = null) {
+    if (destroyed) return { ok: false, reason: 'destroyed' };
+    if (sourceEvent && sourceEvent === lastHandledTextEvent) {
+      return { ok: true, reused: true };
+    }
+    if (policy.drawBlocked) {
+      onBlockedNotice?.('Anotações temporariamente bloqueadas pelo anfitrião.');
+      return { ok: false, reason: 'blocked' };
+    }
+    const pt = fromClient(clientX, clientY);
+    if (!pt) return { ok: false, reason: 'outside_video' };
+    if (sourceEvent) lastHandledTextEvent = sourceEvent;
+
+    const parent = canvasEl?.parentElement || null;
+    const doc = parent?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    if (!parent || !doc || typeof doc.createElement !== 'function') {
+      return { ok: false, reason: 'no_parent' };
+    }
+
+    closeTextPrompt();
+    ensureTextPopStyles(doc);
+
+    const hex = LASER_HEX[localColor] || LASER_HEX.amarelo;
+    const form = doc.createElement('form');
+    form.className = 'kh-tact-text-pop';
+    form.setAttribute('autocomplete', 'off');
+    form.setAttribute('aria-label', 'Escrever texto temporário na tela');
+    form.style.setProperty('--kh-tact-accent', hex);
+
+    const input = doc.createElement('input');
+    input.type = 'text';
+    input.maxLength = MAX_TACTICAL_TEXT_LEN;
+    input.setAttribute('maxlength', String(MAX_TACTICAL_TEXT_LEN));
+    input.placeholder = 'Escrever na tela (12s)...';
+    input.setAttribute('aria-label', 'Escrever na tela');
+
+    const submitBtn = doc.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.textContent = 'Enviar';
+
+    const cancelBtn = doc.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = '×';
+    cancelBtn.title = 'Cancelar (Esc)';
+    cancelBtn.setAttribute('aria-label', 'Cancelar');
+
+    form.append(input, submitBtn, cancelBtn);
+
+    const stopBubble = (ev) => ev.stopPropagation();
+    form.addEventListener('pointerdown', stopBubble);
+    form.addEventListener('click', stopBubble);
+
+    const onKeyDown = (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeTextPrompt();
+      }
+    };
+    form.addEventListener('keydown', onKeyDown);
+
+    cancelBtn.addEventListener('click', () => closeTextPrompt());
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const val = input.value;
+      closeTextPrompt();
+      const clean = sanitizeTacticalText(val);
+      if (clean) {
+        placeLocalText(pt.x, pt.y, clean);
+      }
+    });
+
+    const pRect = typeof parent.getBoundingClientRect === 'function'
+      ? parent.getBoundingClientRect()
+      : { left: 0, top: 0, width: canvasCssW || 640, height: canvasCssH || 360 };
+    const estW = 290;
+    const estH = 44;
+    const relX = Number(clientX) - pRect.left;
+    const relY = Number(clientY) - pRect.top;
+    const maxL = Math.max(6, (pRect.width || estW) - estW - 6);
+    const maxT = Math.max(6, (pRect.height || estH) - estH - 6);
+    const left = Math.round(Math.max(6, Math.min(maxL, relX - estW / 2)));
+    const top = Math.round(Math.max(6, Math.min(maxT, relY - estH / 2)));
+    form.style.left = `${left}px`;
+    form.style.top = `${top}px`;
+
+    parent.append(form);
+
+    const onOutsideDown = (ev) => {
+      if (ev === sourceEvent) return;
+      if (!form.contains(ev.target)) {
+        closeTextPrompt();
+      }
+    };
+    doc.addEventListener('pointerdown', onOutsideDown, true);
+
+    activeTextPop = {
+      form,
+      input,
+      pt,
+      cleanup() {
+        doc.removeEventListener('pointerdown', onOutsideDown, true);
+      },
+    };
+
+    try {
+      input.focus?.({ preventScroll: true });
+    } catch {
+      input.focus?.();
+    }
+    return { ok: true, form, pt };
+  }
+
+  function onCanvasPointerDown(ev) {
+    if (destroyed || tool !== 'text' || ev.button !== 0 || ev.isPrimary === false) return;
+    if (ev === lastHandledTextEvent) return;
+    const res = openTextPromptAt(ev.clientX, ev.clientY, ev);
+    if (res.ok) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  }
+
+  if (canvasEl && typeof canvasEl.addEventListener === 'function') {
+    canvasEl.addEventListener('pointerdown', onCanvasPointerDown);
+  }
+
   function setTool(nextTool) {
     const clean = VALID_TOOLS.has(nextTool) ? nextTool : 'none';
     if(clean !== 'laser')endLocalLaser();
+    if (clean !== 'text') closeTextPrompt();
     if (clean === 'laser' && policy.laserMuted) {
       tool='none';
       applyPointerEventsInvariant();
       onBlockedNotice?.('Apontador laser silenciado na sala.');
       return tool;
     }
-    if (clean === 'draw' && policy.drawBlocked) {
+    if ((clean === 'draw' || clean === 'text') && policy.drawBlocked) {
       tool = 'none';
       applyPointerEventsInvariant();
       onBlockedNotice?.('Anotações temporariamente bloqueadas pelo anfitrião.');
@@ -673,6 +1007,9 @@ export function createTacticalOverlay({
 
   function setColor(color) {
     localColor = sanitizeLaserColor(color);
+    if (activeTextPop?.form?.style) {
+      activeTextPop.form.style.setProperty('--kh-tact-accent', LASER_HEX[localColor] || LASER_HEX.amarelo);
+    }
     return localColor;
   }
 
@@ -688,14 +1025,16 @@ export function createTacticalOverlay({
     if (typeof nextPolicy.drawBlocked === 'boolean') {
       policy.drawBlocked = nextPolicy.drawBlocked;
       if (policy.drawBlocked) {
+        closeTextPrompt();
         if (activeLocalStroke) {
           clearBatchTimer();
           pendingBatchPoints = [];
           activeLocalStroke = null;
         }
         strokes.length = 0;
+        texts.length = 0;
         strokeById.clear();
-        if (tool === 'draw') {
+        if (tool === 'draw' || tool === 'text') {
           tool = 'none';
           applyPointerEventsInvariant();
         }
@@ -942,13 +1281,121 @@ export function createTacticalOverlay({
     return true;
   }
 
+  function placeLocalText(xNorm, yNorm, text) {
+    if (destroyed) return { ok: false, reason: 'destroyed' };
+    if (policy.drawBlocked) {
+      onBlockedNotice?.('Anotações temporariamente bloqueadas pelo anfitrião.');
+      return { ok: false, reason: 'blocked' };
+    }
+    if (typeof xNorm !== 'number' || !Number.isFinite(xNorm) ||
+        typeof yNorm !== 'number' || !Number.isFinite(yNorm)) {
+      return { ok: false, reason: 'invalid_coords' };
+    }
+    const clean = sanitizeTacticalText(text);
+    if (!clean) return { ok: false, reason: 'empty' };
+
+    const now = getNow();
+    const me = resolveLocalAuthor();
+    const safePeer = String(me.peerId || 'local').replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 40) || 'local';
+    textSeq += 1;
+    const textId = `${safePeer}-t-${now.toString(36)}-${textSeq}`;
+    const x = Math.round(clampNorm(xNorm) * 10000) / 10000;
+    const y = Math.round(clampNorm(yNorm) * 10000) / 10000;
+    const color = sanitizeLaserColor(localColor, me.peerId);
+    const targetPeerId = typeof getTargetPeerId === 'function' ? resolveTargetPeerId() || null : null;
+
+    const entry = {
+      id: JSON.stringify([me.peerId, textId]),
+      textId,
+      x,
+      y,
+      color,
+      text: clean,
+      author: me.name,
+      peerId: me.peerId,
+      targetPeerId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    texts.push(entry);
+    enforceTextCap();
+
+    onSendText?.({
+      type: 'tactical-text',
+      textId,
+      x,
+      y,
+      xNorm: x,
+      yNorm: y,
+      color,
+      text: clean,
+      author: me.name,
+      targetPeerId,
+    });
+
+    ensureLoop();
+    return { ok: true, textId, entry };
+  }
+
+  function applyRemoteText(payload, authorId = 'remote', authorName) {
+    if (destroyed || policy.drawBlocked || !payload || typeof payload !== 'object') return false;
+    if (shouldIgnoreForTargetMismatch(payload)) return false;
+    const x = payload.xNorm ?? payload.x;
+    const y = payload.yNorm ?? payload.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return false;
+    if (typeof payload.textId !== 'string' || !payload.textId || payload.textId.length > 96) return false;
+    const clean = sanitizeTacticalText(payload.text);
+    if (!clean) return false;
+
+    const now = getNow();
+    const peerKey = String(authorId || 'remote');
+    const key = JSON.stringify([peerKey, payload.textId]);
+    const color = sanitizeLaserColor(payload.color, peerKey);
+    const author = sanitizeAuthorLabel(authorName ?? payload.author);
+
+    const existing = texts.find((item) => item.id === key);
+    if (existing) {
+      existing.x = x;
+      existing.y = y;
+      existing.color = color;
+      existing.text = clean;
+      existing.author = author;
+      existing.updatedAt = now;
+    } else {
+      texts.push({
+        id: key,
+        textId: payload.textId,
+        x,
+        y,
+        color,
+        text: clean,
+        author,
+        peerId: peerKey,
+        createdAt: now,
+        updatedAt: now,
+      });
+      enforceTextCap();
+    }
+    ensureLoop();
+    return true;
+  }
+
+  function applyRemoteClear(msg) {
+    if (destroyed) return false;
+    if (msg && shouldIgnoreForTargetMismatch(msg)) return false;
+    clearAll(false);
+    return true;
+  }
+
   function clearAll(broadcast = false) {
     resetLaser();
+    closeTextPrompt();
     clearBatchTimer();
     pendingBatchPoints = [];
     activeLocalStroke = null;
     pings.length = 0;
     strokes.length = 0;
+    texts.length = 0;
     strokeById.clear();
     stopLoopIfIdle();
     if (broadcast && typeof onSendClear === 'function') {
@@ -961,6 +1408,7 @@ export function createTacticalOverlay({
       rafActive: rafId !== 0,
       pingCount: pings.length,
       strokeCount: strokes.length + (activeLocalStroke ? 1 : 0),
+      textCount: texts.length,
       tool,
       color: localColor,
       policy: { ...policy },
@@ -976,6 +1424,9 @@ export function createTacticalOverlay({
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    if (canvasEl && typeof canvasEl.removeEventListener === 'function') {
+      canvasEl.removeEventListener('pointerdown', onCanvasPointerDown);
+    }
     clearAll(false);
     laserRateByPeer.clear();
     resetLaser();
@@ -994,8 +1445,14 @@ export function createTacticalOverlay({
     startLocalStroke,
     extendLocalStroke,
     endLocalStroke,
+    placeLocalText,
+    openTextPromptAt,
+    closeTextPrompt,
     handleRemoteLaser,
     handleRemoteStroke,
+    applyRemoteText,
+    handleRemoteText: applyRemoteText,
+    applyRemoteClear,
     clearAll,
     resize,
     getDebugStats,
@@ -1027,6 +1484,14 @@ export function bindTacticalPointer(surface, overlay, chooseTool, capture=false)
   function down(e) {
     if (active || e.button !== 0 || e.isPrimary === false) return;
     const tool = chooseTool(e);
+    if (tool === 'text') {
+      const opened = overlay.openTextPromptAt?.(e.clientX, e.clientY, e);
+      if (opened?.ok) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
     if (tool !== 'laser' && tool !== 'draw') return;
     e.preventDefault();
     e.stopPropagation();

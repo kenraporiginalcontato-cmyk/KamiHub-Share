@@ -96,6 +96,7 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
 
   const cleanLaser = makeCleanBtn('phone-clean-laser', '✦', 'Apontador laser');
   const cleanDraw = makeCleanBtn('phone-clean-draw', '✎', 'Desenhar na tela');
+  const cleanText = makeCleanBtn('phone-clean-text', 'Aa', 'Escrever na tela (10–15s)');
   const cleanColor = makeCleanBtn('phone-clean-color', '', 'Cor e ponta do laser', 'is-color');
   cleanColor.hidden = true;
   const cleanMedia = makeCleanBtn('phone-clean-media', '', 'Figurinhas e mídias', 'guest-media-btn');
@@ -112,6 +113,12 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
     dom.drawBtn?.click();
     syncCleanTools();
   });
+  cleanText.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    dom.textBtn?.click();
+    syncCleanTools();
+  });
   cleanColor.addEventListener('click', (e) => {
     e.stopPropagation();
     dismissHint();
@@ -124,25 +131,28 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
     else dom.mediaBtn?.click();
     syncCleanTools();
   });
-  cleanTools.append(cleanLaser, cleanDraw, cleanColor, cleanMedia);
+  cleanTools.append(cleanLaser, cleanDraw, cleanText, cleanColor, cleanMedia);
 
   function syncCleanTools() {
     const laserOn = dom.laserBtn?.getAttribute('aria-pressed') === 'true';
     const drawOn = dom.drawBtn?.getAttribute('aria-pressed') === 'true';
+    const textOn = dom.textBtn?.getAttribute('aria-pressed') === 'true';
     const mediaOn = dom.mediaBtn?.getAttribute('aria-pressed') === 'true';
     cleanLaser.setAttribute('aria-pressed', String(laserOn));
     cleanLaser.classList.toggle('is-active', laserOn);
     cleanDraw.setAttribute('aria-pressed', String(drawOn));
     cleanDraw.classList.toggle('is-active', drawOn);
+    cleanText.setAttribute('aria-pressed', String(textOn));
+    cleanText.classList.toggle('is-active', textOn);
     cleanMedia.setAttribute('aria-pressed', String(mediaOn));
     cleanMedia.classList.toggle('is-active', mediaOn);
-    cleanColor.hidden = !(laserOn || drawOn);
+    cleanColor.hidden = !(laserOn || drawOn || textOn);
     const ink = dom.laserColor?.style.getPropertyValue('--laser-color');
     if (ink) cleanColor.style.setProperty('--laser-color', ink);
   }
 
   const toolSyncObserver = new MutationObserver(syncCleanTools);
-  for (const el of [dom.laserBtn, dom.drawBtn, dom.mediaBtn, dom.laserColor]) {
+  for (const el of [dom.laserBtn, dom.drawBtn, dom.textBtn, dom.mediaBtn, dom.laserColor]) {
     if (el) toolSyncObserver.observe(el, { attributes: true, attributeFilter: ['aria-pressed', 'style'] });
   }
 

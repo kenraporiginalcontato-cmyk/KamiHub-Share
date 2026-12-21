@@ -3,13 +3,15 @@ import {
   NEUTRAL_GAMEPAD_STATE as neutral, defaultKeyMap, keyLabel, isValidVirtualPadCode,
   normalizeVirtualPadMap, normalizePhysicalMap, computeGamepadStateFromActions,
   remapPhysicalPad, sanitizeGamepadState, pressedPadActions, isNeutralGamepadState,
-} from './pad-mapping.js?v=162';
+} from './pad-mapping.js?v=170';
 import {
   autoCalibration, controls, SURGICAL_CONTROLS, normalizeSettings, tunePad, webPadKey,
   suggestDriftCalibration, drawStickCalibrationPreview,
-} from './pad-calibration.js?v=162';
-import { padArt } from './pad-art.js?v=162';
-import { PRESETS } from './pad-layout.js?v=162';
+} from './pad-calibration.js?v=170';
+import { padArt } from './pad-art.js?v=170';
+import { PRESETS } from './pad-layout.js?v=170';
+import { mountGamepadHealthPanel } from './gamepad-health.js?v=170';
+import { createGamepadMouseSimulator } from './gamepad-mouse.js?v=170';
 
 const STORE_KEY = 'kamihub.guest.devices.v1';
 const STANDARD = ['a','b','x','y','lb','rb',null,null,'back','start','l3','r3',
@@ -147,7 +149,15 @@ function profile(id, saved) {
   };
 }
 
-export function createPadDevices(container, { onState }) {
+export function createPadDevices(container, {
+  onState,
+  onMouseMoveRel = null,
+  onMouseButton = null,
+  onMouseWheel = null,
+  onMouseShortcut = null,
+  onGamepadMouseToggle = null,
+  nativeProbeUrl = null,
+} = {}) {
   function add(parent, tag, css = '', text = '') {
     const node = document.createElement(tag);
     if (css) node.className = css;
@@ -204,6 +214,9 @@ export function createPadDevices(container, { onState }) {
   const quickActions = add(devices, 'div', 'kh-row kh-pad-tools');
   const wizardStartBtn = add(quickActions, 'button', 'pad-btn kh-wizard-btn', '🧭 Assistente 15s (Controle Genérico)');
   const switchSwapBtn = add(quickActions, 'button', 'pad-btn kh-switch-btn', '⇄ Inverter A↔B e X↔Y (Switch)');
+  const padMouseBtn = add(quickActions, 'button', 'pad-btn kh-pad-mouse-btn', '🖱 Modo Mouse (Select+L1)');
+  padMouseBtn.setAttribute('aria-pressed', 'false');
+  padMouseBtn.title = 'Usar o controle físico como mouse do PC (segure Select + L1 por 0,35s p/ alternar)';
 
   // Assistente visual passo-a-passo 15s
   const wizardBox = add(devices, 'div', 'kh-wizard');
@@ -242,6 +255,7 @@ export function createPadDevices(container, { onState }) {
 
   add(details, 'div', 'kh-sliders');
   add(details, 'button', 'pad-btn kh-default', 'Restaurar calibração');
+  const healthHost = add(details, 'div', 'kh-health-host');
 
   add(root, 'div', 'kh-instruction').setAttribute('role', 'status');
   add(root, 'div', 'kh-list');
@@ -262,6 +276,23 @@ export function createPadDevices(container, { onState }) {
 
   const listeners = new AbortController();
   const held = new Set();
+  const healthPanel = mountGamepadHealthPanel({
+    container: healthHost,
+    nativeProbeUrl: nativeProbeUrl || null,
+  });
+  const gamepadMouse = createGamepadMouseSimulator({
+    onMoveRel: (dx, dy) => onMouseMoveRel?.(dx, dy),
+    onButton: (btn, down) => onMouseButton?.(btn, down),
+    onWheel: (wx, wy) => onMouseWheel?.(wx, wy),
+    onShortcut: (kind) => onMouseShortcut?.(kind),
+    onToggle: (on) => {
+      padMouseBtn.setAttribute('aria-pressed', String(on));
+      padMouseBtn.textContent = on ? '🖱 Mouse ATIVO (Select+L1)' : '🖱 Modo Mouse (Select+L1)';
+      if (on) updatePhysical(neutral);
+      onGamepadMouseToggle?.(on);
+    },
+  });
+  padMouseBtn.onclick = () => gamepadMouse.setEnabled(!gamepadMouse.isEnabled());
   const profiles = new Map(), calibrations = new Map(), genericMaps = new Map();
   let id = 'full', kind = 'xbox360', source = 'keys', target, selected, signature, settings;
   let active = false, playing = false, ready = false, frame, running, pendingReset = false;
@@ -1041,6 +1072,7 @@ export function createPadDevices(container, { onState }) {
       const gMap = pad.mapping === 'standard' ? null : genericMaps.get(pad.id) || null;
       const raw = readBrowserPad(pad, gMap);
       lastRawPad = raw;
+      healthPanel.recordSample(raw, now);
       if (running) measure(raw, now);
       else if (driftRun) measureDrift(raw, now);
       const tuned = tunePad(raw, selected, settings);
@@ -1054,7 +1086,9 @@ export function createPadDevices(container, { onState }) {
           tip.textContent = 'Solte o controle e pressione só um comando.';
         }
       } else if (ready && !running && !driftRun) {
-        updatePhysical(tuned);
+        const gmRes = gamepadMouse.processGamepadState(raw, now);
+        if (gmRes.consumed) updatePhysical(neutral);
+        else updatePhysical(tuned);
       }
     }
     schedule();
@@ -1113,6 +1147,8 @@ export function createPadDevices(container, { onState }) {
     },
     destroy() {
       playing = active = false;
+      gamepadMouse.reset();
+      healthPanel.destroy?.();
       pause();
       listeners.abort();
       container.replaceChildren();

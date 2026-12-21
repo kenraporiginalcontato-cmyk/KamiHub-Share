@@ -1,24 +1,24 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=162';
-import { applyKamiDelta } from './kami-stream.js?v=162';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=170';
+import { applyKamiDelta } from './kami-stream.js?v=170';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=162';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=162';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=170';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=170';
 import {
   checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad, sendNativeInput,
-} from './native-media.js?v=162';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=162';
-import { receiveSocial } from './social-wire.js?v=162';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=162';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=162';
+} from './native-media.js?v=170';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=170';
+import { receiveSocial } from './social-wire.js?v=170';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=170';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=170';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=162';
+} from './mqtt-wss.js?v=170';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,11 +36,11 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=162';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=170';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=162';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=162';
-import { StageMediaControl } from './stage-media-control.js?v=162';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=170';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=170';
+import { StageMediaControl } from './stage-media-control.js?v=170';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -1101,6 +1101,7 @@ export class GuestWebRtcClient {
     }
 
     if (msg.type === 'laser-ping' || msg.type === 'draw-stroke' ||
+        msg.type === 'tactical-text' ||
         msg.type === 'draw-clear' || msg.type === 'tactical-policy') {
       return receiveTactical(this, peer, msg);
     }
@@ -1138,6 +1139,18 @@ export class GuestWebRtcClient {
         maxAttempts: Number(msg.maxAttempts || 5),
         allowRemoteStart: msg.allowRemoteStart !== false,
       });
+      return;
+    }
+
+    if (msg.type === 'personal-ops-res') {
+      if (peer.id !== this.roomOwnerPeerId) return;
+      const reqId = typeof msg.reqId === 'string' ? msg.reqId : '';
+      const entry = this._personalOpPending?.get(reqId);
+      if (entry) {
+        this._personalOpPending.delete(reqId);
+        clearTimeout(entry.timer);
+        entry.resolve(msg.result && typeof msg.result === 'object' ? msg.result : { ok: false });
+      }
       return;
     }
 
@@ -1975,6 +1988,31 @@ export class GuestWebRtcClient {
     });
   }
 
+  sendPersonalOp(op, payload = {}) {
+    const id = this.roomOwnerPeerId;
+    if (!id || !op) return Promise.resolve({ ok: false, error: 'Host indisponível.' });
+    this._personalOpPending ??= new Map();
+    const reqId = `pop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this._personalOpPending.delete(reqId);
+        resolve({ ok: false, error: 'O PC demorou para responder.' });
+      }, 12000);
+      this._personalOpPending.set(reqId, { resolve, timer });
+      const sent = this.sendControlToPeer(id, {
+        type: 'personal-ops-req',
+        reqId,
+        op: String(op),
+        ...(payload && typeof payload === 'object' ? payload : {}),
+      });
+      if (!sent) {
+        clearTimeout(timer);
+        this._personalOpPending.delete(reqId);
+        resolve({ ok: false, error: 'Canal de controle fechado.' });
+      }
+    });
+  }
+
   // O navegador envia apenas o estado do controle. O daemon do host decide o
   // slot e aplica a divisão de funções, inclusive no modo copiloto.
   sendPadState(raw) {
@@ -2089,6 +2127,15 @@ export class GuestWebRtcClient {
 
     return sendTactical(this, {type:'laser-ping',xNorm:nx,yNorm:ny,
       color:sanitizeLaserColor(color,this.localPeerId), targetPeerId:targetPeerId || this.focusedRemotePeerId});
+  }
+
+  sendTacticalText(data = {}) {
+    return sendTactical(this, {
+      ...data,
+      type: 'tactical-text',
+      color: sanitizeLaserColor(data?.color, this.localPeerId),
+      targetPeerId: data?.targetPeerId || this.focusedRemotePeerId || null,
+    });
   }
 
   /**

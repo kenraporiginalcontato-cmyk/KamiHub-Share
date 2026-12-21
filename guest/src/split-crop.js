@@ -80,6 +80,13 @@ export const SPLIT_PRESETS = Object.freeze({
     group: '4p',
     rect: Object.freeze({ x: 0.5, y: 0.5, w: 0.5, h: 0.5 }),
   }),
+  'cinema-21-9': Object.freeze({
+    id: 'cinema-21-9',
+    label: '🎬 Cinema 21:9 (Sem Tarjas)',
+    shortLabel: '21:9',
+    group: 'cinema',
+    rect: Object.freeze({ x: 0, y: 0.12, w: 1, h: 0.76 }),
+  }),
   custom: Object.freeze({
     id: 'custom',
     label: 'Recorte Livre (Ajustável)',
@@ -251,6 +258,186 @@ export function computeCropTransform(crop, stageW, stageH, videoW, videoH, fillM
     transform: `translate(${txStr}, ${tyStr}) scale(${sxStr}, ${syStr})`,
     clipPath: `inset(${insetTop.toFixed(3)}% ${insetRight.toFixed(3)}% ${insetBottom.toFixed(3)}% ${insetLeft.toFixed(3)}%)`,
   };
+}
+
+const BAR_SAMPLE_SIZE = 64;
+const BAR_LUM_THRESHOLD = 14;
+const BAR_LINE_ACTIVE_RATIO = 0.05;
+const BAR_MIN_LIT_FRACTION = 0.08;
+const BAR_MIN_CONTENT_SPAN = 0.45;
+const BAR_MIN_TOTAL_MARGIN = 0.06;
+const BAR_AXIS_SNAP_MARGIN = 0.03;
+
+let barSampleCanvas = null;
+let barSampleCtx = null;
+
+function resolveRgbaSample(videoEl, sampleCtxFn) {
+  const size = BAR_SAMPLE_SIZE;
+
+  const extractBuffer = (obj) => {
+    if (!obj) return null;
+    if (ArrayBuffer.isView(obj) || Array.isArray(obj)) {
+      const pixels = Math.floor(obj.length / 4);
+      const side = Math.round(Math.sqrt(pixels));
+      if (side >= 4 && side * side * 4 <= obj.length) {
+        return { data: obj, width: side, height: side };
+      }
+      return null;
+    }
+    if (typeof obj === 'object') {
+      if (typeof obj.getImageData === 'function') {
+        if (videoEl && typeof obj.drawImage === 'function') {
+          obj.drawImage(videoEl, 0, 0, size, size);
+        }
+        const img = obj.getImageData(0, 0, size, size);
+        if (img?.data) {
+          return {
+            data: img.data,
+            width: Number(img.width) || size,
+            height: Number(img.height) || size,
+          };
+        }
+        return null;
+      }
+      if (obj.data && (ArrayBuffer.isView(obj.data) || Array.isArray(obj.data))) {
+        const w = Number(obj.width) || size;
+        const h = Number(obj.height) || size;
+        if (w >= 4 && h >= 4 && obj.data.length >= w * h * 4) {
+          return { data: obj.data, width: w, height: h };
+        }
+      }
+    }
+    return null;
+  };
+
+  if (typeof sampleCtxFn === 'function') {
+    try {
+      return extractBuffer(sampleCtxFn(videoEl, size, size));
+    } catch {
+      return null;
+    }
+  }
+
+  // Permite passar ImageData ou buffer RGBA direto em testes unitários
+  const direct = extractBuffer(videoEl);
+  if (direct) return direct;
+
+  if (!videoEl || typeof document === 'undefined') return null;
+  if (!videoEl.videoWidth || !videoEl.videoHeight) return null;
+  if (videoEl.readyState !== undefined && videoEl.readyState < 2) return null;
+
+  try {
+    if (!barSampleCanvas) {
+      barSampleCanvas = document.createElement('canvas');
+      barSampleCanvas.width = size;
+      barSampleCanvas.height = size;
+      barSampleCtx = barSampleCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!barSampleCtx) return null;
+    barSampleCtx.drawImage(videoEl, 0, 0, size, size);
+    const img = barSampleCtx.getImageData(0, 0, size, size);
+    return img?.data ? { data: img.data, width: size, height: size } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Detecta tarjas pretas (letterbox 21:9 ou pillarbox 4:3) amostrando o `<video>` em 64×64
+ * (ou um buffer RGBA injetado via `sampleCtxFn` para testes puros em Node).
+ * Rejeita quadros escuros/cutscenes para nunca colapsar o vídeo.
+ *
+ * @param {HTMLVideoElement|object|null} videoEl
+ * @param {Function} [sampleCtxFn]
+ * @returns {{ found: boolean, rect: { x: number, y: number, w: number, h: number } | null }}
+ */
+export function detectVideoBlackBars(videoEl, sampleCtxFn) {
+  const sample = resolveRgbaSample(videoEl, sampleCtxFn);
+  if (!sample) return { found: false, rect: null };
+
+  const { data, width: w, height: h } = sample;
+  const totalPixels = w * h;
+  if (totalPixels <= 0 || data.length < totalPixels * 4) {
+    return { found: false, rect: null };
+  }
+
+  const rowLit = new Uint16Array(h);
+  const colLit = new Uint16Array(w);
+  let litTotal = 0;
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      const idx = rowOff + x * 4;
+      const lum = 0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2];
+      if (lum > BAR_LUM_THRESHOLD) {
+        rowLit[y] += 1;
+        colLit[x] += 1;
+        litTotal += 1;
+      }
+    }
+  }
+
+  // Rejeita frames majoritariamente pretos (cutscenes escuras / fade-to-black)
+  if (litTotal / totalPixels < BAR_MIN_LIT_FRACTION) {
+    return { found: false, rect: null };
+  }
+
+  const minRowPx = Math.max(1, Math.ceil(w * BAR_LINE_ACTIVE_RATIO));
+  const minColPx = Math.max(1, Math.ceil(h * BAR_LINE_ACTIVE_RATIO));
+
+  let top = 0;
+  while (top < h && rowLit[top] < minRowPx) top += 1;
+  let bottom = h - 1;
+  while (bottom >= top && rowLit[bottom] < minRowPx) bottom -= 1;
+
+  let left = 0;
+  while (left < w && colLit[left] < minColPx) left += 1;
+  let right = w - 1;
+  while (right >= left && colLit[right] < minColPx) right -= 1;
+
+  if (top > bottom || left > right) {
+    return { found: false, rect: null };
+  }
+
+  let rx = left / w;
+  let ry = top / h;
+  let rw = (right - left + 1) / w;
+  let rh = (bottom - top + 1) / h;
+
+  // Rejeita recortes colapsados (ex.: logo pequeno isolado em fundo preto)
+  if (rw < BAR_MIN_CONTENT_SPAN || rh < BAR_MIN_CONTENT_SPAN) {
+    return { found: false, rect: null };
+  }
+
+  const barLeft = rx;
+  const barRight = Math.max(0, 1 - (rx + rw));
+  const barTop = ry;
+  const barBottom = Math.max(0, 1 - (ry + rh));
+
+  if (barTop + barBottom < BAR_MIN_TOTAL_MARGIN && barLeft + barRight < BAR_MIN_TOTAL_MARGIN) {
+    return { found: false, rect: null };
+  }
+
+  // Alinha eixo sem tarjas reais para 0..1 limpo
+  if (barLeft < BAR_AXIS_SNAP_MARGIN && barRight < BAR_AXIS_SNAP_MARGIN) {
+    rx = 0;
+    rw = 1;
+  }
+  if (barTop < BAR_AXIS_SNAP_MARGIN && barBottom < BAR_AXIS_SNAP_MARGIN) {
+    ry = 0;
+    rh = 1;
+  }
+
+  const rect = sanitizeCropRect({
+    x: Number(rx.toFixed(4)),
+    y: Number(ry.toFixed(4)),
+    w: Number(rw.toFixed(4)),
+    h: Number(rh.toFixed(4)),
+  });
+
+  if (!rect) return { found: false, rect: null };
+  return { found: true, rect };
 }
 
 function readStorage(key) {
@@ -559,6 +746,24 @@ export function createSplitCropController({
     return setPeekFull(!peekFull);
   }
 
+  function autoDetectBars({ silent = false } = {}) {
+    const video = typeof getVideo === 'function' ? getVideo() : null;
+    const detected = detectVideoBlackBars(video);
+    if (!detected.found || !detected.rect) {
+      if (!silent) {
+        notify?.('Nenhuma tarja preta detectada neste quadro (tente em uma cena clara ou use Cinema 21:9).');
+      }
+      return { found: false, rect: null, state: getState() };
+    }
+    const st = setCustomRect(detected.rect, { silent: true });
+    if (!silent) {
+      const hPct = Math.round(detected.rect.h * 100);
+      const wPct = Math.round(detected.rect.w * 100);
+      notify?.(`✨ Tarjas removidas automaticamente (${wPct}%×${hPct}%).`);
+    }
+    return { found: true, rect: detected.rect, state: st };
+  }
+
   function reset({ silent = false } = {}) {
     preset = 'full';
     fillMode = 'contain';
@@ -630,7 +835,7 @@ export function createSplitCropController({
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'kh-sc-preset-btn';
-      if (item.group === 're5') btn.classList.add('is-featured');
+      if (item.group === 're5' || item.group === 'cinema') btn.classList.add('is-featured');
       btn.dataset.preset = item.id;
       btn.textContent = item.label;
       btn.setAttribute('aria-pressed', 'false');
@@ -752,12 +957,20 @@ export function createSplitCropController({
 
     const footer = document.createElement('div');
     footer.className = 'kh-sc-actions';
+
+    const autoCropBtn = document.createElement('button');
+    autoCropBtn.type = 'button';
+    autoCropBtn.className = 'kh-sc-btn';
+    autoCropBtn.textContent = '✨ Auto-Cortar Tarjas (21:9)';
+    autoCropBtn.title = 'Analisa o quadro atual e remove tarjas pretas automaticamente';
+    autoCropBtn.addEventListener('click', () => autoDetectBars());
+
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'kh-sc-btn';
     resetBtn.textContent = '↺ Restaurar Tela Inteira';
     resetBtn.addEventListener('click', () => reset());
-    footer.append(resetBtn);
+    footer.append(autoCropBtn, resetBtn);
 
     root.append(intro, previewWrap, presetsLabel, presetGrid, modeRow, fineHeader, fineBox, footer);
 
@@ -846,6 +1059,7 @@ export function createSplitCropController({
     setFillMode,
     setPeekFull,
     togglePeekFull,
+    autoDetectBars,
     getEffectiveCrop,
     getUserCrop,
     getState,

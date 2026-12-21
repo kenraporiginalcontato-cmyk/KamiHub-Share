@@ -1,0 +1,244 @@
+/* Painel Digital Flutuante 16-bit (KamiHub v1.7.0)
+   Embutível dentro de .stage-media-tray ou em diálogo de edição in-place. */
+
+.sdb-pane {
+  --sdb-edge: var(--contorno, #1a1020);
+  --sdb-line: color-mix(in srgb, var(--borda, #34447d) 78%, var(--ciano, #5ce1e6));
+  --sdb-accent: var(--ponto-dia, #ffd23c);
+  --sdb-active: var(--ouro, #ffd23c);
+  --sdb-ink: var(--sobre-ouro, #1a1020);
+  --sdb-panel: var(--painel, #121b3a);
+  --sdb-panel-hi: var(--painel-claro, #1d2b57);
+  --sdb-night: var(--noite, #0b1024);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--branco, #fff4dc);
+  font: 17px/1.1 var(--fonte-texto, 'VT323', monospace);
+  user-select: none;
+}
+
+[data-tema="terror"] .sdb-pane {
+  --sdb-accent: var(--terror-texto, #ff7070);
+  --sdb-line: #873042;
+  --sdb-active: var(--sangue-vivo, #b3121f);
+  --sdb-ink: #fff5e9;
+}
+
+.sdb-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--sdb-panel-hi);
+  border: 2px solid var(--sdb-edge);
+  box-shadow: inset 0 -2px var(--sdb-line);
+}
+
+.sdb-edit-title {
+  font: 10px/1.3 var(--fonte-pixel, 'Press Start 2P', monospace);
+  color: var(--neve, #fff);
+  text-shadow: 2px 2px var(--sdb-edge);
+}
+
+.sdb-cancel-x {
+  width: 26px;
+  height: 26px;
+  padding: 0 0 2px;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  background: var(--vermelho-escuro, #9c1b2c);
+  border: 2px solid var(--sdb-edge);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.sdb-preview-wrap {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  background: var(--sdb-night);
+  border: 2px solid var(--sdb-edge);
+  box-shadow: inset 0 0 0 1px var(--sdb-line);
+}
+
+.sdb-preview-canvas {
+  display: block;
+  width: 100%;
+  max-height: 118px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.sdb-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sdb-pane button {
+  border: 2px solid var(--sdb-edge);
+  border-radius: 0;
+  background: var(--sdb-panel-hi);
+  color: var(--branco, #fff4dc);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 2px #ffffff1c, inset 0 -2px #00000044;
+}
+
+.sdb-pane button:hover:enabled {
+  border-color: var(--sdb-accent);
+}
+
+.sdb-pane button:active:enabled {
+  box-shadow: inset 0 2px #00000055;
+}
+
+.sdb-pane button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sdb-pane :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--sdb-accent);
+  outline-offset: 1px;
+}
+
+.sdb-theme-btn {
+  min-height: 28px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sdb-pane .sdb-theme-btn[aria-pressed="true"],
+.sdb-pane .sdb-mini-btn[aria-pressed="true"] {
+  background: var(--sdb-active);
+  color: var(--sdb-ink);
+  box-shadow: inset 0 2px #ffffff88, inset 0 -2px #00000033;
+}
+
+.sdb-style-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sdb-colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sdb-pane .sdb-color-btn {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: var(--sdb-swatch, #ffd23c);
+  box-shadow: inset 0 2px #ffffff66, inset 0 -2px #00000044;
+}
+
+.sdb-pane .sdb-color-btn[aria-pressed="true"] {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--sdb-edge), inset 0 0 0 2px #1a1020;
+}
+
+.sdb-pane .sdb-color-btn[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  background: #1a1020;
+}
+
+.sdb-mini-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sdb-pane .sdb-mini-btn {
+  min-width: 25px;
+  height: 24px;
+  padding: 0 5px;
+  font-size: 16px;
+}
+
+.sdb-title-input,
+.sdb-text-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  font: inherit;
+  color: var(--branco, #fff4dc);
+  background: var(--sdb-night);
+  border: 2px solid var(--sdb-edge);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--sdb-line);
+  user-select: text;
+}
+
+.sdb-title-input::placeholder,
+.sdb-text-input::placeholder {
+  color: var(--ciano, #7bdff2);
+  opacity: 0.78;
+}
+
+.sdb-text-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sdb-text-input {
+  resize: vertical;
+  min-height: 62px;
+  max-height: 120px;
+  line-height: 1.15;
+}
+
+.sdb-counter {
+  align-self: flex-end;
+  font-size: 15px;
+  color: var(--ciano, #7bdff2);
+}
+
+.sdb-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sdb-pane .sdb-btn {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.sdb-pane .sdb-btn-primary {
+  background: var(--sdb-active);
+  color: var(--sdb-ink);
+  font-weight: bold;
+  box-shadow: inset 0 2px #ffffffaa, inset 0 -3px #00000038, 2px 2px 0 var(--sdb-edge);
+}
+
+.sdb-pane .sdb-btn-secondary {
+  background: var(--sdb-panel-hi);
+  color: var(--neve, #fff);
+  box-shadow: inset 0 2px #ffffff24, inset 0 -3px #00000044, 2px 2px 0 var(--sdb-edge);
+}
+
+.sdb-pane .sdb-btn-ghost {
+  flex: 0 0 auto;
+  background: var(--sdb-night);
+  color: var(--ciano, #7bdff2);
+}

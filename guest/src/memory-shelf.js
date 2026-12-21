@@ -1,8 +1,8 @@
-import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=162';
-import { styleLocalPlushie } from './stage-assistant.js?v=162';
-import { PLUSHIES, drawLook } from './wardrobe-art.js?v=162';
-import { RARITIES } from './gacha-catalog.js?v=162';
-import { wardrobe, toggleStage, stageRoster, setAutoInvite } from './wardrobe-store.js?v=162';
+import { localPlushie, renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=170';
+import { styleLocalPlushie } from './stage-assistant.js?v=170';
+import { PLUSHIES, drawLook } from './wardrobe-art.js?v=170';
+import { RARITIES } from './gacha-catalog.js?v=170';
+import { wardrobe, toggleStage, stageRoster, setAutoInvite } from './wardrobe-store.js?v=170';
 
 const BODIES = {auto:'Escolha da Kami',bunny:'Coelhinho',chibi:'Chibi',animal:'Bichinho',monster:'Monstrinho',robot:'Robô',ghost:'Fantasminha',object:'Objeto vivo'};
 const GENRES = ['Filme','Série','Anime','Jogo','Terror','Aventura','Romance','Comédia','Fantasia','Ficção científica','Co-op'];

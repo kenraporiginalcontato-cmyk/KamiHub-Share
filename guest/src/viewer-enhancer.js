@@ -456,7 +456,7 @@ export function createViewerEnhancer({
     dlg.remove();
   }
 
-  function openDialog({ splitCrop = null, perfHud = null, wakeOled = null, pointerLock = null, initialTab = null } = {}) {
+  function openDialog({ splitCrop = null, perfHud = null, wakeOled = null, pointerLock = null, hudLoupe = null, desktopPip = null, initialTab = null } = {}) {
     if (typeof document === 'undefined') return null;
     closeDialog();
 
@@ -496,7 +496,15 @@ export function createViewerEnhancer({
       build: () => buildPanel(),
     });
 
-    if (perfHud || wakeOled) {
+    if (hudLoupe && typeof hudLoupe.buildPanel === 'function') {
+      tabs.push({
+        id: 'loupe',
+        label: '🔍 Espelho HUD',
+        build: () => hudLoupe.buildPanel(),
+      });
+    }
+
+    if (perfHud || wakeOled || desktopPip) {
       tabs.push({
         id: 'hud',
         label: '📊 Mini-HUD & OLED',
@@ -506,13 +514,27 @@ export function createViewerEnhancer({
           wrap.setAttribute('aria-label', 'Mini-HUD de Performance e Economia OLED');
           const intro = document.createElement('p');
           intro.className = 'kh-vx-intro';
-          intro.textContent = 'Acompanhe FPS/ping sem poluir a tela e proteja telas OLED em filmes ou cutscenes longas.';
+          intro.textContent = 'Acompanhe FPS/ping sem poluir a tela, proteja telas OLED ou solte o vídeo em Janela Flutuante PiP.';
           wrap.append(intro);
           if (perfHud && typeof perfHud.buildToggleRow === 'function') {
             wrap.append(perfHud.buildToggleRow());
           }
           if (wakeOled && typeof wakeOled.buildToggleRow === 'function') {
             wrap.append(wakeOled.buildToggleRow());
+          }
+          if (desktopPip && typeof desktopPip.toggle === 'function') {
+            const row = document.createElement('div');
+            row.className = 'kh-vx-block';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'kh-vx-btn';
+            btn.textContent = desktopPip.isActive?.() ? '⧉ Sair da Janela Flutuante (PiP)' : '⧉ Abrir Janela Flutuante (PiP · Sempre no Topo)';
+            btn.addEventListener('click', async () => {
+              await desktopPip.toggle();
+              btn.textContent = desktopPip.isActive?.() ? '⧉ Sair da Janela Flutuante (PiP)' : '⧉ Abrir Janela Flutuante (PiP · Sempre no Topo)';
+            });
+            row.append(btn);
+            wrap.append(row);
           }
           return wrap;
         },

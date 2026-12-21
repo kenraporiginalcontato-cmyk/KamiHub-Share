@@ -3,8 +3,9 @@
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, normalizeStageRotation,
   rotatedStageMediaBox, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=162';
-import { getStageStickers } from './stage-media-tray.js?v=162';
+} from './stage-media-overlay.js?v=170';
+import { getStageStickers } from './stage-media-tray.js?v=170';
+import { getBoardSpec } from './stage-digital-board.js?v=170';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
@@ -214,7 +215,7 @@ function position(view, item, rect) {
   }
 }
 
-export function createStageMediaStage({control, getSurface, onSave, onNotice, onPlace, onAiming, onDragging, guest = false}) {
+export function createStageMediaStage({control, getSurface, onSave, onEditBoard, onNotice, onPlace, onAiming, onDragging, guest = false}) {
   const cards = new Map(), starts = new Map(), touches = new Map();
   let layer, rect, surface, observed, observer, placement, drag, pinch, frame, pending, destroyed = false;
 
@@ -298,6 +299,9 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
       button(tools, 'grow', 'Aumentar', null, '+');
     }
     if (edit) {
+      if (getBoardSpec(id) || (item.sha256 && getBoardSpec(item.sha256))) {
+        view.editBoardBtn = button(tools, 'edit-board', 'Editar texto do painel digital', null, '✎');
+      }
       view.rotBtn = button(tools, 'rotate-cw', 'Girar 90° (R · Shift+clique: -90°)', null, '↻');
       view.flipBtn = button(tools, 'flip', 'Espelhar horizontal (F)', null, '⇄');
       view.pin = button(tools, 'pin', 'Fixar', 'overlay-pin');
@@ -350,6 +354,7 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     if (!view) return;
     const {item, edit} = view;
     if (action === 'save') onSave?.(item, control.blobs.get(id));
+    if (action === 'edit-board' && edit) onEditBoard?.(item);
     if (action === 'sound' && view.sound) setSound(view, view.media.video.muted);
     if (action === 'remove' && edit) control.remove(id);
     if (edit && (action === 'shrink' || action === 'grow')) {

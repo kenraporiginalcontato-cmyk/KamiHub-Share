@@ -1,19 +1,19 @@
-import { createAvatarElement } from './profile-avatar.js?v=162';
-import { finishBox } from './kami-wallet.js?v=162';
-import { sendSocial } from './social-wire.js?v=162';
-import { mountCinemaFx } from './cinema-fx.js?v=162';
-import { mountBingo } from './session-bingo.js?v=162';
-import { mountStudio } from './studio-room.js?v=162';
-import { mountKamiBoxController } from './kamibox-controller.js?v=162';
-import { mountKamiVoice } from './kami-voice.js?v=162';
-import { mountParty } from './party-room.js?v=162';
-import { getStudioStamp } from './gacha-cosmetics.js?v=162';
-import { mountRouteRadar } from './route-radar.js?v=162';
-import { mountPetSocial } from './pet-social.js?v=162';
-import { mountPetRace } from './pet-race.js?v=162';
-import { mountTierList } from './tier-list.js?v=162';
-import { mountKamiCam } from './kami-cam.js?v=162';
-import { mountMiniArcade } from './mini-arcade.js?v=162';
+import { createAvatarElement } from './profile-avatar.js?v=170';
+import { finishBox } from './kami-wallet.js?v=170';
+import { sendSocial } from './social-wire.js?v=170';
+import { mountCinemaFx } from './cinema-fx.js?v=170';
+import { mountBingo } from './session-bingo.js?v=170';
+import { mountStudio } from './studio-room.js?v=170';
+import { mountKamiBoxController } from './kamibox-controller.js?v=170';
+import { mountKamiVoice } from './kami-voice.js?v=170';
+import { mountParty } from './party-room.js?v=170';
+import { getStudioStamp } from './gacha-cosmetics.js?v=170';
+import { mountRouteRadar } from './route-radar.js?v=170';
+import { mountPetSocial } from './pet-social.js?v=170';
+import { mountPetRace } from './pet-race.js?v=170';
+import { mountTierList } from './tier-list.js?v=170';
+import { mountKamiCam } from './kami-cam.js?v=170';
+import { mountMiniArcade } from './mini-arcade.js?v=170';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 

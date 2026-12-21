@@ -1,7 +1,7 @@
-import { PAYOUTS } from './wardrobe-store.js?v=162';
-import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=162';
-import { ITEMS, RARITIES } from './gacha-catalog.js?v=162';
-import { worldCanvas } from './kami_world_assets.js?v=162';
+import { PAYOUTS } from './wardrobe-store.js?v=170';
+import { WEARABLES, PLUSHIES, drawItem } from './wardrobe-art.js?v=170';
+import { ITEMS, RARITIES } from './gacha-catalog.js?v=170';
+import { worldCanvas } from './kami_world_assets.js?v=170';
 
 const catalogue = new Map(ITEMS.map(i=>[i.id,i]));
 // Ao vivo só exibe um prêmio. As rotas de entrega continuam restritas ao inventário clássico.

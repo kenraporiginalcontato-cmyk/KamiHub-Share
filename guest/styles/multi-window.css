@@ -1,0 +1,480 @@
+/* KamiHub v1.7.0 / Android v1.3.0 — Multi-Window & Tela Dividida 16-bit
+   Mantém o vídeo como protagonista absoluto em split-screen nativo do Android
+   (retrato ou paisagem), compacta o cabeçalho e o #guest-dock em faixa única,
+   preserva controles touch usáveis e impede cortes ou estouros de layout. */
+
+[data-multi-window="true"],
+[data-multi-window="true"] body {
+  overflow: hidden;
+  border-radius: 0;
+}
+
+/* Pausa/reduz efeitos decorativos de fundo para priorizar 100% o vídeo */
+[data-multi-window="true"] .guest-bg-fx,
+[data-multi-window="true"] .guest-aurora,
+[data-multi-window="true"] .guest-moon,
+[data-multi-window="true"] #guest-fx-canvas {
+  opacity: 0.12;
+  animation: none !important;
+}
+
+/* Entrada da sala rolável sem corte */
+[data-multi-window="true"] .guest-join-view {
+  padding: 6px;
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-multi-window="true"] .guest-join-card {
+  width: min(400px, 100%);
+  padding: 10px;
+  gap: 6px;
+  border-width: 3px;
+  box-shadow: 3px 3px 0 var(--contorno, #060A18);
+}
+
+[data-multi-window="true"] .guest-join-head {
+  padding-bottom: 6px;
+}
+
+[data-multi-window="true"] .guest-join-subtitle,
+[data-multi-window="true"] .guest-join-privacy {
+  margin-block: 4px;
+  font-size: 16px;
+}
+
+/* Sala ativa: cabeçalho compacto + palco protagonista */
+[data-multi-window="true"] .guest-room-view {
+  grid-template-rows: 34px minmax(0, 1fr);
+}
+
+[data-multi-window="true"] .guest-topbar {
+  min-height: 34px;
+  padding: 0 4px;
+  gap: 4px;
+  border-bottom-width: 2px;
+  box-shadow: 0 2px 0 var(--contorno, #060A18);
+  overflow: hidden;
+}
+
+[data-multi-window="true"] .guest-topbar-left,
+[data-multi-window="true"] .guest-topbar-right {
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+[data-multi-window="true"] .guest-brand.is-compact,
+[data-multi-window="true"] .guest-kh02-badge {
+  display: none;
+}
+
+[data-multi-window="true"] .guest-pill {
+  padding: 2px 4px;
+  font-size: 6.5px;
+  min-height: 24px;
+  border-width: 2px;
+}
+
+[data-multi-window="true"] .guest-route-badge {
+  max-width: 88px;
+}
+
+[data-multi-window="true"] .guest-topbar .guest-btn {
+  min-height: 26px;
+  min-width: 30px;
+  padding: 3px 5px;
+  font-size: 6.5px;
+  box-shadow: 2px 2px 0 var(--contorno, #060A18);
+}
+
+/* Palco ocupa 100% da largura; chat permanece acessível pela gaveta lateral */
+[data-multi-window="true"] .guest-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-multi-window="true"] .guest-stage-wrap {
+  border-right: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-multi-window="true"] .guest-drawer-toggle-btn {
+  display: inline-flex;
+}
+
+[data-multi-window="true"] .guest-drawer-head {
+  display: flex;
+}
+
+[data-multi-window="true"] .guest-side-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(280px, 90vw);
+  max-width: 100vw;
+  z-index: 60;
+  border-left: 3px solid var(--contorno, #060A18);
+  transform: translateX(100%);
+  visibility: hidden;
+}
+
+[data-multi-window="true"] .guest-side-panel.is-open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+[data-multi-window="true"] #guest-stage {
+  min-height: 110px;
+  overflow: hidden;
+}
+
+[data-multi-window="true"] .guest-video,
+[data-multi-window="true"] .guest-wp-video {
+  object-fit: contain;
+}
+
+/* Dock inferior em linha única deslizável (não rouba altura do vídeo) */
+[data-multi-window="true"] #guest-dock,
+[data-multi-window="true"] .guest-dock {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 4px 5px;
+  padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top-width: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+[data-multi-window="true"] #guest-dock::-webkit-scrollbar,
+[data-multi-window="true"] .guest-dock::-webkit-scrollbar {
+  display: none;
+}
+
+[data-multi-window="true"] #guest-dock .guest-audio-actions,
+[data-multi-window="true"] #guest-dock .guest-dock-actions {
+  width: auto;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+[data-multi-window="true"] #guest-dock .guest-btn,
+[data-multi-window="true"] #guest-dock .guest-select {
+  min-height: 32px;
+  min-width: 34px;
+  padding: 3px 6px;
+  font-size: 14px;
+  flex: 0 0 auto;
+  box-shadow: 2px 2px 0 var(--contorno, #060A18);
+}
+
+[data-multi-window="true"] #guest-fullscreen-btn span {
+  display: none;
+}
+
+/* Cartões de espera e cortina compactos sem corte */
+[data-multi-window="true"] .guest-waiting-overlay,
+[data-multi-window="true"] .guest-curtain-overlay {
+  padding: 6px;
+}
+
+[data-multi-window="true"] .guest-waiting-card,
+[data-multi-window="true"] .guest-curtain-card {
+  padding: 8px 10px;
+  gap: 4px;
+  max-height: 100%;
+  overflow-y: auto;
+  box-shadow: 4px 4px 0 var(--contorno, #060A18);
+}
+
+[data-multi-window="true"] .guest-waiting-title,
+[data-multi-window="true"] .guest-curtain-title {
+  font-size: 8px;
+}
+
+[data-multi-window="true"] .guest-waiting-desc,
+[data-multi-window="true"] .guest-curtain-target {
+  font-size: 16px;
+}
+
+/* Controles touch (Gamepad, WASD e Kami-Control) sobrepostos sem esmagar o vídeo */
+[data-multi-window="true"] #guest-stage.pad-has-touch {
+  --phone-top: 0px;
+  --phone-bottom: 0px;
+}
+
+[data-multi-window="true"] .pad-has-touch .guest-video,
+[data-multi-window="true"] .pad-has-touch .guest-wp-video,
+[data-multi-window="true"] .pad-has-touch .guest-curtain-overlay,
+[data-multi-window="true"] .pad-has-touch .guest-waiting-overlay {
+  top: 0;
+  height: 100%;
+}
+
+[data-multi-window="true"] .pad-hud {
+  padding: 2px 4px;
+}
+
+[data-multi-window="true"] .pad-hud-bar .pad-btn {
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 14px;
+}
+
+[data-multi-window="true"] .pad-hud-field {
+  flex: 1;
+  height: auto;
+  margin-top: 0;
+}
+
+[data-multi-window="true"] .wt-look-hint,
+[data-multi-window="true"] .rd-hint {
+  display: none !important;
+}
+
+[data-multi-window="true"] .rd-hud {
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  gap: 3px;
+}
+
+[data-multi-window="true"] .rd-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 3px 4px;
+  scrollbar-width: none;
+}
+
+[data-multi-window="true"] .rd-bar::-webkit-scrollbar {
+  display: none;
+}
+
+[data-multi-window="true"] .rd-btn {
+  min-height: 26px;
+  padding: 3px 6px;
+  font-size: 14px;
+}
+
+/* Diálogos 16-bit contidos na metade da tela sem corte */
+[data-multi-window="true"] dialog[open] {
+  max-width: calc(100vw - 10px);
+  max-height: calc(100dvh - 10px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0;
+}
+
+/* Fallback automático por viewport compacto (Android split-screen ou janela reduzida) */
+@media (max-height: 440px) and (max-width: 600px) {
+  .guest-bg-fx,
+  .guest-aurora,
+  .guest-moon,
+  #guest-fx-canvas {
+    opacity: 0.14;
+    animation: none !important;
+  }
+
+  .guest-join-view {
+    padding: 6px;
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .guest-join-card {
+    padding: 10px;
+    gap: 6px;
+    box-shadow: 3px 3px 0 var(--contorno, #060A18);
+  }
+
+  .guest-room-view {
+    grid-template-rows: 34px minmax(0, 1fr);
+  }
+
+  .guest-topbar {
+    min-height: 34px;
+    padding: 0 4px;
+    gap: 4px;
+    border-bottom-width: 2px;
+    overflow: hidden;
+  }
+
+  .guest-topbar-left,
+  .guest-topbar-right {
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .guest-brand.is-compact,
+  .guest-kh02-badge {
+    display: none;
+  }
+
+  .guest-pill {
+    padding: 2px 4px;
+    font-size: 6.5px;
+    min-height: 24px;
+  }
+
+  .guest-route-badge {
+    max-width: 86px;
+  }
+
+  .guest-topbar .guest-btn {
+    min-height: 26px;
+    min-width: 30px;
+    padding: 3px 5px;
+    font-size: 6.5px;
+  }
+
+  .guest-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guest-stage-wrap {
+    border-right: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .guest-drawer-toggle-btn {
+    display: inline-flex;
+  }
+
+  .guest-drawer-head {
+    display: flex;
+  }
+
+  #guest-stage {
+    min-height: 110px;
+    overflow: hidden;
+  }
+
+  #guest-dock,
+  .guest-dock {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 4px 5px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top-width: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  #guest-dock::-webkit-scrollbar,
+  .guest-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  #guest-dock .guest-audio-actions,
+  #guest-dock .guest-dock-actions {
+    width: auto;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  #guest-dock .guest-btn,
+  #guest-dock .guest-select {
+    min-height: 32px;
+    min-width: 34px;
+    padding: 3px 6px;
+    font-size: 14px;
+    flex: 0 0 auto;
+  }
+
+  #guest-fullscreen-btn span {
+    display: none;
+  }
+
+  .guest-waiting-overlay,
+  .guest-curtain-overlay {
+    padding: 6px;
+  }
+
+  .guest-waiting-card,
+  .guest-curtain-card {
+    padding: 8px 10px;
+    gap: 4px;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  #guest-stage.pad-has-touch {
+    --phone-top: 0px;
+    --phone-bottom: 0px;
+  }
+
+  .pad-has-touch .guest-video,
+  .pad-has-touch .guest-wp-video,
+  .pad-has-touch .guest-curtain-overlay,
+  .pad-has-touch .guest-waiting-overlay {
+    top: 0;
+    height: 100%;
+  }
+
+  .pad-hud {
+    padding: 2px 4px;
+  }
+
+  .pad-hud-bar .pad-btn {
+    min-height: 28px;
+    padding: 2px 6px;
+    font-size: 14px;
+  }
+
+  .pad-hud-field {
+    flex: 1;
+    height: auto;
+    margin-top: 0;
+  }
+
+  .wt-look-hint,
+  .rd-hint {
+    display: none !important;
+  }
+
+  .rd-hud {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+  }
+
+  .rd-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px 4px;
+    scrollbar-width: none;
+  }
+
+  .rd-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-btn {
+    min-height: 26px;
+    padding: 3px 6px;
+    font-size: 14px;
+  }
+
+  dialog[open] {
+    max-width: calc(100vw - 10px);
+    max-height: calc(100dvh - 10px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
+  }
+}

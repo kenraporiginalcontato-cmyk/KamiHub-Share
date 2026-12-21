@@ -1,7 +1,8 @@
-import { createStageMediaStage } from './stage-media-stage.js?v=162';
-import { bindStageMediaInput } from './stage-media-input.js?v=162';
-import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=162';
-import { saveStageMedia } from './stage-media-library.js?v=162';
+import { createStageMediaStage } from './stage-media-stage.js?v=170';
+import { bindStageMediaInput } from './stage-media-input.js?v=170';
+import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=170';
+import { saveStageMedia } from './stage-media-library.js?v=170';
+import { createDigitalBoardPane, getBoardSpec, rememberBoardSpec } from './stage-digital-board.js?v=170';
 
 // Uma sessão por malha. A autoridade, o cache e o transporte vivem no
 // controlador; nenhuma URL do navegador é usada como identidade no protocolo.
@@ -11,8 +12,54 @@ export function mountStageMedia({
 }) {
   const control = mesh.stageMedia;
   const getSurface = () => document.hidden || !control.policy.enabled ? null : surface();
-  let lastTarget, lastRoom, preparing, tray, dragging = false, destroyed = false;
-  const busy = () => Boolean(tray?.isOpen() || stage.isAiming() || preparing || dragging);
+  let lastTarget, lastRoom, preparing, tray, editDialog, dragging = false, destroyed = false;
+  const busy = () => Boolean(tray?.isOpen() || editDialog?.open || stage.isAiming() || preparing || dragging);
+  function closeEditDialog() {
+    if (!editDialog) return;
+    const dlg = editDialog;
+    editDialog = null;
+    try { if (dlg.open) dlg.close(); } catch {}
+    dlg.remove();
+    busyChanged();
+  }
+  function openBoardEditDialog(item) {
+    const spec = getBoardSpec(item.id) || (item.sha256 && getBoardSpec(item.sha256));
+    if (!spec) return;
+    closeEditDialog();
+    const dlg = document.createElement('dialog');
+    dlg.className = 'sdb-edit-dialog';
+    dlg.setAttribute('aria-label', 'Editar Painel Digital');
+    const pane = createDigitalBoardPane({
+      initialSpec: spec,
+      onCancelEdit: closeEditDialog,
+      onPlace: async ({ blob, spec: nextSpec }) => {
+        closeEditDialog();
+        const ok = await send({ blob, boardSpec: nextSpec }, {
+          xNorm: item.xNorm,
+          yNorm: item.yNorm,
+          wNorm: item.wNorm,
+          rot: item.rot ?? 0,
+          flipX: Boolean(item.flipX),
+          ttlMs: item.pinned ? 0 : (item.ttlMs || 10000),
+        });
+        if (ok) control.remove(item.id);
+      },
+      onNotice: notice,
+    });
+    if (!pane) return;
+    dlg.append(pane);
+    dlg.addEventListener('close', () => {
+      if (editDialog === dlg) {
+        editDialog = null;
+        dlg.remove();
+        busyChanged();
+      }
+    });
+    document.body.append(dlg);
+    editDialog = dlg;
+    dlg.showModal();
+    busyChanged();
+  }
   function busyChanged() {
     if (!onBusy) return;
     if (busy()) onBusy(true);
@@ -21,6 +68,7 @@ export function mountStageMedia({
   }
   const stage = createStageMediaStage({
     control, getSurface, onNotice:notice,
+    onEditBoard: openBoardEditDialog,
     onSave:async (item,blob) => {
       try {
         if (tray) await tray.save(item,blob);
@@ -58,7 +106,14 @@ export function mountStageMedia({
         ? await prepareStageMedia(source.blob,{maxBytes:control.policy.maxBytes,signal:job.signal})
         : source;
       if (!job.signal.aborted && room === mesh.roomCode && getSurface() && canSend()) {
-        stage.aim(prepared, {...tray.settings(), rot:source.rot ?? 0, flipX:Boolean(source.flipX)});
+        const nextSource = source.boardSpec ? { ...prepared, boardSpec: source.boardSpec } : prepared;
+        const baseSettings = tray.settings();
+        stage.aim(nextSource, {
+          ...baseSettings,
+          ...(source.ttlMs !== undefined ? { ttlMs: source.ttlMs } : {}),
+          rot: source.rot ?? 0,
+          flipX: Boolean(source.flipX),
+        });
       }
     } catch (error) {
       if (!job.signal.aborted) notice(error.message || 'Não foi possível abrir esta mídia.');
@@ -76,13 +131,20 @@ export function mountStageMedia({
     tray?.close();
     stage.cancel();
     try {
+      const id = source.boardSpec ? `board_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}` : undefined;
+      if (source.boardSpec && id) rememberBoardSpec(id, source.boardSpec);
       const ok = await control.place({
+        ...(id ? { id } : {}),
         ...(source.blob ? {blob:source.blob} : {sourceKind:'pack',packId:source.packId}),
         targetPeerId:current.targetPeerId, xNorm,yNorm,
         rot:point?.rot ?? source.rot ?? 0,
         flipX:Boolean(point?.flipX ?? source.flipX),
-        ttlMs:point?.ttlMs ?? ttlMs, wNorm:point?.wNorm ?? wNorm,
+        ttlMs:point?.ttlMs ?? source.ttlMs ?? ttlMs, wNorm:point?.wNorm ?? wNorm,
       });
+      if (ok && source.boardSpec && id) {
+        const placed = control.items.get(id);
+        if (placed?.sha256) rememberBoardSpec(placed.sha256, source.boardSpec);
+      }
       if (!ok && mesh.isVisitingForeignRoom !== false && getSurface() &&
           !mesh.peers.get(mesh.roomOwnerPeerId)?.capabilities?.stageMedia) {
         notice('O anfitrião ainda não oferece suporte a mídias.');
@@ -108,6 +170,7 @@ export function mountStageMedia({
   });
   function dismiss() {
     const wasBusy = busy();
+    closeEditDialog();
     input.reset();
     cancelPreparation();
     stage.cancel();

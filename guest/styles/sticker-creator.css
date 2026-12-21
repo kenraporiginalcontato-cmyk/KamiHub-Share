@@ -1,0 +1,249 @@
+/* Criador de Figurinhas 16-bit (KamiHub v1.7.0)
+   Estética 16-bit nítida, embutível dentro de .stage-media-tray. */
+
+.stc-pane {
+  --stc-edge: var(--contorno, #1a1020);
+  --stc-line: color-mix(in srgb, var(--borda, #34447d) 78%, var(--ciano, #5ce1e6));
+  --stc-accent: var(--ponto-dia, #ffd23c);
+  --stc-active: var(--ouro, #ffd23c);
+  --stc-ink: var(--sobre-ouro, #1a1020);
+  --stc-panel-hi: var(--painel-claro, #1d2b57);
+  --stc-night: var(--noite, #0b1024);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--branco, #fff4dc);
+  font: 16px/1.05 var(--fonte-texto, 'VT323', monospace);
+  user-select: none;
+}
+
+[data-tema="terror"] .stc-pane {
+  --stc-accent: var(--terror-texto, #ff7070);
+  --stc-line: #873042;
+  --stc-active: var(--sangue-vivo, #b3121f);
+  --stc-ink: #fff5e9;
+}
+
+.stc-pane button {
+  border: 2px solid var(--stc-edge);
+  border-radius: 0;
+  background: var(--stc-panel-hi);
+  color: var(--branco, #fff4dc);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 2px #ffffff1c, inset 0 -2px #00000044;
+}
+
+.stc-pane button:hover:enabled {
+  border-color: var(--stc-accent);
+}
+
+.stc-pane button:active:enabled {
+  box-shadow: inset 0 2px #00000055;
+}
+
+.stc-pane button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stc-pane :is(button, input):focus-visible {
+  outline: 2px solid var(--stc-accent);
+  outline-offset: 1px;
+}
+
+.stc-source-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.stc-src-btn {
+  min-height: 30px;
+  padding: 4px 6px;
+}
+
+.stc-preview-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  padding: 6px;
+  border: 2px solid var(--stc-edge);
+  box-shadow: inset 0 0 0 1px var(--stc-line);
+  background-color: #141b33;
+  background-image:
+    linear-gradient(45deg, #1f294a 25%, transparent 25%),
+    linear-gradient(-45deg, #1f294a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1f294a 75%),
+    linear-gradient(-45deg, transparent 75%, #1f294a 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.stc-preview-wrap.is-drop {
+  outline: 2px dashed var(--stc-accent);
+  outline-offset: -3px;
+}
+
+.stc-preview-canvas {
+  display: block;
+  width: 120px;
+  height: 120px;
+  image-rendering: pixelated;
+}
+
+.stc-empty-hint {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  background: rgba(11, 16, 36, 0.86);
+  color: var(--ciano, #7bdff2);
+  pointer-events: none;
+}
+
+.stc-empty-hint strong {
+  color: var(--branco, #fff4dc);
+  font-size: 18px;
+}
+
+.stc-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stc-label {
+  flex: 0 0 64px;
+  color: var(--neve, #fff);
+  font-size: 16px;
+}
+
+.stc-btn-group {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.stc-opt-btn {
+  flex: 1 1 auto;
+  min-height: 26px;
+  padding: 2px 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.stc-pane .stc-opt-btn[aria-pressed="true"] {
+  background: var(--stc-active);
+  color: var(--stc-ink);
+  box-shadow: inset 0 2px #ffffff88, inset 0 -2px #00000033;
+}
+
+.stc-bg-row {
+  justify-content: space-between;
+}
+
+.stc-bg-toggle {
+  flex: 0 0 auto;
+  padding-inline: 8px;
+}
+
+.stc-tol-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stc-tol-slider {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--stc-accent);
+  cursor: pointer;
+}
+
+.stc-tol-val {
+  flex: 0 0 44px;
+  text-align: right;
+  color: var(--ciano, #7bdff2);
+  font-size: 15px;
+}
+
+.stc-pal-row {
+  align-items: flex-start;
+}
+
+.stc-pal-row .stc-label {
+  padding-top: 4px;
+}
+
+.stc-pal-dots {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 5px);
+  grid-template-rows: repeat(2, 5px);
+  border: 1px solid var(--stc-edge);
+  flex: none;
+}
+
+.stc-pal-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+}
+
+.stc-name-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 7px;
+  font: inherit;
+  color: var(--branco, #fff4dc);
+  background: var(--stc-night);
+  border: 2px solid var(--stc-edge);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--stc-line);
+  user-select: text;
+}
+
+.stc-name-input::placeholder {
+  color: var(--ciano, #7bdff2);
+  opacity: 0.78;
+}
+
+.stc-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.stc-pane .stc-btn-primary,
+.stc-pane .stc-btn-secondary {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.stc-pane .stc-btn-primary {
+  background: var(--stc-active);
+  color: var(--stc-ink);
+  font-weight: bold;
+  box-shadow: inset 0 2px #ffffffaa, inset 0 -3px #00000038, 2px 2px 0 var(--stc-edge);
+}
+
+.stc-pane .stc-btn-secondary {
+  background: var(--stc-panel-hi);
+  color: var(--neve, #fff);
+  box-shadow: inset 0 2px #ffffff24, inset 0 -3px #00000044, 2px 2px 0 var(--stc-edge);
+}

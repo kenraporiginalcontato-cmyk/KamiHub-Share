@@ -1,0 +1,314 @@
+/* KamiHub v1.7.0 — Modo "Espelho de Mini-Mapa" (HUD Loupe 16-bit) */
+
+.kh-hud-loupe {
+  position: absolute;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  background: var(--noite, #0C1329);
+  border: 3px solid var(--contorno, #060A18);
+  outline: 2px solid var(--ouro, #F7C53D);
+  outline-offset: -4px;
+  box-shadow: var(--sombra-lg, 4px 4px 0 #060A18);
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.kh-hud-loupe[hidden] {
+  display: none !important;
+}
+
+.kh-hud-loupe[data-corner="tl"] {
+  top: 10px;
+  left: 10px;
+}
+
+.kh-hud-loupe[data-corner="tr"] {
+  top: 10px;
+  right: 10px;
+}
+
+.kh-hud-loupe[data-corner="bl"] {
+  bottom: 10px;
+  left: 10px;
+}
+
+.kh-hud-loupe[data-corner="br"] {
+  bottom: 10px;
+  right: 10px;
+}
+
+.kh-hud-loupe[data-size="sm"] {
+  width: 176px;
+}
+
+.kh-hud-loupe[data-size="md"] {
+  width: 240px;
+}
+
+.kh-hud-loupe[data-size="lg"] {
+  width: 320px;
+}
+
+.kh-hud-loupe.is-dragging {
+  outline-color: var(--ciano, #9ADCF8);
+}
+
+.kh-loupe-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--painel-claro, #1A2650);
+  border-bottom: 2px solid var(--contorno, #060A18);
+  cursor: grab;
+  touch-action: none;
+}
+
+.kh-hud-loupe.is-dragging .kh-loupe-head {
+  cursor: grabbing;
+}
+
+.kh-loupe-title {
+  flex: 1 1 auto;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7px;
+  line-height: 1;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kh-loupe-zoom-tag {
+  padding: 2px 5px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.5px;
+  line-height: 1;
+  color: var(--ciano, #9ADCF8);
+}
+
+.kh-loupe-close {
+  appearance: none;
+  border-radius: 0;
+  border: 2px solid var(--contorno, #060A18);
+  background: var(--noite, #0C1329);
+  color: #FFB4BA;
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16px;
+  line-height: 1;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 1px 5px;
+  cursor: pointer;
+  box-shadow: 1px 1px 0 var(--contorno, #060A18);
+}
+
+.kh-loupe-close:hover,
+.kh-loupe-close:focus-visible {
+  background: var(--vermelho, #D22B2B);
+  color: #FFFFFF;
+}
+
+.kh-loupe-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #040712;
+  image-rendering: auto;
+}
+
+/* ==================== Painel 16-bit de Configuração ==================== */
+
+.kh-loupe-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--texto, var(--branco, #F4F1FF));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.kh-loupe-intro {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ciano, #9ADCF8);
+}
+
+.kh-loupe-section-title {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+}
+
+.kh-loupe-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kh-loupe-preset-btn {
+  appearance: none;
+  border-radius: 0;
+  padding: 7px 8px;
+  min-height: 34px;
+  text-align: left;
+  background: var(--painel-claro, #1A2650);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  outline: 1px solid var(--borda, #34447D);
+  outline-offset: -3px;
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.kh-loupe-preset-btn:hover,
+.kh-loupe-preset-btn:focus-visible {
+  background: var(--noite, #0C1329);
+  outline-color: var(--ouro, #F7C53D);
+}
+
+.kh-loupe-preset-btn.is-active {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+  outline-color: var(--contorno, #060A18);
+}
+
+.kh-loupe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 8px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+}
+
+.kh-loupe-seg {
+  display: inline-flex;
+  border: 2px solid var(--contorno, #060A18);
+  background: var(--painel, #121B3A);
+}
+
+.kh-loupe-seg-btn {
+  appearance: none;
+  border-radius: 0;
+  border: 0;
+  padding: 5px 9px;
+  min-height: 30px;
+  background: transparent;
+  color: var(--texto, var(--branco, #F4F1FF));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 16.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-loupe-seg-btn + .kh-loupe-seg-btn {
+  border-left: 2px solid var(--contorno, #060A18);
+}
+
+.kh-loupe-seg-btn:hover,
+.kh-loupe-seg-btn:focus-visible {
+  background: var(--painel-claro, #1A2650);
+}
+
+.kh-loupe-seg-btn.is-active {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-loupe-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--noite, #0C1329);
+  border: 2px solid var(--contorno, #060A18);
+}
+
+.kh-loupe-slider-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+}
+
+.kh-loupe-slider-lbl {
+  font-size: 16.5px;
+  color: var(--ciano, #9ADCF8);
+  white-space: nowrap;
+}
+
+.kh-loupe-range {
+  width: 100%;
+  min-width: 60px;
+  accent-color: var(--ouro, #F7C53D);
+  cursor: pointer;
+}
+
+.kh-loupe-slider-val {
+  text-align: right;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  color: var(--destaque-texto, var(--ouro, #F7C53D));
+}
+
+.kh-loupe-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.kh-loupe-btn {
+  appearance: none;
+  border-radius: 0;
+  padding: 6px 10px;
+  min-height: 32px;
+  background: var(--painel-claro, #1A2650);
+  color: var(--texto, var(--branco, #F4F1FF));
+  border: 2px solid var(--contorno, #060A18);
+  box-shadow: var(--sombra-sm, 2px 2px 0 #060A18);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kh-loupe-btn:hover:not(:disabled),
+.kh-loupe-btn:focus-visible:not(:disabled) {
+  background: var(--ouro, #F7C53D);
+  color: var(--sobre-ouro, #060A18);
+}
+
+.kh-loupe-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .kh-hud-loupe[data-size="sm"] {
+    width: 132px;
+  }
+  .kh-hud-loupe[data-size="md"] {
+    width: 172px;
+  }
+  .kh-hud-loupe[data-size="lg"] {
+    width: 220px;
+  }
+  .kh-loupe-preset-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,6 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=162';
-import { mountPhoneFrame } from './android-frame.js?v=162';
+import { recoverAndroidRoom } from './android-recovery.js?v=170';
+import { mountPhoneFrame } from './android-frame.js?v=170';
+import { createNetworkProfileController } from './network-profile.js?v=170';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -63,7 +64,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=162',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=170',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -105,6 +106,35 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   }
   select('Perfil do celular',profiles,'profile');
   select('Orientação',locks,'lock');
+  const netCtrl = createNetworkProfileController({
+    onApply(info) {
+      html.dataset.netKind = info.kind || 'other';
+      html.dataset.netMode = info.mode || 'auto';
+      if (info.mode === 'auto' && info.recommendedMode === 'cellular-eco' && prefs.profile === 'auto') {
+        html.dataset.phoneProfile = 'battery';
+        bridge.ui(['prefs', 'battery', prefs.lock, +prefs.tactile, +prefs.pip].join('|'));
+      } else if (prefs.profile === 'auto') {
+        html.dataset.phoneProfile = 'auto';
+        bridge.ui(['prefs', 'auto', prefs.lock, +prefs.tactile, +prefs.pip].join('|'));
+      }
+      pause();
+    },
+    onHandover(kind) {
+      if (inRoom()) {
+        toast(kind === 'wifi' ? '📶 Trocou para Wi-Fi — reconectando sem sair da sala…' : '📡 Trocou para 4G/5G — reconectando em modo economia…');
+        recoverAndroidRoom(getClient(), 'handover');
+      }
+    },
+    notify: toast,
+  });
+  const netLabel = node(settings, 'label', 'Perfil automático de rede (Wi-Fi / 4G)');
+  const netSel = node(netLabel, 'select', null, 'phone-net-mode');
+  for (const [val, txt] of [['auto', 'Automático (Wi-Fi Máx / 4G Economia)'], ['max', 'Sempre Máxima (60 FPS)'], ['eco', 'Sempre Economia de Dados (30 FPS)']]) {
+    node(netSel, 'option', txt).value = val;
+  }
+  netSel.value = netCtrl.getMode();
+  netSel.addEventListener('change', () => netCtrl.setMode(netSel.value));
+
   const frame=mountPhoneFrame(dom,state,settings,frameChanged,toast,stopDrawing,openMedia);
   toggle('Vibrar ao tocar nos botões','tactile');
   toggle('Vídeo em janela (PiP)','pip');
@@ -220,6 +250,14 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     else if(cmd==='network'||cmd==='resume') {
       lastPress=null;
       if(inRoom()) recoverAndroidRoom(getClient(),cmd);
+    } else if(cmd.startsWith('net|')||cmd.startsWith('handover|')) {
+      const parts = cmd.split('|');
+      const isHandover = parts[0] === 'handover';
+      netCtrl.onNativeNet(parts[1] || 'other', parts[2] === '1', isHandover);
+    } else if(cmd.startsWith('mw|')) {
+      html.dataset.multiWindow = String(cmd === 'mw|1');
+      sync();
+      frameChanged?.();
     } else if(cmd.startsWith('pip|')) {
       html.dataset.androidPip=String(cmd==='pip|1');
       sync();
