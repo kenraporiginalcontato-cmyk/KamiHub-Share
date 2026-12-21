@@ -1,14 +1,29 @@
 // A camada só conhece o vídeo de fundo pela geometria. Bytes, prazos e
 // autorização de cada ação pertencem ao StageMediaControl da sala.
 import {
-  clampStageMediaBounds, mapClientPointToStageMediaNorm, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=161';
-import { getStageStickers } from './stage-media-tray.js?v=161';
+  clampStageMediaBounds, mapClientPointToStageMediaNorm, normalizeStageRotation,
+  rotatedStageMediaBox, stageMediaRect, STAGE_TTLS, STICKERS,
+} from './stage-media-overlay.js?v=162';
+import { getStageStickers } from './stage-media-tray.js?v=162';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 const px = v => Math.round(v * 100) / 100 + 'px';
 const translate = (x, y) => `translate3d(${px(x)}, ${px(y)}, 0px)`;
+function snapRotation(deg, free = false) {
+  const norm = normalizeStageRotation(deg);
+  if (free) return norm;
+  for (const snap of [0, 90, 180, 270]) {
+    const diff = Math.min(Math.abs(norm - snap), 360 - Math.abs(norm - snap));
+    if (diff <= 5) return snap;
+  }
+  return norm;
+}
+function stepRotation(current, dir = 1) {
+  const norm = normalizeStageRotation(current);
+  if (norm % 90 === 0) return normalizeStageRotation(norm + dir * 90);
+  return normalizeStageRotation(dir > 0 ? Math.ceil(norm / 90) * 90 : Math.floor(norm / 90) * 90);
+}
 
 function child(parent, tag, className, text) {
   const el = parent.ownerDocument.createElement(tag);
@@ -51,7 +66,7 @@ function mountMedia(parent, {packId, blob}, onNotice) {
     }).catch(() => {
       if (sprite.isConnected) onNotice?.('Não foi possível abrir a figurinha.');
     });
-    return {destroy: () => frame.remove()};
+    return {frame, destroy: () => frame.remove()};
   }
   const isVideo = blob.type.startsWith('video/');
   const el = child(frame, isVideo ? 'video' : 'img', 'stage-media-content');
@@ -110,7 +125,7 @@ function mountMedia(parent, {packId, blob}, onNotice) {
     frame.remove();
     URL.revokeObjectURL(url);
   }
-  return {video: isVideo ? el : null, pause, destroy};
+  return {frame, video: isVideo ? el : null, pause, destroy};
 }
 
 // Cortar as barras de contain e a parte excedente de cover. As coordenadas
@@ -134,15 +149,27 @@ function measure({parent, video, fit, crop}) {
 function position(view, item, rect) {
   const bounds = clampStageMediaBounds(item.xNorm, item.yNorm, item.wNorm, item.aspect, rect);
   const {visibleW, visibleH, offsetX, offsetY} = rect;
-  const w = bounds.widthPct * rect.width / 100, h = w / bounds.aspect;
+  const rot = normalizeStageRotation(item.rot ?? 0);
+  const flipX = Boolean(item.flipX);
+  const baseW = bounds.widthPct * rect.width / 100, baseH = baseW / bounds.aspect;
+  const {boxW: w, boxH: h, frameW, frameH} = rotatedStageMediaBox(baseW, baseH, rot, visibleW, visibleH);
   const x = bounds.centerX - offsetX - w / 2, y = bounds.centerY - offsetY - h / 2;
-  const {node, tools, resize, author} = view;
+  const {node, tools, resize, rotate, angle, author, media} = view;
   if (view.x === x && view.y === y && view.w === w && view.h === h &&
+      view.rot === rot && view.flipX === flipX &&
       view.visibleW === visibleW && view.visibleH === visibleH) return;
   if (view.w !== w) node.style.width = px(w);
   if (view.h !== h) node.style.height = px(h);
   if (view.x !== x || view.y !== y) node.style.transform = translate(x, y);
-  Object.assign(view, {x, y, w, h, visibleW, visibleH});
+  const frameEl = media?.frame;
+  if (frameEl) {
+    frameEl.style.width = px(frameW);
+    frameEl.style.height = px(frameH);
+    const fx = flipX ? ' scaleX(-1)' : '';
+    const rotCss = rot ? ` rotate(${rot}deg)` : '';
+    frameEl.style.transform = `translate(-50%, -50%)${rotCss}${fx}`;
+  }
+  Object.assign(view, {x, y, w, h, rot, flipX, visibleW, visibleH});
   if (!tools) return; // prévia sem comandos
 
   // Os comandos acompanham a parte visível mesmo nos quatro cantos. Sem
@@ -167,6 +194,10 @@ function position(view, item, rect) {
   if (tagY < 1) tagY = above ? y + h : barY + barHeight;
   if (tagY + 18 >= visibleH) tagY = above ? y : 1;
   move(author, tagX, tagY);
+  if (angle) {
+    const angleX = tagX + 86 <= visibleW - 60 ? tagX + 86 : Math.max(1, tagX - 58);
+    move(angle, angleX, tagY);
+  }
   if (resize) {
     // Nunca encobrir o ponto de arraste de uma figurinha pequena no quadro.
     const right = Math.min(x + w, visibleW), left = Math.max(x, 0);
@@ -175,11 +206,17 @@ function position(view, item, rect) {
     const gripY = clamp(y + h - 18, 1, visibleH - 19);
     move(resize, gripX, above ? Math.max(barY + 26, gripY) : Math.min(barY - 18, gripY));
   }
+  if (rotate) {
+    const knob = view.guest ? 28 : 20;
+    const knobX = clamp(x + w - knob, 1, visibleW - knob - 1);
+    const preferredY = above ? Math.max(y + 1, barY + barHeight + 2) : clamp(y - knob - 2, 1, visibleH - knob - 1);
+    move(rotate, knobX, clamp(preferredY, 1, visibleH - knob - 1));
+  }
 }
 
 export function createStageMediaStage({control, getSurface, onSave, onNotice, onPlace, onAiming, onDragging, guest = false}) {
-  const cards = new Map(), starts = new Map();
-  let layer, rect, surface, observed, observer, placement, drag, frame, pending, destroyed = false;
+  const cards = new Map(), starts = new Map(), touches = new Map();
+  let layer, rect, surface, observed, observer, placement, drag, pinch, frame, pending, destroyed = false;
 
   function setSound(view, enabled) {
     if (!view.sound) return;
@@ -222,6 +259,16 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
       }
     }
     if (view.sound && view.sound.disabled !== !control.policy.allowAudio) setSound(view, false);
+    const rot = normalizeStageRotation(item.rot ?? 0);
+    const flipX = Boolean(item.flipX);
+    node.dataset.rot = String(rot);
+    node.dataset.flip = String(flipX);
+    if (view.flipBtn) label(view.flipBtn, flipX ? 'Desfazer espelhamento (F)' : 'Espelhar horizontal (F)', null, flipX);
+    if (view.angle) {
+      const showAngle = rot !== 0 || flipX || (drag?.mode === 'rotate' && drag.view === view) || (pinch?.view === view);
+      view.angle.hidden = !showAngle;
+      if (showAngle) view.angle.textContent = `${rot}°${flipX ? ' ⇄' : ''}`;
+    }
     position(view, item, rect);
   }
 
@@ -241,11 +288,20 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     const ttl = child(node, 'span', 'stage-media-ttl');
     const tools = child(node, 'div', 'stage-media-tools');
     const view = {node, media, author, ttl, tools, edit, localPause:false, guest};
+    if (edit) {
+      view.angle = button(node, 'reset-rot', 'Resetar rotação e espelho (0)', null, '0°');
+      view.angle.className = 'stage-media-button stage-media-angle';
+      view.angle.hidden = true;
+    }
     if (edit && guest) {
       button(tools, 'shrink', 'Diminuir', null, '−');
       button(tools, 'grow', 'Aumentar', null, '+');
     }
-    if (edit) view.pin = button(tools, 'pin', 'Fixar', 'overlay-pin');
+    if (edit) {
+      view.rotBtn = button(tools, 'rotate-cw', 'Girar 90° (R · Shift+clique: -90°)', null, '↻');
+      view.flipBtn = button(tools, 'flip', 'Espelhar horizontal (F)', null, '⇄');
+      view.pin = button(tools, 'pin', 'Fixar', 'overlay-pin');
+    }
     const animated = packId || mediaKind === 'video' || mediaKind === 'gif' ||
       (control.cache?.get(item.sha256)?.animated ?? item.mime === 'image/webp');
     if (animated) view.pause = button(tools, 'pause', 'Pausar', 'pausa');
@@ -256,6 +312,7 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     button(tools, 'save', 'Salvar em Minhas', 'estrela');
     if (edit) {
       button(tools, 'remove', 'Fechar', 'fechar');
+      view.rotate = button(node, 'rotate', 'Arraste para girar livremente (0°–359° · Shift sem imã)', null, '⟳');
       if (!guest) view.resize = button(node, 'resize', 'Redimensionar com o mouse ou as setas', null, '↘');
     }
     cards.set(id, view);
@@ -266,6 +323,7 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     const view = cards.get(id);
     if (!view) return;
     if (drag?.view === view) stopDrag();
+    if (pinch?.view === view) stopPinch();
     view.fade?.cancel();
     view.progress?.cancel();
     view.media.destroy();
@@ -279,6 +337,14 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     if (!action) return;
     if (action === 'center') return place(center());
     if (action === 'cancel') return cancel();
+    if (action === 'aim-rot' && placement) {
+      placement.item.rot = stepRotation(placement.item.rot ?? 0, e.shiftKey ? -1 : 1);
+      return position(placement.ghost, placement.item, rect);
+    }
+    if (action === 'aim-flip' && placement) {
+      placement.item.flipX = !placement.item.flipX;
+      return position(placement.ghost, placement.item, rect);
+    }
     const id = e.target.closest('.stage-media-card')?.dataset.id;
     const view = cards.get(id);
     if (!view) return;
@@ -288,6 +354,15 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     if (action === 'remove' && edit) control.remove(id);
     if (edit && (action === 'shrink' || action === 'grow')) {
       control.move(id, {wNorm:clamp(item.wNorm + (action === 'grow' ? .05 : -.05), .08, .65)});
+    }
+    if (edit && action === 'rotate-cw') {
+      control.move(id, {rot:stepRotation(item.rot ?? 0, e.shiftKey ? -1 : 1)});
+    }
+    if (edit && action === 'flip') {
+      control.move(id, {flipX:!item.flipX});
+    }
+    if (edit && action === 'reset-rot') {
+      control.move(id, {rot:0, flipX:false});
     }
     if (action === 'pin' && edit) control.move(id, {pinned:!item.pinned});
     if (action === 'pause') {
@@ -300,16 +375,72 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
   }
 
   function keyboard(e) {
+    if (placement && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        e.stopPropagation();
+        placement.item.rot = stepRotation(placement.item.rot ?? 0, e.shiftKey ? -1 : 1);
+        return position(placement.ghost, placement.item, rect);
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        e.stopPropagation();
+        placement.item.flipX = !placement.item.flipX;
+        return position(placement.ghost, placement.item, rect);
+      }
+      return;
+    }
     const view = cards.get(e.target.closest('.stage-media-card')?.dataset.id);
     if (!view?.edit || e.ctrlKey || e.altKey || e.metaKey) return;
+    const {id, xNorm, yNorm, wNorm} = view.item;
+    if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      e.stopPropagation();
+      return control.move(id, {rot:stepRotation(view.item.rot ?? 0, e.shiftKey ? -1 : 1)});
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      e.stopPropagation();
+      return control.move(id, {flipX:!view.item.flipX});
+    }
+    if (e.key === '0') {
+      e.preventDefault();
+      e.stopPropagation();
+      return control.move(id, {rot:0, flipX:false});
+    }
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
     const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
     if (!dx && !dy) return;
     e.preventDefault();
     e.stopPropagation();
-    const {id, xNorm, yNorm, wNorm} = view.item;
     if (e.target === view.resize) control.move(id, {wNorm:clamp(wNorm + (dx + dy) * .02, .08, .65)});
+    else if (e.target === view.rotate) control.move(id, {rot:normalizeStageRotation((view.item.rot ?? 0) + (dx + dy) * 15)});
     else control.move(id, point(xNorm + dx * .02 * rect.crop.w, yNorm + dy * .02 * rect.crop.h));
+  }
+
+  function wheel(e) {
+    if (!e.altKey) return;
+    const view = cards.get(e.target.closest('.stage-media-card')?.dataset.id);
+    if (!view?.edit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = e.deltaY > 0 ? 15 : -15;
+    control.move(view.item.id, {rot:normalizeStageRotation((view.item.rot ?? 0) + step)});
+  }
+
+  function cardCenterClient(view) {
+    const lb = layer.getBoundingClientRect();
+    return {cx:lb.left + view.x + view.w / 2, cy:lb.top + view.y + view.h / 2};
+  }
+
+  function stopPinch() {
+    if (!pinch) return;
+    const {view} = pinch;
+    pinch = null;
+    touches.clear();
+    view.node.classList.remove('is-dragging', 'is-rotating');
+    onDragging?.(false);
+    refresh(view, view.item);
   }
 
   function point(x, y) {
@@ -323,24 +454,62 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
 
   function down(e) {
     e.stopPropagation();
-    if (drag || e.isPrimary === false || e.button !== 0) return;
     const btn = e.target.closest('button');
-    if (btn && btn.dataset.action !== 'resize') return;
+    const action = btn?.dataset.action;
+    if (btn && action !== 'resize' && action !== 'rotate') return;
     const view = placement || cards.get(e.target.closest('.stage-media-card')?.dataset.id);
     if (!view) return;
+    if (!placement && view.edit && e.pointerType === 'touch' && !btn) {
+      touches.set(e.pointerId, {x:e.clientX, y:e.clientY, id:view.item.id});
+      const pair = [...touches.entries()].filter(([,p]) => p.id === view.item.id);
+      if (pair.length === 2) {
+        e.preventDefault();
+        stopDrag();
+        const [[id1, p1], [id2, p2]] = pair;
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (dist >= 12) {
+          pinch = {
+            view, id1, id2,
+            startDist:dist,
+            startAngle:Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI,
+            baseW:view.item.wNorm,
+            baseRot:view.item.rot ?? 0,
+          };
+          view.node.classList.add('is-dragging', 'is-rotating');
+          onDragging?.(true);
+          refresh(view, view.item);
+        }
+        return;
+      }
+    }
+    if (drag || pinch || e.isPrimary === false || e.button !== 0) return;
     e.preventDefault();
     view.node.focus({preventScroll:true});
     if (!placement && !view.edit) return;
     const {item} = view;
-    drag = {view, id:e.pointerId, x:e.clientX, y:e.clientY, item, resize:Boolean(btn),
-      origin:point(item.xNorm, item.yNorm)};
+    const mode = action === 'rotate' ? 'rotate' : action === 'resize' ? 'resize' : 'move';
+    drag = {
+      view, id:e.pointerId, x:e.clientX, y:e.clientY, item, mode,
+      resize:mode === 'resize',
+      origin:point(item.xNorm, item.yNorm),
+    };
+    if (mode === 'rotate') {
+      const {cx, cy} = cardCenterClient(view);
+      drag.cx = cx;
+      drag.cy = cy;
+      drag.startAngle = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
+      drag.baseRot = item.rot ?? 0;
+      view.node.classList.add('is-rotating');
+    }
     view.node.setPointerCapture(e.pointerId);
     if (!placement) onDragging?.(true);
     view.node.classList.add('is-dragging');
+    if (mode === 'rotate') refresh(view, item);
     if (placement) updatePointer(e);
   }
 
-  function updatePointer({clientX, clientY}) {
+  function updatePointer(e) {
+    const {clientX, clientY} = e;
     const {logical, fit, crop, width, height} = rect;
     const dx = drag ? clientX - drag.x : 0, dy = drag ? clientY - drag.y : 0;
     if (placement) {
@@ -352,6 +521,10 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
       const mid = span > 5 ? point(pt.xNorm - dx * crop.w / width / 2, pt.yNorm - dy * crop.h / height / 2) : pt;
       Object.assign(item, mid, {wNorm});
       position(placement.ghost, item, rect);
+    } else if (drag?.mode === 'rotate') {
+      const curAngle = Math.atan2(clientY - drag.cy, clientX - drag.cx) * 180 / Math.PI;
+      const nextRot = snapRotation(drag.baseRot + (curAngle - drag.startAngle), Boolean(e.shiftKey));
+      if (nextRot !== drag.view.item.rot) control.move(drag.item.id, {rot:nextRot});
     } else if (drag) {
       if (!drag.moved && dx === 0 && dy === 0) return;
       drag.moved = true;
@@ -366,6 +539,23 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
   }
 
   function move(e) {
+    if (pinch && touches.has(e.pointerId)) {
+      const prev = touches.get(e.pointerId);
+      touches.set(e.pointerId, {x:e.clientX, y:e.clientY, id:prev.id});
+      const p1 = touches.get(pinch.id1), p2 = touches.get(pinch.id2);
+      if (p1 && p2) {
+        e.preventDefault();
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const curAngle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        const wNorm = clamp(pinch.baseW * (dist / pinch.startDist), .08, .65);
+        const rot = snapRotation(pinch.baseRot + (curAngle - pinch.startAngle), false);
+        const cur = pinch.view.item;
+        if (Math.abs(wNorm - cur.wNorm) > .002 || rot !== cur.rot) {
+          control.move(cur.id, {wNorm, rot});
+        }
+      }
+      return;
+    }
     if ((!drag && !placement) || (drag && drag.id !== e.pointerId)) return;
     pending = e;
     if (!frame) frame = requestAnimationFrame(() => {
@@ -378,13 +568,21 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     if (frame) cancelAnimationFrame(frame);
     pending = frame = null;
     if (!drag) return;
-    const {view, id} = drag;
+    const {view, id, mode} = drag;
     drag = null;
     if (!placement) onDragging?.(false);
-    view.node.classList.remove('is-dragging');
+    view.node.classList.remove('is-dragging', 'is-rotating');
     if (view.node.hasPointerCapture(id)) view.node.releasePointerCapture(id);
+    if (mode === 'rotate' && view.item) refresh(view, view.item);
   }
   function up(e) {
+    if (touches.has(e.pointerId)) {
+      touches.delete(e.pointerId);
+      if (pinch && (e.pointerId === pinch.id1 || e.pointerId === pinch.id2)) {
+        stopPinch();
+        return;
+      }
+    }
     if (!drag || drag.id !== e.pointerId) return;
     e.stopPropagation();
     const commit = e.type === 'pointerup';
@@ -401,19 +599,24 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     layer.addEventListener('click', click);
     layer.addEventListener('dblclick', e => e.stopPropagation());
     layer.addEventListener('keydown', keyboard);
+    layer.addEventListener('wheel', wheel, {passive:false});
     parent.ownerDocument.addEventListener('visibilitychange', sync);
-    parent.ownerDocument.defaultView.addEventListener('blur', stopDrag);
+    parent.ownerDocument.defaultView.addEventListener('blur', stopAllDrag);
     observer = new ResizeObserver(sync);
     observer.observe(parent);
   }
+  function stopAllDrag() {
+    stopDrag();
+    stopPinch();
+  }
   function unmount() {
     if (!layer) return;
-    stopDrag();
+    stopAllDrag();
     observer.disconnect();
     observed?.removeEventListener('resize', sync);
     observed = null;
     layer.ownerDocument.removeEventListener('visibilitychange', sync);
-    layer.ownerDocument.defaultView.removeEventListener('blur', stopDrag);
+    layer.ownerDocument.defaultView.removeEventListener('blur', stopAllDrag);
     layer.remove();
     layer = null;
   }
@@ -490,10 +693,10 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     endAim();
     sync();
   }
-  function place({xNorm, yNorm, wNorm = placement.initialW}) {
+  function place({xNorm, yNorm, wNorm = placement.initialW, rot = placement.item?.rot ?? 0, flipX = Boolean(placement.item?.flipX)}) {
     const {source, ttlMs} = placement;
     cancel();
-    onPlace(source, {xNorm, yNorm, wNorm, ttlMs});
+    onPlace(source, {xNorm, yNorm, wNorm, ttlMs, rot:normalizeStageRotation(rot), flipX:Boolean(flipX)});
   }
   function aim(source, settings = {}) {
     if (destroyed || !control.policy.enabled) return false;
@@ -511,11 +714,17 @@ export function createStageMediaStage({control, getSurface, onSave, onNotice, on
     node.tabIndex = -1;
     const ghost = child(node, 'div', 'stage-media-ghost');
     placement.media = mountMedia(ghost, source, onNotice);
-    placement.ghost = {node:ghost};
-    placement.item = {...center(), wNorm:placement.initialW, aspect:source.aspect || 1};
+    placement.ghost = {node:ghost, media:placement.media};
+    placement.item = {
+      ...center(), wNorm:placement.initialW, aspect:source.aspect || 1,
+      rot:normalizeStageRotation(settings.rot ?? source.rot ?? 0),
+      flipX:Boolean(settings.flipX ?? source.flipX),
+    };
     position(placement.ghost, placement.item, rect);
     const banner = child(node, 'div', 'stage-media-banner');
     child(banner, 'span', 'stage-media-instruction', guest ? 'Toque na tela para soltar' : 'Clique para soltar ou arraste para ajustar');
+    button(banner, 'aim-rot', 'Girar 90° antes de soltar (R)', null, '↻ 90°');
+    button(banner, 'aim-flip', 'Espelhar antes de soltar (F)', null, '⇄');
     const home = button(banner, 'center', 'Jogar no centro', null, guest ? 'Centro' : 'Jogar no centro');
     button(banner, 'cancel', 'Cancelar', null, 'Cancelar');
     home.focus({preventScroll:true});

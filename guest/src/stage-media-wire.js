@@ -190,7 +190,7 @@ export function waitForDrain(dc, signal, timeout = 8000) {
 
 // Ler uma fatia por vez evita uma cópia de 8 MiB por destinatário. A espera
 // no SCTP nunca bloqueia mensagens de cancelamento ou callbacks dos controles.
-export async function sendChunks(dc, blob, transferId, signal, live) {
+export async function sendChunks(dc, blob, transferId, signal, live, onProgress) {
   if (!blob.size || blob.size > MAX_BYTES) return false;
   dc.bufferedAmountLowThreshold = LOW_WATER;
   const total = chunkCount(blob.size);
@@ -205,6 +205,9 @@ export async function sendChunks(dc, blob, transferId, signal, live) {
     }
     if (signal.aborted || !live() || dc.readyState !== 'open') return false;
     dc.send(encodeChunk(transferId,index,total,bytes));
+    if (onProgress && (index === 0 || (index & 15) === 15 || index + 1 === total)) {
+      onProgress(index + 1, total);
+    }
     // O SCTP é compartilhado com o chat e o laser mesmo em canais separados.
     // Dê uma janela no primeiro bloco e a cada 8 blocos (~96 KiB) para manter
     // cancelamentos e eventos responsivos sem engasgar vídeos grandes até 1 GB.

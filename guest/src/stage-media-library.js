@@ -1,7 +1,7 @@
 // Favoritos por origem. Não guardamos URLs temporárias, sala nem identidade de conexão.
-import { STICKERS, validStageHash, stageAuthor } from './stage-media-overlay.js?v=161';
-import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=161';
-import { sniffStageMedia } from './stage-media-codec.js?v=161';
+import { STICKERS, validStageHash, stageAuthor, normalizeStageRotation } from './stage-media-overlay.js?v=162';
+import { MAX_BYTES, sha256Hex } from './stage-media-wire.js?v=162';
+import { sniffStageMedia } from './stage-media-codec.js?v=162';
 
 const formats = new Map([
   ['image/gif','GIF'], ['image/webp','Imagem'], ['image/png','Imagem'],
@@ -38,9 +38,11 @@ const MAX_FAVORITE_BYTES = 64 * 1024 * 1024;
 // de catálogo atualiza o favorito sem duplicar seus bytes no IndexedDB.
 export async function saveStageMedia(item, blob, title = item.title) {
   const savedAt = Date.now();
+  const rot = normalizeStageRotation(item.rot ?? 0);
+  const flipX = Boolean(item.flipX);
   let entry;
   if (item.sourceKind === 'pack' && STICKERS.includes(item.packId)) {
-    entry = {id:`pack:${item.packId}`, packId:item.packId, savedAt};
+    entry = {id:`pack:${item.packId}`, packId:item.packId, rot, flipX, savedAt};
   } else {
     if (item.sourceKind !== 'blob' || !validStageHash(item.sha256) || !formats.has(item.mime) ||
         !(blob instanceof Blob) || !blob.size || blob.size > MAX_BYTES) {
@@ -54,7 +56,7 @@ export async function saveStageMedia(item, blob, title = item.title) {
       throw new Error('A mídia foi alterada.');
     }
     entry = {
-      id:item.sha256, savedAt, blob:blob.slice(0, blob.size, item.mime),
+      id:item.sha256, savedAt, rot, flipX, blob:blob.slice(0, blob.size, item.mime),
       title:cleanTitle(title) || `${formats.get(item.mime)} de ${stageAuthor(item.author)}`,
     };
   }

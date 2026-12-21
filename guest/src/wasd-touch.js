@@ -8,7 +8,7 @@ import {
   CODE_TO_SCANCODE,
   computeTrackpadDelta,
   mapTouchToHostNorm,
-} from './remote-desk-input.js?v=161';
+} from './remote-desk-input.js?v=162';
 
 export const WASD_STORAGE_KEY = 'kh.wasd.touch.1';
 const MOVE_COALESCE_MS = 8;

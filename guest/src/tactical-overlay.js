@@ -2,8 +2,8 @@
 // Zero permissão de mouse no host, coordenadas normalizadas 0..1 alinhadas a contain/cover/fill,
 // e loop requestAnimationFrame estritamente sob demanda (0% CPU/GPU quando ocioso).
 
-import { validTip, drawLaserArt } from './laser-art.js?v=161';
-export { mountLaserPalette } from './laser-art.js?v=161';
+import { validTip, drawLaserArt } from './laser-art.js?v=162';
+export { mountLaserPalette } from './laser-art.js?v=162';
 
 export const LASER_COLORS = Object.freeze([
   'amarelo',

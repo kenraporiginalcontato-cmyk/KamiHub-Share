@@ -1,7 +1,7 @@
 // Mascotes da Sala — interação social 16-bit entre os mascotes vestidos dos participantes.
 // Somente efeitos visuais e sincronização de visual; nunca altera carteiras ou inventários.
-import { drawLook } from './wardrobe-art.js?v=161';
-import { species, validLook } from './wardrobe-view.js?v=161';
+import { drawLook } from './wardrobe-art.js?v=162';
+import { species, validLook } from './wardrobe-view.js?v=162';
 
 export const PET_SPECIES = Object.freeze(['bunny', 'penguin', 'cat', 'fox', 'bat']);
 

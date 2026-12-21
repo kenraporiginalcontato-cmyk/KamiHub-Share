@@ -1,7 +1,7 @@
-import { createStageMediaStage } from './stage-media-stage.js?v=161';
-import { bindStageMediaInput } from './stage-media-input.js?v=161';
-import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=161';
-import { saveStageMedia } from './stage-media-library.js?v=161';
+import { createStageMediaStage } from './stage-media-stage.js?v=162';
+import { bindStageMediaInput } from './stage-media-input.js?v=162';
+import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=162';
+import { saveStageMedia } from './stage-media-library.js?v=162';
 
 // Uma sessão por malha. A autoridade, o cache e o transporte vivem no
 // controlador; nenhuma URL do navegador é usada como identidade no protocolo.
@@ -58,7 +58,7 @@ export function mountStageMedia({
         ? await prepareStageMedia(source.blob,{maxBytes:control.policy.maxBytes,signal:job.signal})
         : source;
       if (!job.signal.aborted && room === mesh.roomCode && getSurface() && canSend()) {
-        stage.aim(prepared,tray.settings());
+        stage.aim(prepared, {...tray.settings(), rot:source.rot ?? 0, flipX:Boolean(source.flipX)});
       }
     } catch (error) {
       if (!job.signal.aborted) notice(error.message || 'Não foi possível abrir esta mídia.');
@@ -79,6 +79,8 @@ export function mountStageMedia({
       const ok = await control.place({
         ...(source.blob ? {blob:source.blob} : {sourceKind:'pack',packId:source.packId}),
         targetPeerId:current.targetPeerId, xNorm,yNorm,
+        rot:point?.rot ?? source.rot ?? 0,
+        flipX:Boolean(point?.flipX ?? source.flipX),
         ttlMs:point?.ttlMs ?? ttlMs, wNorm:point?.wNorm ?? wNorm,
       });
       if (!ok && mesh.isVisitingForeignRoom !== false && getSurface() &&
@@ -137,6 +139,10 @@ export function mountStageMedia({
   }
   function handle(event) {
     if (event.type === 'media-rejected') return notice(event.message);
+    if (event.type === 'media-progress') {
+      const verb = event.direction === 'tx' ? 'Enviando mídia' : 'Recebendo mídia';
+      return notice(event.pct >= 100 ? 'Mídia enviada para a sala.' : `${verb}… ${event.pct}%`);
+    }
     if (event.type === 'media-policy') policy();
     if (event.type === 'media-clear') dismiss();
     stage.handle(event);

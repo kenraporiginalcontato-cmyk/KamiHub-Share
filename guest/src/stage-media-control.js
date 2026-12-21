@@ -1,11 +1,11 @@
 // Terceiro canal da malha social. Só o dono da sala decide quais itens
 // entram no palco. Nem metadados nem blocos passam por control ou hid.
-import { stageMediaItem, validStageId, validStageHash, validStagePosition } from './stage-media-overlay.js?v=161';
-import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=161';
+import { stageMediaItem, validStageId, validStageHash, validStagePosition, validStageRotation } from './stage-media-overlay.js?v=162';
+import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=162';
 import {
   CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, createSha256, decodeChunk,
   newTransferId, sendChunks, sha256Hex, validTransfer,
-} from './stage-media-wire.js?v=161';
+} from './stage-media-wire.js?v=162';
 
 const RX_PART_BYTES = 4 * 1024 * 1024;
 const GIF_MAX_BYTES = 64 * 1024 * 1024;
@@ -27,8 +27,8 @@ const fields = (o, list) => object(o) && Object.keys(o).every(k=>list.includes(k
 const policyKeys = Object.keys(DEFAULT_MEDIA_POLICY);
 const base = ['type','room'];
 const meta = [...base,'id','targetPeerId','sourceKind','packId','sha256','mediaKind','mime','totalBytes',
-  'totalChunks','xNorm','yNorm','wNorm','aspect','ttlMs','pinned','muted','paused','hasAudio'];
-const moveKeys = ['xNorm','yNorm','wNorm','pinned','paused','muted'];
+  'totalChunks','xNorm','yNorm','wNorm','aspect','rot','flipX','ttlMs','pinned','muted','paused','hasAudio'];
+const moveKeys = ['xNorm','yNorm','wNorm','rot','flipX','pinned','paused','muted'];
 const inRange = (n,min,max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const owned = (mesh) => mesh.isVisitingForeignRoom === false &&
   (!mesh.roomOwnerPeerId || mesh.localPeerId === mesh.roomOwnerPeerId);
@@ -74,8 +74,8 @@ function isValidSize(item,size,count,policy) {
 function change(item,patch) {
   if (!fields(patch,moveKeys) || !Object.keys(patch).length) return null;
   const next = {...item,...patch};
-  if (!validStagePosition(next) || typeof next.paused !== 'boolean' ||
-      typeof next.pinned !== 'boolean' || typeof next.muted !== 'boolean') return null;
+  if (!validStagePosition(next) || !validStageRotation(next.rot) || typeof next.flipX !== 'boolean' ||
+      typeof next.paused !== 'boolean' || typeof next.pinned !== 'boolean' || typeof next.muted !== 'boolean') return null;
   // A preferência de som é sempre local. Um controle remoto não liga áudio.
   next.muted = true;
   if (next.pinned !== item.pinned) next.ttlMs = next.pinned ? 0 : 10000;
@@ -559,7 +559,17 @@ export class StageMediaControl {
     offer.sending = true;
     const signal = offer.controller.signal;
     const live = () => this._live(link) && link.offers.get(m.id) === offer;
-    sendChunks(link.dc,offer.blob,m.transferId,signal,live).catch(()=>false).then(ok=>{
+    const showProgress = offer.blob.size >= 2 * 1024 * 1024;
+    let lastBucket = -1;
+    const onProgress = showProgress ? (sent, total) => {
+      const pct = Math.min(100, Math.round((sent / total) * 100));
+      const bucket = Math.floor(pct / 10);
+      if (bucket !== lastBucket || pct === 100) {
+        lastBucket = bucket;
+        this._emit('media-progress', {id:m.id, direction:'tx', pct});
+      }
+    } : undefined;
+    sendChunks(link.dc,offer.blob,m.transferId,signal,live,onProgress).catch(()=>false).then(ok=>{
       offer.sending = false;
       if (ok || signal.aborted || !live()) return;
       if (owned(this.mesh)) this._send(link,{type:'media-remove',id:m.id});
@@ -603,7 +613,17 @@ export class StageMediaControl {
         p.bufLen = 0;
       }
     }
-    if (++p.index !== p.total) return;
+    if (++p.index !== p.total) {
+      if (p.size >= 2 * 1024 * 1024) {
+        const pct = Math.min(99, Math.round((p.index / p.total) * 100));
+        const bucket = Math.floor(pct / 10);
+        if (bucket !== p.lastRxBucket) {
+          p.lastRxBucket = bucket;
+          this._emit('media-progress', {id, direction:'rx', pct});
+        }
+      }
+      return;
+    }
     if (p.buf && p.bufLen > 0) {
       p.parts.push(new Blob([p.buf.subarray(0, p.bufLen)]));
       p.buf = null;

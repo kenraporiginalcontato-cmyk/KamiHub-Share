@@ -30,8 +30,6 @@
   left: 0;
   top: 0;
   background: transparent;
-  outline: 1px solid var(--sm-ink);
-  box-shadow: 2px 2px 0 #07041080;
 }
 
 .stage-media-card {
@@ -45,25 +43,40 @@
 .stage-media-card:focus-within { z-index: 1; }
 .stage-media-card:hover, .stage-media-card.is-dragging { z-index: 2; }
 
-.stage-media-card:is(:hover, :focus-within, .is-dragging) {
+.stage-media-card:is(:hover, :focus-within, .is-dragging) > .stage-media-frame {
   outline: 1px solid var(--sm-accent);
   box-shadow: 0 0 0 2px var(--sm-ink), 3px 3px 0 #07041080;
 }
 
-.stage-media-frame, .stage-media-frame > .stage-media-content {
+.stage-media-card.is-rotating {
+  outline: 1px dashed var(--sm-accent);
+  cursor: grabbing;
+}
+
+.stage-media-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  outline: 1px solid var(--sm-ink);
+  box-shadow: 2px 2px 0 #07041080;
+  pointer-events: none;
+}
+
+.stage-media-frame > .stage-media-content {
   width: 100%;
   height: 100%;
   display: block;
   background: transparent;
   object-fit: contain;
   pointer-events: none;
-}
-
-.stage-media-frame > .stage-media-content {
   image-rendering: auto;
 }
-
-.stage-media-frame { overflow: hidden; }
 .stage-media-card > .stage-media-frame { animation: stage-media-pop 135ms steps(5); }
 .stage-media-sprite {
   width: calc(100% * var(--sm-frames, 1));
@@ -79,8 +92,10 @@
 @keyframes stage-media-pop { from { scale: .8; opacity: .4; } 70% { scale: 1.04; } }
 
 .stage-media-author,
+.stage-media-angle,
 .stage-media-tools,
 .stage-media-button[data-action="resize"],
+.stage-media-button[data-action="rotate"],
 .stage-media-ttl {
   position: absolute;
   left: 0;
@@ -112,11 +127,12 @@
 }
 
 .stage-media-tools,
-.stage-media-button[data-action="resize"] {
+.stage-media-button[data-action="resize"],
+.stage-media-button[data-action="rotate"] {
   visibility: hidden;
 }
 
-.stage-media-card:is(:hover, :focus-within, .is-dragging) :is(.stage-media-tools, [data-action="resize"]) {
+.stage-media-card:is(:hover, :focus-within, .is-dragging) :is(.stage-media-tools, [data-action="resize"], [data-action="rotate"]) {
   visibility: visible;
 }
 
@@ -174,6 +190,31 @@
   cursor: nwse-resize;
 }
 
+.stage-media-layer .stage-media-button[data-action="rotate"] {
+  width: 20px;
+  height: 20px;
+  color: var(--sm-ink);
+  background: var(--sm-accent);
+  border-color: var(--sm-ink);
+  font: bold 15px/1 "Segoe UI Symbol", monospace;
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage-media-card.is-rotating .stage-media-button[data-action="rotate"] {
+  cursor: grabbing;
+}
+
+.stage-media-layer .stage-media-angle {
+  height: 18px;
+  padding: 0 5px;
+  font: 15px/1 var(--fonte-texto, "VT323", monospace);
+  color: var(--sm-accent);
+  background: var(--sm-ink);
+  border-color: var(--sm-accent);
+  white-space: nowrap;
+}
+
 .stage-media-layer .stage-media-button:disabled { opacity: .55; cursor: not-allowed; }
 .stage-media-layer .stage-media-button:hover:enabled {
   color: var(--sm-ink);
@@ -201,6 +242,9 @@
 .stage-media-ghost {
   pointer-events: none;
   opacity: .68;
+}
+
+.stage-media-ghost > .stage-media-frame {
   outline: 2px dashed var(--sm-accent);
   box-shadow: 0 0 0 3px var(--sm-ink);
 }

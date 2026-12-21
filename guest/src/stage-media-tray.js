@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=161';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=162';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=161', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=162', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,8 +21,8 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=161';
-import { MAX_BYTES } from './stage-media-wire.js?v=161';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=162';
+import { MAX_BYTES } from './stage-media-wire.js?v=162';
 
 const tabs = [['pack', '16-Bit Kami'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
 const sizes = {P:.14, M:.22, G:.36};
@@ -224,11 +224,15 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
   }
 
   function favorite(entry, remove) {
-    const {id, blob, title, sticker} = entry;
+    const {id, blob, title, sticker, rot = 0, flipX = false} = entry;
     const card = element('div', 'smt-favorite');
-    const el = pickButton(blob ? {blob, title} : {sourceKind:'pack', packId:entry.packId}, title);
+    const source = blob ? {blob, title, rot, flipX} : {sourceKind:'pack', packId:entry.packId, rot, flipX};
+    const el = pickButton(source, title);
     el.dataset.mediaSend = id;
     const art = sticker ? sprite(sticker) : preview(blob);
+    if (rot || flipX) {
+      art.style.transform = `${rot ? `rotate(${rot}deg)` : ''}${flipX ? ' scaleX(-1)' : ''}`.trim();
+    }
     if (blob?.type.startsWith('video/')) {
       el.disabled = !policy.allowVideo;
       if (el.disabled) el.title = 'O anfitrião desativou os vídeos.';

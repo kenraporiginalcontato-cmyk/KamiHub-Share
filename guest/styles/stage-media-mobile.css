@@ -70,6 +70,16 @@
   touch-action: manipulation;
 }
 .stage-media-tools .px-ico { width: 19px; height: 19px; }
+.stage-media-layer .stage-media-button[data-action="rotate"] {
+  width: 28px;
+  height: 28px;
+  font-size: 19px;
+}
+.stage-media-layer .stage-media-angle {
+  height: 22px;
+  font-size: 17px;
+  padding: 0 6px;
+}
 .stage-media-banner .stage-media-button { min-height: 36px; }
 .stage-media-card, .stage-media-tray { -webkit-touch-callout: none; -webkit-user-select: none; }
 .stage-media-tray {

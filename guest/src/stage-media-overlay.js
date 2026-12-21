@@ -1,5 +1,5 @@
 // Coordenadas e contrato sem DOM. O ponto de referência de cada mídia é o centro.
-import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=161';
+import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=162';
 
 export const STICKERS = Object.freeze([
   'olha-aqui', 'lupa-zoom', 'gg-trofeu', 'f-respeito', 'risada-hahaha',
@@ -9,6 +9,23 @@ export const STICKERS = Object.freeze([
 export const STAGE_TTLS = Object.freeze([5000, 10000, 20000, 0]);
 export const validStageId = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(value);
 export const validStageHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+export function normalizeStageRotation(deg) {
+  if (!Number.isFinite(deg)) return 0;
+  return ((Math.round(deg) % 360) + 360) % 360;
+}
+export const validStageRotation = rot => Number.isInteger(rot) && rot >= 0 && rot < 360;
+export function rotatedStageMediaBox(baseW, baseH, rot = 0, maxW = Infinity, maxH = Infinity) {
+  const deg = normalizeStageRotation(rot);
+  if (deg === 0) return {boxW:baseW, boxH:baseH, frameW:baseW, frameH:baseH, fit:1};
+  const rad = deg * Math.PI / 180;
+  const c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+  const rawW = baseW * c + baseH * s;
+  const rawH = baseW * s + baseH * c;
+  const limW = Number.isFinite(maxW) && maxW > 0 ? maxW * 0.96 : Infinity;
+  const limH = Number.isFinite(maxH) && maxH > 0 ? maxH * 0.96 : Infinity;
+  const fit = Math.min(1, limW / Math.max(1, rawW), limH / Math.max(1, rawH));
+  return {boxW:rawW * fit, boxH:rawH * fit, frameW:baseW * fit, frameH:baseH * fit, fit};
+}
 const within = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const clamp = (v, a, b) => Math.max(a, Math.min(v,b));
 const full = Object.freeze({ x:0, y:0, w:1, h:1 });
@@ -90,10 +107,12 @@ export function stageMediaItem(input, {room,authorPeerId,author}) {
   const {
     id,targetPeerId = null,sourceKind,packId = null,sha256 = null,
     mediaKind = 'sticker',mime = 'image/png',xNorm = .5,yNorm = .5,wNorm = .22,aspect = 1,
+    rot = 0,flipX = false,
     ttlMs = 10000,pinned = ttlMs === 0,paused = false,muted = true,hasAudio = false,
   } = input;
   if ((targetPeerId !== null && !validStageId(targetPeerId)) ||
       !validStagePosition({xNorm,yNorm,wNorm}) || !within(aspect,.2,5) ||
+      !validStageRotation(rot) || typeof flipX !== 'boolean' ||
       !STAGE_TTLS.includes(ttlMs) || pinned !== (ttlMs === 0) ||
       [paused,muted,hasAudio].some(v=>typeof v !== 'boolean') ||
       (hasAudio && mediaKind !== 'video')) return null;
@@ -104,6 +123,6 @@ export function stageMediaItem(input, {room,authorPeerId,author}) {
              !formats.has(mime) || formats.get(mime) !== mediaKind) return null;
   return Object.freeze({
     id,room,targetPeerId,authorPeerId,author:stageAuthor(author),sourceKind,packId,sha256,
-    mediaKind,mime,xNorm,yNorm,wNorm,aspect,ttlMs,pinned,paused,muted:true,hasAudio,
+    mediaKind,mime,xNorm,yNorm,wNorm,aspect,rot,flipX,ttlMs,pinned,paused,muted:true,hasAudio,
   });
 }

@@ -1,7 +1,7 @@
 // Corrida de Mascotes — Mini-jogo 16-bit sincronizado P2P com os mascotes vestidos da sala.
 // O anfitrião comanda a simulação determinística; convidados torcem ao vivo no canal social.
-import { drawLook } from './wardrobe-art.js?v=161';
-import { species, validLook } from './wardrobe-view.js?v=161';
+import { drawLook } from './wardrobe-art.js?v=162';
+import { species, validLook } from './wardrobe-view.js?v=162';
 
 export const RACE_TRACKS = Object.freeze([
   Object.freeze({ id: 'nevasca', name: 'Nevasca Turbo', bg: '#13244a', lane: '#1c3468', accent: '#68e1fd' }),
