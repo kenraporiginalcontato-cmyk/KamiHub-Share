@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=170';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=171';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=170', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=171', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,10 +21,10 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=170';
-import { MAX_BYTES } from './stage-media-wire.js?v=170';
-import { createDigitalBoardPane } from './stage-digital-board.js?v=170';
-import { createStickerCreatorPane } from './sticker-creator.js?v=170';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=171';
+import { MAX_BYTES } from './stage-media-wire.js?v=171';
+import { createDigitalBoardPane } from './stage-digital-board.js?v=171';
+import { createStickerCreatorPane } from './sticker-creator.js?v=171';
 
 const tabs = [['pack', '16-Bit Kami'], ['board', 'Painel'], ['create', 'Criar 16-bit'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
 const sizes = {P:.14, M:.22, G:.36};
@@ -400,7 +400,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onSave: async ({ blob, spec, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=170');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=171');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Painel Digital');
           } catch {
@@ -419,7 +419,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onSave: async ({ blob, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=170');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=171');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Figurinha 16-bit');
           } catch {

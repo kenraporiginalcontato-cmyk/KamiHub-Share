@@ -1,4 +1,4 @@
-import { CLIMATES, climateAsset } from './climates.js?v=170';
+import { CLIMATES, climateAsset } from './climates.js?v=171';
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const INTENSITIES = [

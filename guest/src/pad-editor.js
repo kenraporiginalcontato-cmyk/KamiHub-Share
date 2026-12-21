@@ -1,11 +1,11 @@
-import { statesEqual } from './pad-mapping.js?v=170';
-import { padArt } from './pad-art.js?v=170';
+import { statesEqual } from './pad-mapping.js?v=171';
+import { padArt } from './pad-art.js?v=171';
 import {
   ACTIONS, STICKS, PRESETS, PRESET_GALLERY, PROFILE_STORE, GHOST_SECONDARY_IDS,
   createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
   clamp, stickMotion, touchesToState, mirrorTouchLayout, resolveFnAction,
   padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
-} from './pad-layout.js?v=170';
+} from './pad-layout.js?v=171';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.

@@ -3,9 +3,9 @@
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, normalizeStageRotation,
   rotatedStageMediaBox, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=170';
-import { getStageStickers } from './stage-media-tray.js?v=170';
-import { getBoardSpec } from './stage-digital-board.js?v=170';
+} from './stage-media-overlay.js?v=171';
+import { getStageStickers } from './stage-media-tray.js?v=171';
+import { getBoardSpec } from './stage-digital-board.js?v=171';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;

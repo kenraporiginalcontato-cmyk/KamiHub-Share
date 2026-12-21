@@ -1,6 +1,6 @@
 // Uma instância por sala. Usa exclusivamente o canal social ordenado.
 // Sondas em relógios monotônicos locais. Em nenhum momento sincroniza o SO.
-import { sendSocial, validKamiVoicePacket } from './social-wire.js?v=170';
+import { sendSocial, validKamiVoicePacket } from './social-wire.js?v=171';
 
 const TOPIC = 'kami-voice';
 const CHUNK = 4096;

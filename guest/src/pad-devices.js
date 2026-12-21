@@ -3,15 +3,15 @@ import {
   NEUTRAL_GAMEPAD_STATE as neutral, defaultKeyMap, keyLabel, isValidVirtualPadCode,
   normalizeVirtualPadMap, normalizePhysicalMap, computeGamepadStateFromActions,
   remapPhysicalPad, sanitizeGamepadState, pressedPadActions, isNeutralGamepadState,
-} from './pad-mapping.js?v=170';
+} from './pad-mapping.js?v=171';
 import {
   autoCalibration, controls, SURGICAL_CONTROLS, normalizeSettings, tunePad, webPadKey,
   suggestDriftCalibration, drawStickCalibrationPreview,
-} from './pad-calibration.js?v=170';
-import { padArt } from './pad-art.js?v=170';
-import { PRESETS } from './pad-layout.js?v=170';
-import { mountGamepadHealthPanel } from './gamepad-health.js?v=170';
-import { createGamepadMouseSimulator } from './gamepad-mouse.js?v=170';
+} from './pad-calibration.js?v=171';
+import { padArt } from './pad-art.js?v=171';
+import { PRESETS } from './pad-layout.js?v=171';
+import { mountGamepadHealthPanel } from './gamepad-health.js?v=171';
+import { createGamepadMouseSimulator } from './gamepad-mouse.js?v=171';
 
 const STORE_KEY = 'kamihub.guest.devices.v1';
 const STANDARD = ['a','b','x','y','lb','rb',null,null,'back','start','l3','r3',
