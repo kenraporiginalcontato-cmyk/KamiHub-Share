@@ -1,11 +1,14 @@
-import { statesEqual } from './pad-mapping.js?v=171';
-import { padArt } from './pad-art.js?v=171';
+import { statesEqual } from './pad-mapping.js?v=180';
+import {
+  padArt, PAD_LABEL_THEMES, PAD_LABEL_THEME_META,
+  normalizeLabelTheme, resolveLabelTheme, themeButtonLabel,
+} from './pad-art.js?v=180';
 import {
   ACTIONS, STICKS, PRESETS, PRESET_GALLERY, PROFILE_STORE, GHOST_SECONDARY_IDS,
   createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
   clamp, stickMotion, touchesToState, mirrorTouchLayout, resolveFnAction,
   padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
-} from './pad-layout.js?v=171';
+} from './pad-layout.js?v=180';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -61,7 +64,7 @@ function checkbox(title, callback) {
   input.onchange = () => callback(input.checked);
   return element('label', 'pad-check', input, title);
 }
-function renderArt(action, kind) {
+function renderArt(action, kind, labelTheme = 'auto') {
   if (action === 'fn') {
     const badge = element('span', 'pad-fn-badge',
       element('span', 'pad-fn-key', 'FN'),
@@ -72,15 +75,17 @@ function renderArt(action, kind) {
     return { face, cap: badge };
   }
   const directional = action.startsWith('ls_') || action.startsWith('rs_');
-  const cap = padArt(directional ? action.slice(0, 2) : action, kind);
+  const resolvedTheme = resolveLabelTheme(labelTheme, kind);
+  const cap = padArt(directional ? action.slice(0, 2) : action, kind, labelTheme);
   const face = group('pad-face', cap);
   if (action === 'ls' || action === 'rs') {
     face.classList.add('pad-stick');
-    face.prepend(padArt(action + '_base', kind));
+    face.prepend(padArt(action + '_base', kind, labelTheme));
   } else if (directional || ['back', 'start', 'l3', 'r3'].includes(action)) {
-    const name = action === 'back' && kind === 'ds4' ? 'Share'
-      : action === 'start' && kind === 'ds4' ? 'Options'
-      : faceLabel(kind === 'ds4' ? 'ps2' : 'full', action);
+    const themed = themeButtonLabel(resolvedTheme, action, kind);
+    const name = themed || (action === 'back' && resolvedTheme === 'ps' ? 'Share'
+      : action === 'start' && resolvedTheme === 'ps' ? 'Options'
+      : faceLabel(resolvedTheme === 'ps' ? 'ps2' : 'full', action, labelTheme, kind));
     face.classList.add('pad-captioned');
     face.append(element('span', 'pad-caption', name));
   }
@@ -201,11 +206,32 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   const skin = list('Aparência dos botões', next => {
     record();
     current().kind = next;
+    // Mantém grant.kind intacto (slot ViGEmBus do Host nunca muda); ajusta tema visual se necessário.
+    if (grant?.kind && grant.kind !== next && normalizeLabelTheme(current().labelTheme) === 'auto') {
+      current().labelTheme = next === 'ds4' ? 'ps' : 'xbox';
+    }
     refresh();
     save();
   });
   skin.add(new Option('Xbox 360', 'xbox360'));
   skin.add(new Option('DualShock 4', 'ds4'));
+  const themeBar = group('pad-theme-bar');
+  const themeLabelEl = element('span', 'pad-theme-label', 'Tema dos Botões:');
+  const themePills = group('pad-theme-pills');
+  themePills.setAttribute('role', 'group');
+  themePills.setAttribute('aria-label', 'Tema dos rótulos dos botões');
+  const themePillBtns = new Map();
+  for (const meta of PAD_LABEL_THEME_META) {
+    const pill = element('button', 'pad-theme-pill', meta.label);
+    pill.type = 'button';
+    pill.dataset.labelTheme = meta.id;
+    pill.title = meta.title;
+    pill.setAttribute('aria-pressed', 'false');
+    pill.onclick = () => setLabelTheme(meta.id, { recordHistory: true });
+    themePillBtns.set(meta.id, pill);
+    themePills.append(pill);
+  }
+  themeBar.append(themeLabelEl, themePills);
   const control = list('Botão para editar', choose);
   const action = list('Enviar comando', choice => {
     record();
@@ -325,7 +351,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   readout.setAttribute('role', 'status');
   const toolbar = group('pad-tool-row',
     skin, modeSwitch, galleryBtn, leftyBtn, seeThroughBtn, group('pad-history', back, forward), test);
-  touchPanel.append(group('pad-preview-col', toolbar, presetGallery, viewport, hint), inspector, readout);
+  touchPanel.append(group('pad-preview-col', toolbar, themeBar, presetGallery, viewport, hint), inspector, readout);
   const devicePanel = group('pad-device-panel');
   const devices = bindDevices(devicePanel);
   const useTouch = checkbox('Botões na tela', enabled => {
@@ -346,7 +372,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     else stage.parentElement?.requestFullscreen?.().catch(() => {});
   });
   full.hidden = !document.fullscreenEnabled || !stage.parentElement?.requestFullscreen;
-  const hudBar = group('pad-hud-bar', button('Layout', open), full, button('Sair', close));
+  const hudThemeBtn = button('🎨 Auto', () => {
+    const idx = PAD_LABEL_THEMES.indexOf(activeLabelTheme());
+    const next = PAD_LABEL_THEMES[(idx + 1) % PAD_LABEL_THEMES.length];
+    setLabelTheme(next);
+  }, 'pad-hud-theme-btn');
+  hudThemeBtn.title = 'Trocar tema visual dos botões (Auto / Xbox / PS / Nintendo / Pixel) sem desconectar o controle';
+  const hudBar = group('pad-hud-bar', button('Layout', open), hudThemeBtn, full, button('Sair', close));
   if (mediaButton) hudBar.prepend(mediaButton);
   const hudField = group('pad-hud-field');
   const hud = group('pad-hud', hudBar, hudField);
@@ -407,7 +439,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       ref.button.classList.toggle('is-fn-mapped', activeFn && mapped);
       if (ref.fnSub) {
         ref.fnSub.hidden = !(activeFn && mapped);
-        if (mapped) ref.fnSub.textContent = faceLabel(labels(), resolved);
+        if (mapped) ref.fnSub.textContent = faceLabel(labels(), resolved, activeLabelTheme(), effectiveGrantKind());
       }
     }
   }
@@ -547,6 +579,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       dismiss.focus();
     }
     if (scope === 'options') {
+      const quickTheme = list('Tema dos botões', next => {
+        setLabelTheme(next, { recordHistory: true });
+      });
+      for (const meta of PAD_LABEL_THEME_META) {
+        quickTheme.add(new Option(`${meta.label} — ${meta.title}`, meta.id));
+      }
+      quickTheme.value = activeLabelTheme();
       const mirror = button('⇄ Espelhar (Canhoto)', () => {
         record();
         store.profiles[store.active] = mirrorTouchLayout(current());
@@ -560,7 +599,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
         devices.resetProfile?.(id);
         activate(id);
       }));
-      form.append(mirror, reset);
+      form.append(label('Tema dos Botões', quickTheme), mirror, reset);
       if (custom) form.append(button('Excluir perfil', () => confirmAction('Excluir este perfil?', () => {
         delete store.profiles[id];
         devices.removeProfile?.(id);
@@ -604,7 +643,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     groupBanner.hidden = !isMulti;
     if (isMulti && grp) {
       const tag = grp.mode === 'mirror' ? 'Simétrico' : 'Conjunto';
-      groupBanner.textContent = `🔗 ${padGroupLabel(grp, current().kind)} · ${tag}`;
+      groupBanner.textContent = `🔗 ${padGroupLabel(grp, effectiveGrantKind(), activeLabelTheme())} · ${tag}`;
     }
     alignGroupBtn.hidden = !(isMulti && visibleMembers.length >= 2);
     restore.textContent = isMulti ? 'Restaurar grupo' : 'Restaurar botão';
@@ -615,12 +654,45 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       node.button.classList.toggle('is-group-member', editingNow && isMulti && memberSet.has(key) && selected !== key);
     }
   }
+  function activeLabelTheme() {
+    return normalizeLabelTheme(current().labelTheme);
+  }
+  function effectiveGrantKind() {
+    return grant?.kind === 'ds4' || grant?.kind === 'xbox360' ? grant.kind : current().kind;
+  }
+  function syncThemeControls() {
+    const theme = activeLabelTheme();
+    for (const [id, pill] of themePillBtns) {
+      pill.setAttribute('aria-pressed', String(id === theme));
+    }
+    const meta = PAD_LABEL_THEME_META.find(m => m.id === theme) || PAD_LABEL_THEME_META[0];
+    hudThemeBtn.textContent = '🎨 ' + meta.shortLabel;
+  }
+  function setLabelTheme(nextTheme, { recordHistory = false } = {}) {
+    const next = normalizeLabelTheme(nextTheme);
+    if (recordHistory && mode === 'edit' && !testing) record();
+    current().labelTheme = next;
+    syncThemeControls();
+    buildBoard();
+    if (mode === 'edit') {
+      control.replaceChildren(...Object.entries(current().items).map(([id, item]) =>
+        new Option(menuLabel(id) + (item.shown ? '' : ' · oculto'), id)));
+      choose(selected);
+    } else if (mode === 'play') {
+      syncFloatZone();
+      fit();
+    }
+    save();
+    return next;
+  }
   function labels() {
-    return current().kind === 'ds4' ? 'ps2' : current().preset === 'gba' ? 'gba' : 'full';
+    const resolved = resolveLabelTheme(activeLabelTheme(), effectiveGrantKind());
+    if (resolved === 'ps') return 'ps2';
+    return current().preset === 'gba' && activeLabelTheme() === 'auto' ? 'gba' : 'full';
   }
   function menuLabel(id) {
     if (id === 'ls' || id === 'rs') return id === 'ls' ? 'Analógico E' : 'Analógico D';
-    return controlName(labels(), id);
+    return controlName(labels(), id, activeLabelTheme(), effectiveGrantKind());
   }
   function refresh() {
     release();
@@ -630,6 +702,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     add.disabled = Object.keys(store.profiles).length >= Object.keys(PRESETS).length + 12;
     skin.value = current().kind;
     devices.setKind?.(skin.value);
+    syncThemeControls();
     useTouch.querySelector('input').checked = current().touch;
     floatingToggle.querySelector('input').checked = Boolean(current().floatingLeftStick);
     autoWalkToggle.querySelector('input').checked = current().autoWalkEnabled !== false;
@@ -676,17 +749,21 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   function buildBoard() {
     canvas.replaceChildren();
     keys.clear();
+    const theme = activeLabelTheme();
+    const baseKind = effectiveGrantKind();
+    const resolvedTheme = resolveLabelTheme(theme, baseKind);
     for (const [id, item] of Object.entries(current().items)) {
       const node = element('button', 'pad-key');
       node.type = 'button';
       node.dataset.padKey = id;
       node.dataset.action = item.action;
+      node.dataset.labelTheme = resolvedTheme;
       if (GHOST_SET.has(id)) node.classList.add('is-ghost-secondary');
       if (id === 'fn') node.classList.add('pad-key-fn');
       node.hidden = !item.shown;
-      const name = controlName(labels(), item.action);
+      const name = controlName(labels(), item.action, theme, baseKind);
       node.setAttribute('aria-label', name);
-      const { face, cap } = renderArt(item.action, current().kind);
+      const { face, cap } = renderArt(item.action, baseKind, theme);
       node.append(face);
       let fnSub = null;
       if (id !== 'fn' && !STICKS[id]) {
@@ -905,8 +982,8 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
         .map(({ action, x, y }) => {
           if (action === 'dpad') return 'Direcional ' + (y > .26 ? '↑' : y < -.26 ? '↓' : '') +
             (x > .26 ? '→' : x < -.26 ? '←' : '');
-          if (STICKS[action]) return controlName(labels(), action) + ' ' + Math.round(Math.hypot(x, y) * 100) + '%';
-          return controlName(labels(), action);
+          if (STICKS[action]) return controlName(labels(), action, activeLabelTheme(), effectiveGrantKind()) + ' ' + Math.round(Math.hypot(x, y) * 100) + '%';
+          return controlName(labels(), action, activeLabelTheme(), effectiveGrantKind());
         });
       if (isFnActive()) summary.unshift(fnLocked ? 'FN 🔒' : 'FN');
       if (autoWalkLocked) summary.push('🔒 Andar');
@@ -1021,6 +1098,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     hudField.append(canvas);
     hudField.hidden = !current().touch;
     full.textContent = document.fullscreenElement ? 'Reduzir' : 'Tela cheia';
+    syncThemeControls();
     buildBoard();
     choose(selected);
     syncFloatZone();
@@ -1064,6 +1142,53 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   dialog.oncancel = event => { event.preventDefault(); testing ? setTesting(false) : close(); };
   devices.setProfile(store.active);
   devices.setKind?.(current().kind);
+  syncThemeControls();
+  function getProfileSnapshot() {
+    const prof = current();
+    return {
+      labelTheme: activeLabelTheme(),
+      layoutPreset: prof.preset || 'full',
+      activeLayout: store.active || 'full',
+      invertX: Boolean(prof.items?.rs?.flipX),
+      invertY: Boolean(prof.items?.rs?.flipY),
+      sensitivity: Number.isFinite(prof.items?.rs?.gain) ? prof.items.rs.gain : 100,
+    };
+  }
+  function applyProfileSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return getProfileSnapshot();
+    const targetId = typeof snap.activeLayout === 'string' && Object.hasOwn(store.profiles, snap.activeLayout)
+      ? snap.activeLayout
+      : typeof snap.layoutPreset === 'string' && Object.hasOwn(store.profiles, snap.layoutPreset)
+        ? snap.layoutPreset
+        : null;
+    if (targetId && targetId !== store.active) {
+      store.active = targetId;
+      devices.setProfile(targetId);
+    }
+    const prof = current();
+    if (snap.labelTheme !== undefined) {
+      prof.labelTheme = normalizeLabelTheme(snap.labelTheme);
+    }
+    if (prof.items?.rs) {
+      if (typeof snap.invertX === 'boolean') prof.items.rs.flipX = snap.invertX;
+      if (typeof snap.invertY === 'boolean') prof.items.rs.flipY = snap.invertY;
+      if (Number.isFinite(Number(snap.sensitivity))) {
+        const rawSens = Number(snap.sensitivity);
+        const pct = rawSens > 0 && rawSens <= 5 ? Math.round(rawSens * 100) : Math.round(rawSens);
+        prof.items.rs.gain = clamp(pct, 50, 175);
+      }
+    }
+    syncThemeControls();
+    if (mode === 'edit') {
+      refresh();
+    } else if (mode === 'play') {
+      buildBoard();
+      syncFloatZone();
+      fit();
+    }
+    save();
+    return getProfileSnapshot();
+  }
   return {
     open,
     showDevices() { open(); panel(true); },
@@ -1071,6 +1196,10 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     releaseAll: release,
     resumePlay,
     isPlaying: () => mode === 'play',
+    getLabelTheme: activeLabelTheme,
+    setLabelTheme,
+    getProfileSnapshot,
+    applyProfileSnapshot,
     setMediaPaused(paused) {
       if (paused) {
         release();
@@ -1082,7 +1211,13 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     setGrant(next) {
       if (!Number.isInteger(next?.slot) || next.slot < 1 || next.slot > 4) next = null;
       if (mode === 'play' && (!next || ['slot', 'role', 'peerId', 'epoch', 'kind'].some(key => grant?.[key] !== next[key]))) close();
+      const prevKind = grant?.kind;
       grant = next;
+      if (prevKind !== grant?.kind && activeLabelTheme() === 'auto' && mode !== 'off') {
+        buildBoard();
+        if (mode === 'edit') choose(selected);
+        else fit();
+      }
       updateGrant();
     },
     destroy() {

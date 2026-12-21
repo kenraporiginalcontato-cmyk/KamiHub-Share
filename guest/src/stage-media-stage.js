@@ -3,9 +3,16 @@
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, normalizeStageRotation,
   rotatedStageMediaBox, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=171';
-import { getStageStickers } from './stage-media-tray.js?v=171';
-import { getBoardSpec } from './stage-digital-board.js?v=171';
+} from './stage-media-overlay.js?v=180';
+import { getStageStickers } from './stage-media-tray.js?v=180';
+import { drawDigitalBoardMarqueeFrame, getBoardSpec } from './stage-digital-board.js?v=180';
+import { STAGE_FRAMES, STAGE_FRAME_META, nextStageFrame, normalizeStageFrame } from './stage-media-frames.js?v=180';
+import { computeTimerState, drawStageTimerFrame, resetTimerWidget, toggleTimerWidget } from './stage-timer.js?v=180';
+import { computeRngState, drawStageRngFrame, respinRngWidget } from './stage-dice-wheel.js?v=180';
+import {
+  STAGE_PHYSICS_META, createPhysicsState, drawCornerConfetti, evaluateStagePhysics,
+  nextStagePhysicsMode, normalizeStagePhysics,
+} from './stage-media-physics.js?v=180';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
@@ -50,11 +57,41 @@ function button(parent, action, title, icon, text) {
   return btn;
 }
 
+function applyCardFrame(node, frameEl, rawFrame, author) {
+  const clean = normalizeStageFrame(rawFrame);
+  for (const name of STAGE_FRAMES) node.classList.toggle('kh-frame-' + name, name === clean);
+  node.dataset.frame = clean;
+  if (frameEl) frameEl.dataset.frameCaption = author || 'KamiHub';
+  return clean;
+}
+
 // Somente IDs do catálogo local ou blobs já inspecionados pelo codec.
 // A troca de tema escolhe a folha no CSS, inclusive com a animação em pausa.
-function mountMedia(parent, {packId, blob}, onNotice) {
+function mountMedia(parent, {packId, blob, widget}, onNotice) {
   const frame = child(parent, 'div', 'stage-media-frame');
   frame.setAttribute('aria-hidden', 'true');
+  if (widget && (widget.kind === 'marquee' || widget.kind === 'timer' || widget.kind === 'rng')) {
+    const canvas = child(frame, 'canvas', 'stage-media-content stage-media-widget-canvas');
+    if (widget.kind === 'marquee') {
+      canvas.width = 720;
+      canvas.height = 180;
+    } else if (widget.kind === 'timer') {
+      canvas.width = 384;
+      canvas.height = 192;
+    } else {
+      canvas.width = 320;
+      canvas.height = 320;
+    }
+    const ctx = canvas.getContext('2d');
+    function drawWidget(w, nowMs) {
+      if (!ctx || !w) return;
+      if (w.kind === 'marquee') drawDigitalBoardMarqueeFrame(ctx, canvas.width, canvas.height, w, nowMs);
+      else if (w.kind === 'timer') drawStageTimerFrame(ctx, canvas.width, canvas.height, w, nowMs);
+      else if (w.kind === 'rng') drawStageRngFrame(ctx, canvas.width, canvas.height, w, nowMs);
+    }
+    drawWidget(widget, Date.now());
+    return {frame, widgetCanvas: canvas, drawWidget, destroy: () => frame.remove()};
+  }
   if (packId) {
     const sprite = child(frame, 'div', 'stage-media-sprite');
     getStageStickers().then(catalog => {
@@ -217,7 +254,110 @@ function position(view, item, rect) {
 
 export function createStageMediaStage({control, getSurface, onSave, onEditBoard, onNotice, onPlace, onAiming, onDragging, guest = false}) {
   const cards = new Map(), starts = new Map(), touches = new Map();
-  let layer, rect, surface, observed, observer, placement, drag, pinch, frame, pending, destroyed = false;
+  let layer, confettiCanvas, confettiCtx, rect, surface, observed, observer, placement, drag, pinch, frame, pending, animRaf = null, destroyed = false;
+  const confettiBursts = [];
+
+  function cardNeedsLiveTick(view, nowMs) {
+    const item = view.item;
+    if (!item) return false;
+    if (normalizeStagePhysics(item.physics)) return true;
+    const w = item.widget;
+    if (!w) return false;
+    if (w.kind === 'marquee') return !view.paused;
+    if (w.kind === 'timer') {
+      const st = computeTimerState(w, nowMs);
+      if (st.running && !st.finished) return true;
+      if (st.finished && w.mode === 'countdown') {
+        const doneAt = (w.startedAt || 0) + Math.max(0, (w.durationMs || 0) - (w.elapsedMs || 0));
+        return nowMs - doneAt < 6500;
+      }
+      return false;
+    }
+    if (w.kind === 'rng') {
+      return computeRngState(w, nowMs).spinning;
+    }
+    return false;
+  }
+
+  function needsLiveLoop(nowMs = Date.now()) {
+    if (destroyed || !rect || !layer || layer.hidden) return false;
+    if (confettiBursts.length > 0) return true;
+    for (const view of cards.values()) {
+      if (cardNeedsLiveTick(view, nowMs)) return true;
+    }
+    return false;
+  }
+
+  function stopLiveLoop() {
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = null;
+    }
+  }
+
+  function drawConfettiLayer(nowMs) {
+    if (!confettiBursts.length || !rect || !layer) {
+      if (confettiCanvas) confettiCanvas.hidden = true;
+      return;
+    }
+    if (!confettiCanvas) {
+      confettiCanvas = child(layer, 'canvas', 'stage-media-confetti-layer');
+      confettiCtx = confettiCanvas.getContext('2d');
+    }
+    const cw = Math.max(1, Math.round(rect.visibleW));
+    const ch = Math.max(1, Math.round(rect.visibleH));
+    if (confettiCanvas.width !== cw) confettiCanvas.width = cw;
+    if (confettiCanvas.height !== ch) confettiCanvas.height = ch;
+    confettiCanvas.hidden = false;
+    if (!confettiCtx) return;
+    confettiCtx.clearRect(0, 0, cw, ch);
+    for (let i = confettiBursts.length - 1; i >= 0; i -= 1) {
+      const b = confettiBursts[i];
+      const elapsed = nowMs - b.startMs;
+      if (elapsed > 1400) {
+        confettiBursts.splice(i, 1);
+      } else {
+        drawCornerConfetti(confettiCtx, cw, ch, elapsed, b.seed, b.x, b.y);
+      }
+    }
+    if (!confettiBursts.length) confettiCanvas.hidden = true;
+  }
+
+  function tickLive() {
+    animRaf = null;
+    if (destroyed || !rect || !layer || layer.hidden) return;
+    const nowMs = Date.now();
+    const stageAspect = rect.width / Math.max(1, rect.height);
+    for (const view of cards.values()) {
+      const item = view.item;
+      if (view.media.drawWidget && item.widget) {
+        if (item.widget.kind !== 'marquee' || !view.paused) {
+          view.media.drawWidget(item.widget, nowMs);
+        }
+      }
+      const phys = normalizeStagePhysics(item.physics);
+      if (phys && drag?.view !== view) {
+        const ev = evaluateStagePhysics(item, phys, stageAspect, nowMs);
+        position(view, {...item, xNorm: ev.xNorm, yNorm: ev.yNorm}, rect);
+        if (ev.cornerHit && ev.cornerAtMs && view.lastCornerAt !== ev.cornerAtMs) {
+          view.lastCornerAt = ev.cornerAtMs;
+          confettiBursts.push({
+            x: (view.x ?? 0) + (view.w ?? 0) / 2,
+            y: (view.y ?? 0) + (view.h ?? 0) / 2,
+            startMs: nowMs,
+            seed: (phys.seed + ev.bounceCount) | 0,
+          });
+        }
+      }
+    }
+    drawConfettiLayer(nowMs);
+    if (needsLiveLoop(nowMs)) animRaf = requestAnimationFrame(tickLive);
+  }
+
+  function ensureLiveLoop() {
+    if (animRaf) return;
+    if (needsLiveLoop(Date.now())) animRaf = requestAnimationFrame(tickLive);
+  }
 
   function setSound(view, enabled) {
     if (!view.sound) return;
@@ -270,7 +410,34 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
       view.angle.hidden = !showAngle;
       if (showAngle) view.angle.textContent = `${rot}°${flipX ? ' ⇄' : ''}`;
     }
-    position(view, item, rect);
+    const itemFrame = applyCardFrame(node, media.frame, item.frame, item.author);
+    if (view.frameBtn) {
+      const meta = STAGE_FRAME_META[itemFrame] || STAGE_FRAME_META.none;
+      label(view.frameBtn, `Moldura 16-bit: ${meta.label} (clique para alternar)`, null, itemFrame !== 'none');
+    }
+    const phys = normalizeStagePhysics(item.physics);
+    node.classList.toggle('is-physics', Boolean(phys));
+    if (view.physicsBtn) {
+      const meta = STAGE_PHYSICS_META[phys ? phys.mode : 'none'] || STAGE_PHYSICS_META.none;
+      view.physicsBtn.textContent = phys?.mode === 'gravity' ? '⬇' : '💿';
+      label(view.physicsBtn, `Física: ${meta.label} (clique: Parado → Logo DVD → Gravidade)`, null, Boolean(phys));
+    }
+    if (view.timerToggleBtn && item.widget?.kind === 'timer') {
+      const running = Boolean(item.widget.running);
+      view.timerToggleBtn.textContent = running ? '⏸' : '▶';
+      label(view.timerToggleBtn, running ? 'Pausar cronômetro' : 'Iniciar / Continuar cronômetro', null, running);
+    }
+    if (media.drawWidget && item.widget) {
+      media.drawWidget(item.widget, Date.now());
+    }
+    if (phys && rect && drag?.view !== view) {
+      const stageAspect = rect.width / Math.max(1, rect.height);
+      const ev = evaluateStagePhysics(item, phys, stageAspect, Date.now());
+      position(view, {...item, xNorm: ev.xNorm, yNorm: ev.yNorm}, rect);
+    } else {
+      position(view, item, rect);
+    }
+    ensureLiveLoop();
   }
 
   function add(item) {
@@ -283,7 +450,7 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     node.setAttribute('role', 'group');
     node.setAttribute('aria-label', 'Mídia de ' + item.author);
     Object.assign(node.dataset, {id, kind:mediaKind, editable:edit});
-    const media = mountMedia(node, {packId, blob}, onNotice);
+    const media = mountMedia(node, {packId, blob, widget: item.widget}, onNotice);
     const author = child(node, 'span', 'stage-media-author', item.author);
     author.dir = 'auto';
     const ttl = child(node, 'span', 'stage-media-ttl');
@@ -299,14 +466,23 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
       button(tools, 'grow', 'Aumentar', null, '+');
     }
     if (edit) {
+      if (item.widget?.kind === 'timer') {
+        view.timerToggleBtn = button(tools, 'timer-toggle', 'Pausar / Continuar cronômetro', null, '⏸');
+        view.timerResetBtn = button(tools, 'timer-reset', 'Reiniciar cronômetro', null, '↺');
+      } else if (item.widget?.kind === 'rng') {
+        view.rngSpinBtn = button(tools, 'rng-spin', 'Girar de novo', null, '🎲');
+      }
       if (getBoardSpec(id) || (item.sha256 && getBoardSpec(item.sha256))) {
         view.editBoardBtn = button(tools, 'edit-board', 'Editar texto do painel digital', null, '✎');
       }
+      view.frameBtn = button(tools, 'frame', 'Trocar moldura 16-bit', null, '🖼');
+      view.physicsBtn = button(tools, 'physics', 'Física: Parado → Logo DVD → Gravidade', null, '💿');
       view.rotBtn = button(tools, 'rotate-cw', 'Girar 90° (R · Shift+clique: -90°)', null, '↻');
       view.flipBtn = button(tools, 'flip', 'Espelhar horizontal (F)', null, '⇄');
       view.pin = button(tools, 'pin', 'Fixar', 'overlay-pin');
     }
     const animated = packId || mediaKind === 'video' || mediaKind === 'gif' ||
+      item.widget?.kind === 'marquee' ||
       (control.cache?.get(item.sha256)?.animated ?? item.mime === 'image/webp');
     if (animated) view.pause = button(tools, 'pause', 'Pausar', 'pausa');
     if (media.video && item.hasAudio) {
@@ -368,6 +544,32 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     }
     if (edit && action === 'reset-rot') {
       control.move(id, {rot:0, flipX:false});
+    }
+    if (edit && action === 'frame') {
+      control.move(id, {frame: nextStageFrame(item.frame)});
+    }
+    if (edit && action === 'physics') {
+      const nextMode = nextStagePhysicsMode(item.physics);
+      const stageAspect = rect ? rect.width / Math.max(1, rect.height) : 16 / 9;
+      const curPhys = normalizeStagePhysics(item.physics);
+      const curPos = curPhys
+        ? evaluateStagePhysics(item, curPhys, stageAspect, Date.now())
+        : {xNorm: item.xNorm, yNorm: item.yNorm};
+      if (nextMode === 'none') {
+        control.move(id, {xNorm: curPos.xNorm, yNorm: curPos.yNorm, physics: null});
+      } else {
+        const nextPhys = createPhysicsState(nextMode, curPos.xNorm, curPos.yNorm, Date.now());
+        control.move(id, {xNorm: curPos.xNorm, yNorm: curPos.yNorm, physics: nextPhys});
+      }
+    }
+    if (edit && action === 'timer-toggle' && item.widget?.kind === 'timer') {
+      control.move(id, {widget: toggleTimerWidget(item.widget, Date.now())});
+    }
+    if (edit && action === 'timer-reset' && item.widget?.kind === 'timer') {
+      control.move(id, {widget: resetTimerWidget(item.widget, Date.now())});
+    }
+    if (edit && action === 'rng-spin' && item.widget?.kind === 'rng') {
+      control.move(id, {widget: respinRngWidget(item.widget, Date.now())});
     }
     if (action === 'pin' && edit) control.move(id, {pinned:!item.pinned});
     if (action === 'pause') {
@@ -493,10 +695,14 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     if (!placement && !view.edit) return;
     const {item} = view;
     const mode = action === 'rotate' ? 'rotate' : action === 'resize' ? 'resize' : 'move';
+    const activePhys = !placement ? normalizeStagePhysics(item.physics) : null;
+    const startPos = activePhys && rect
+      ? evaluateStagePhysics(item, activePhys, rect.width / Math.max(1, rect.height), Date.now())
+      : item;
     drag = {
       view, id:e.pointerId, x:e.clientX, y:e.clientY, item, mode,
       resize:mode === 'resize',
-      origin:point(item.xNorm, item.yNorm),
+      origin:point(startPos.xNorm, startPos.yNorm),
     };
     if (mode === 'rotate') {
       const {cx, cy} = cardCenterClient(view);
@@ -591,9 +797,18 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     if (!drag || drag.id !== e.pointerId) return;
     e.stopPropagation();
     const commit = e.type === 'pointerup';
+    const wasMoved = Boolean(drag.moved);
+    const draggedView = drag.view;
     if (commit) updatePointer(e);
     stopDrag();
     if (placement && commit) place(placement.item);
+    else if (!placement && commit && wasMoved && draggedView?.item) {
+      const phys = normalizeStagePhysics(draggedView.item.physics);
+      if (phys) {
+        const nextPhys = createPhysicsState(phys.mode, draggedView.item.xNorm, draggedView.item.yNorm, Date.now(), phys.seed);
+        control.move(draggedView.item.id, {xNorm: draggedView.item.xNorm, yNorm: draggedView.item.yNorm, physics: nextPhys});
+      }
+    }
   }
 
   function mount(parent) {
@@ -616,6 +831,9 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
   }
   function unmount() {
     if (!layer) return;
+    stopLiveLoop();
+    confettiBursts.length = 0;
+    confettiCanvas = confettiCtx = null;
     stopAllDrag();
     observer.disconnect();
     observed?.removeEventListener('resize', sync);
@@ -667,6 +885,7 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
       if (layer.style[key] !== value) layer.style[key] = value;
     }
     if (placement?.ghost) position(placement.ghost, placement.item, rect);
+    ensureLiveLoop();
   }
 
   function handle(event) {
@@ -698,10 +917,15 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     endAim();
     sync();
   }
-  function place({xNorm, yNorm, wNorm = placement.initialW, rot = placement.item?.rot ?? 0, flipX = Boolean(placement.item?.flipX)}) {
+  function place({xNorm, yNorm, wNorm = placement.initialW, rot = placement.item?.rot ?? 0, flipX = Boolean(placement.item?.flipX), frame = placement.item?.frame}) {
     const {source, ttlMs} = placement;
     cancel();
-    onPlace(source, {xNorm, yNorm, wNorm, ttlMs, rot:normalizeStageRotation(rot), flipX:Boolean(flipX)});
+    onPlace(source, {
+      xNorm, yNorm, wNorm, ttlMs,
+      rot: normalizeStageRotation(rot),
+      flipX: Boolean(flipX),
+      frame: normalizeStageFrame(frame ?? source.frame),
+    });
   }
   function aim(source, settings = {}) {
     if (destroyed || !control.policy.enabled) return false;
@@ -720,10 +944,13 @@ export function createStageMediaStage({control, getSurface, onSave, onEditBoard,
     const ghost = child(node, 'div', 'stage-media-ghost');
     placement.media = mountMedia(ghost, source, onNotice);
     placement.ghost = {node:ghost, media:placement.media};
+    const aimFrame = normalizeStageFrame(settings.frame ?? source.frame);
+    applyCardFrame(ghost, placement.media.frame, aimFrame, 'Prévia');
     placement.item = {
       ...center(), wNorm:placement.initialW, aspect:source.aspect || 1,
       rot:normalizeStageRotation(settings.rot ?? source.rot ?? 0),
       flipX:Boolean(settings.flipX ?? source.flipX),
+      frame:aimFrame,
     };
     position(placement.ghost, placement.item, rect);
     const banner = child(node, 'div', 'stage-media-banner');

@@ -1,5 +1,8 @@
 // Coordenadas e contrato sem DOM. O ponto de referência de cada mídia é o centro.
-import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=171';
+import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=180';
+import { STAGE_FRAMES, validStageFrame } from './stage-media-frames.js?v=180';
+
+export { STAGE_FRAMES, validStageFrame };
 
 export const STICKERS = Object.freeze([
   'olha-aqui', 'lupa-zoom', 'gg-trofeu', 'f-respeito', 'risada-hahaha',
@@ -100,6 +103,73 @@ const formats = new Map([
   ['image/gif','gif'], ['video/mp4','video'], ['video/webm','video'],
 ]);
 
+const isPlainObject = o => Boolean(o && typeof o === 'object' && Object.getPrototypeOf(o) === Object.prototype);
+const hasExactKeys = (o, keys) => {
+  const own = Object.keys(o);
+  return own.length === keys.length && keys.every(k => Object.hasOwn(o, k));
+};
+const cleanText = (s, max) => typeof s === 'string' && s.length <= max && !/[\u0000-\u001F\u007F]/.test(s);
+const validTimestamp = t => Number.isFinite(t) && t >= 0 && t <= 8.64e15;
+
+const PHYSICS_KEYS = ['mode','vx','vy','t0','seed'];
+const PHYSICS_MODES = ['none','dvd','gravity'];
+const MARQUEE_KEYS = ['kind','text','theme','speed','t0'];
+const MARQUEE_THEMES = ['neon','retro','alert','cozy'];
+const MARQUEE_SPEEDS = ['slow','normal','fast'];
+const TIMER_KEYS = ['kind','mode','durationMs','elapsedMs','running','startedAt','label'];
+const TIMER_MODES = ['countdown','stopwatch','go321'];
+const RNG_KEYS = ['kind','mode','options','seed','spinAt','spinMs','resultIndex'];
+const RNG_MODES = ['d6','d20','coin','wheel'];
+
+export function validateStagePhysics(value) {
+  if (value === null || value === undefined) return null;
+  if (!isPlainObject(value) || !hasExactKeys(value, PHYSICS_KEYS)) return undefined;
+  const {mode, vx, vy, t0, seed} = value;
+  if (!PHYSICS_MODES.includes(mode) || !within(vx, -1.5, 1.5) || !within(vy, -1.5, 1.5) ||
+      !validTimestamp(t0) || !Number.isSafeInteger(seed)) return undefined;
+  return Object.freeze({mode, vx, vy, t0, seed});
+}
+
+export function validateStageWidget(value) {
+  if (value === null || value === undefined) return null;
+  if (!isPlainObject(value)) return undefined;
+  if (value.kind === 'marquee') {
+    if (!hasExactKeys(value, MARQUEE_KEYS)) return undefined;
+    const {kind, text, theme, speed, t0} = value;
+    if (!cleanText(text, 180) || !MARQUEE_THEMES.includes(theme) ||
+        !MARQUEE_SPEEDS.includes(speed) || !validTimestamp(t0)) return undefined;
+    return Object.freeze({kind, text, theme, speed, t0});
+  }
+  if (value.kind === 'timer') {
+    if (!hasExactKeys(value, TIMER_KEYS)) return undefined;
+    const {kind, mode, durationMs, elapsedMs, running, startedAt, label} = value;
+    if (!TIMER_MODES.includes(mode) || !within(durationMs, 0, 3600000) ||
+        !within(elapsedMs, 0, 3600000) || typeof running !== 'boolean' ||
+        !validTimestamp(startedAt) || !cleanText(label, 32)) return undefined;
+    return Object.freeze({kind, mode, durationMs, elapsedMs, running, startedAt, label});
+  }
+  if (value.kind === 'rng') {
+    if (!hasExactKeys(value, RNG_KEYS)) return undefined;
+    const {kind, mode, options, seed, spinAt, spinMs, resultIndex} = value;
+    if (!RNG_MODES.includes(mode) || !Array.isArray(options) || options.length > 8 ||
+        !options.every(opt => cleanText(opt, 24)) || !Number.isSafeInteger(seed) ||
+        !validTimestamp(spinAt) || !within(spinMs, 1000, 4000) ||
+        !Number.isInteger(resultIndex) || resultIndex < 0 || resultIndex > 19) return undefined;
+    return Object.freeze({kind, mode, options: Object.freeze([...options]), seed, spinAt, spinMs, resultIndex});
+  }
+  return undefined;
+}
+
+export function sameStageField(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+  }
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every(k => Object.hasOwn(b, k) && sameStageField(a[k], b[k]));
+}
+
 // Só devolve campos conhecidos. Identidade e sala vêm da conexão, nunca do
 // conteúdo enviado pelo convidado. Metadados reais substituem os declarados.
 export function stageMediaItem(input, {room,authorPeerId,author}) {
@@ -107,12 +177,15 @@ export function stageMediaItem(input, {room,authorPeerId,author}) {
   const {
     id,targetPeerId = null,sourceKind,packId = null,sha256 = null,
     mediaKind = 'sticker',mime = 'image/png',xNorm = .5,yNorm = .5,wNorm = .22,aspect = 1,
-    rot = 0,flipX = false,
+    rot = 0,flipX = false,frame = 'none',physics = null,widget = null,
     ttlMs = 10000,pinned = ttlMs === 0,paused = false,muted = true,hasAudio = false,
   } = input;
+  const cleanPhysics = validateStagePhysics(physics);
+  const cleanWidget = validateStageWidget(widget);
   if ((targetPeerId !== null && !validStageId(targetPeerId)) ||
       !validStagePosition({xNorm,yNorm,wNorm}) || !within(aspect,.2,5) ||
       !validStageRotation(rot) || typeof flipX !== 'boolean' ||
+      !validStageFrame(frame) || cleanPhysics === undefined || cleanWidget === undefined ||
       !STAGE_TTLS.includes(ttlMs) || pinned !== (ttlMs === 0) ||
       [paused,muted,hasAudio].some(v=>typeof v !== 'boolean') ||
       (hasAudio && mediaKind !== 'video')) return null;
@@ -123,6 +196,7 @@ export function stageMediaItem(input, {room,authorPeerId,author}) {
              !formats.has(mime) || formats.get(mime) !== mediaKind) return null;
   return Object.freeze({
     id,room,targetPeerId,authorPeerId,author:stageAuthor(author),sourceKind,packId,sha256,
-    mediaKind,mime,xNorm,yNorm,wNorm,aspect,rot,flipX,ttlMs,pinned,paused,muted:true,hasAudio,
+    mediaKind,mime,xNorm,yNorm,wNorm,aspect,rot,flipX,frame,physics:cleanPhysics,widget:cleanWidget,
+    ttlMs,pinned,paused,muted:true,hasAudio,
   });
 }

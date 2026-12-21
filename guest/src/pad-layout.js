@@ -1,6 +1,21 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=171';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=180';
+import {
+  PAD_LABEL_THEMES,
+  PAD_LABEL_THEME_META,
+  normalizeLabelTheme,
+  resolveLabelTheme,
+  themeButtonLabel,
+} from './pad-art.js?v=180';
+
+export {
+  PAD_LABEL_THEMES,
+  PAD_LABEL_THEME_META,
+  normalizeLabelTheme,
+  resolveLabelTheme,
+  themeButtonLabel,
+};
 
 export const PRESETS = {
   full: 'Completo',
@@ -66,9 +81,21 @@ export function padGroupFor(id) {
   return null;
 }
 
-export function padGroupLabel(group, kind = 'xbox360') {
+export function padGroupLabel(group, kind = 'xbox360', labelTheme = 'auto') {
   if (!group) return '';
-  return kind === 'ds4' ? group.ps2Label : group.label;
+  const resolved = resolveLabelTheme(labelTheme, kind);
+  if (resolved === 'nintendo') {
+    if (group.id === 'face') return 'B / A / Y / X';
+    if (group.id === 'triggers') return 'ZL + ZR';
+    if (group.id === 'bumpers') return 'L + R';
+    if (group.id === 'menu') return '- + +';
+  } else if (resolved === 'pixel16') {
+    if (group.id === 'face') return '★ / ◆ / ● / ▲';
+    if (group.id === 'triggers') return 'L2 + R2';
+    if (group.id === 'bumpers') return 'L1 + R1';
+    if (group.id === 'menu') return 'SEL + RUN';
+  }
+  return resolved === 'ps' ? group.ps2Label : group.label;
 }
 
 /**
@@ -168,20 +195,25 @@ const ps2 = { a: '×', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2
 const gba = { lb: 'L', rb: 'R' };
 const controlLabels = { ls: 'E', rs: 'D', dpad: 'D-pad', fn: 'FN' };
 
-export function faceLabel(preset, action) {
+export function faceLabel(preset, action, labelTheme = 'auto', grantKind = 'xbox360') {
   if (action === 'fn') return 'FN';
   if (action.startsWith('ls_') || action.startsWith('rs_')) return ACTIONS[action];
+  const normTheme = normalizeLabelTheme(labelTheme);
+  if (normTheme !== 'auto') {
+    const themed = themeButtonLabel(normTheme, action, grantKind);
+    if (themed) return themed;
+  }
   const custom = preset === 'ps2' ? ps2 : preset === 'gba' ? gba : {};
   return custom[action] || BUTTONS[action] || controlLabels[action];
 }
 
-export function controlName(preset, action) {
+export function controlName(preset, action, labelTheme = 'auto', grantKind = 'xbox360') {
   if (action === 'fn') return 'Camada FN';
   if (STICKS[action]) return STICKS[action];
   for (const [id, name] of Object.entries({ ls: 'Analógico E', rs: 'Analógico D', dpad: 'Direcional' })) {
     if (action.startsWith(id + '_')) return name + ' ' + BUTTONS[action.replace(id, 'dpad')];
   }
-  const label = faceLabel(preset, action);
+  const label = faceLabel(preset, action, labelTheme, grantKind);
   return label === BUTTONS[action] ? label : label + ' (' + BUTTONS[action] + ')';
 }
 
@@ -336,6 +368,7 @@ export function createProfile(preset) {
     name: PRESETS[preset],
     touch: true,
     kind: preset === 'ps2' ? 'ds4' : 'xbox360',
+    labelTheme: 'auto',
     floatingLeftStick: false,
     autoWalkEnabled: true,
     ghostFade: false,
@@ -424,6 +457,7 @@ export function loadProfiles(data) {
     if (id !== preset) profile.name = profileName(input.name) || 'Meu jogo';
     profile.touch = input?.touch !== false;
     if (['xbox360', 'ds4'].includes(input?.kind)) profile.kind = input.kind;
+    profile.labelTheme = normalizeLabelTheme(input?.labelTheme);
     profile.floatingLeftStick = input?.floatingLeftStick === true;
     profile.autoWalkEnabled = input?.autoWalkEnabled !== false;
     profile.ghostFade = input?.ghostFade === true;

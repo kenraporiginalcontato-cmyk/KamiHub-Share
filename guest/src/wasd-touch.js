@@ -8,7 +8,7 @@ import {
   CODE_TO_SCANCODE,
   computeTrackpadDelta,
   mapTouchToHostNorm,
-} from './remote-desk-input.js?v=171';
+} from './remote-desk-input.js?v=180';
 
 export const WASD_STORAGE_KEY = 'kh.wasd.touch.1';
 const MOVE_COALESCE_MS = 8;
@@ -3217,6 +3217,79 @@ export function createWasdTouch({
     overlay.remove();
   }
 
+  function getProfileSnapshot() {
+    return {
+      layoutPreset: layout.preset || 'roblox',
+      sensitivity: WASD_SENSITIVITIES[sensIdx]?.id || 'normal',
+      sensIdx,
+      invertX: Boolean(layout.invertX),
+      invertY: Boolean(layout.invertY),
+      mode,
+      autoSprint: Boolean(autoSprint),
+    };
+  }
+
+  function applyProfileSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return getProfileSnapshot();
+    let changed = false;
+    if (typeof snap.layoutPreset === 'string' && Object.hasOwn(WASD_PRESETS, snap.layoutPreset)) {
+      if (layout.preset !== snap.layoutPreset) {
+        layout = normalizeWasdLayout(null, snap.layoutPreset);
+        changed = true;
+      }
+    }
+    if (typeof snap.invertX === 'boolean' && layout.invertX !== snap.invertX) {
+      layout = { ...layout, invertX: snap.invertX };
+      changed = true;
+    }
+    if (typeof snap.invertY === 'boolean' && layout.invertY !== snap.invertY) {
+      layout = { ...layout, invertY: snap.invertY };
+      changed = true;
+    }
+    if (snap.sensitivity !== undefined || Number.isInteger(snap.sensIdx)) {
+      let nextIdx = sensIdx;
+      if (Number.isInteger(snap.sensIdx) && snap.sensIdx >= 0 && snap.sensIdx < WASD_SENSITIVITIES.length) {
+        nextIdx = snap.sensIdx;
+      } else if (typeof snap.sensitivity === 'string') {
+        const found = WASD_SENSITIVITIES.findIndex((s) => s.id === snap.sensitivity.toLowerCase());
+        if (found >= 0) nextIdx = found;
+      } else if (Number.isFinite(Number(snap.sensitivity))) {
+        const num = Number(snap.sensitivity);
+        if (Number.isInteger(num) && num >= 0 && num < WASD_SENSITIVITIES.length) {
+          nextIdx = num;
+        } else {
+          let bestIdx = 1;
+          let bestDiff = Infinity;
+          WASD_SENSITIVITIES.forEach((s, i) => {
+            const d = Math.abs(s.value - num);
+            if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+          });
+          nextIdx = bestIdx;
+        }
+      }
+      if (nextIdx !== sensIdx) {
+        sensIdx = nextIdx;
+        changed = true;
+      }
+    }
+    if (typeof snap.mode === 'string') {
+      const nextMode = normalizeWasdMode(snap.mode);
+      if (nextMode !== mode) {
+        mode = nextMode;
+        changed = true;
+      }
+    }
+    if (typeof snap.autoSprint === 'boolean' && autoSprint !== snap.autoSprint) {
+      autoSprint = snap.autoSprint;
+      changed = true;
+    }
+    if (changed) {
+      persist();
+      refreshUi();
+    }
+    return getProfileSnapshot();
+  }
+
   refreshUi();
 
   return {
@@ -3226,6 +3299,8 @@ export function createWasdTouch({
     setEditing,
     openOfflineEditor,
     releaseAll,
+    getProfileSnapshot,
+    applyProfileSnapshot,
     setGroupEditMode(on) {
       groupEditMode = Boolean(on);
       refreshEditorSelection();

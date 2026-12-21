@@ -62,6 +62,215 @@ const VALID_ALIGNS = new Set(['center', 'left']);
 const VALID_SIZES = new Set(['sm', 'md', 'lg']);
 const BOARD_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 
+export const MARQUEE_THEMES = Object.freeze({
+  neon: Object.freeze({
+    id: 'neon',
+    bg: '#070b1a',
+    dotOff: '#131d3d',
+    border: '#00f0ff',
+    secondary: '#ff3dc8',
+    text: '#6af7ff',
+    glow: '#00f0ff',
+    ledA: '#00f0ff',
+    ledB: '#ff3dc8',
+  }),
+  retro: Object.freeze({
+    id: 'retro',
+    bg: '#130c26',
+    dotOff: '#25184a',
+    border: '#ffd23c',
+    secondary: '#9955ff',
+    text: '#ffd23c',
+    glow: '#ff9a2e',
+    ledA: '#ffd23c',
+    ledB: '#ff9a2e',
+  }),
+  alert: Object.freeze({
+    id: 'alert',
+    bg: '#1e050b',
+    dotOff: '#3b0b16',
+    border: '#ff4f64',
+    secondary: '#ffd23c',
+    text: '#fff08a',
+    glow: '#ff4f64',
+    ledA: '#ff4f64',
+    ledB: '#ffd23c',
+  }),
+  cozy: Object.freeze({
+    id: 'cozy',
+    bg: '#1c120d',
+    dotOff: '#332218',
+    border: '#f5b85c',
+    secondary: '#6de3a0',
+    text: '#fff4dc',
+    glow: '#f5b85c',
+    ledA: '#ffd23c',
+    ledB: '#6de3a0',
+  }),
+});
+
+export const MARQUEE_SPEEDS = Object.freeze({
+  slow: Object.freeze({ id: 'slow', label: 'Lento', wPerSec: 0.2 }),
+  normal: Object.freeze({ id: 'normal', label: 'Normal', wPerSec: 0.36 }),
+  fast: Object.freeze({ id: 'fast', label: 'Rápido', wPerSec: 0.6 }),
+});
+
+function boardThemeToMarqueeTheme(boardTheme) {
+  if (boardTheme === 'arcade') return 'retro';
+  if (boardTheme === 'alert') return 'alert';
+  if (boardTheme === 'note') return 'cozy';
+  return 'neon';
+}
+
+function sanitizeMarqueeText(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/\r?\n+/g, ' · ')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+export function buildMarqueeWidget(rawSpec, nowMs = Date.now()) {
+  const spec = sanitizeBoardSpec(rawSpec);
+  const combined = spec.title && spec.text
+    ? `${spec.title}: ${spec.text}`
+    : (spec.text || spec.title || 'KAMIHUB AO VIVO');
+  const text = sanitizeMarqueeText(combined) || 'KAMIHUB AO VIVO';
+  const theme = Object.hasOwn(MARQUEE_THEMES, rawSpec?.marqueeTheme)
+    ? rawSpec.marqueeTheme
+    : boardThemeToMarqueeTheme(spec.theme);
+  const speed = Object.hasOwn(MARQUEE_SPEEDS, spec.marqueeSpeed) ? spec.marqueeSpeed : 'normal';
+  const t0 = Number.isFinite(nowMs) && nowMs >= 0 ? Math.round(nowMs) : Date.now();
+  return Object.freeze({ kind: 'marquee', text, theme, speed, t0 });
+}
+
+/**
+ * Desenha um quadro determinístico do Letreiro LED Rolante 16-bit (Marquee).
+ * Rola em loop contínuo baseado em `(nowMs - widget.t0)` para sincronia entre peers e "Ver no jogo".
+ */
+export function drawDigitalBoardMarqueeFrame(ctx, w, h, rawWidget, nowMs = Date.now()) {
+  if (!ctx || !(w > 0 && h > 0)) return;
+  const widget = rawWidget && typeof rawWidget === 'object' ? rawWidget : {};
+  const themeKey = typeof widget.theme === 'string' && Object.hasOwn(MARQUEE_THEMES, widget.theme)
+    ? widget.theme
+    : 'neon';
+  const speedKey = typeof widget.speed === 'string' && Object.hasOwn(MARQUEE_SPEEDS, widget.speed)
+    ? widget.speed
+    : 'normal';
+  const palette = MARQUEE_THEMES[themeKey];
+  const speedCfg = MARQUEE_SPEEDS[speedKey];
+  const text = sanitizeMarqueeText(widget.text) || 'KAMIHUB AO VIVO';
+  const t0 = Number.isFinite(widget.t0) && widget.t0 >= 0 ? widget.t0 : 0;
+
+  const shadow = Math.max(4, Math.round(Math.min(w, h) * 0.04));
+  const border = Math.max(3, Math.round(Math.min(w, h) * 0.032));
+  const bw = w - shadow;
+  const bh = h - shadow;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, w, h);
+
+  // Sombra sólida 16-bit + contorno externo preto
+  ctx.fillStyle = '#05030d';
+  ctx.fillRect(shadow, shadow, bw, bh);
+  ctx.fillStyle = '#1a1020';
+  ctx.fillRect(0, 0, bw, bh);
+
+  // Borda LED dupla do tema
+  const ix = border;
+  const iy = border;
+  const iw = bw - border * 2;
+  const ih = bh - border * 2;
+  ctx.fillStyle = palette.border;
+  ctx.fillRect(ix, iy, iw, ih);
+
+  const rim = Math.max(2, Math.round(border * 0.85));
+  const sx = ix + rim;
+  const sy = iy + rim;
+  const sw = Math.max(8, iw - rim * 2);
+  const sh = Math.max(8, ih - rim * 2);
+  ctx.fillStyle = '#1a1020';
+  ctx.fillRect(sx, sy, sw, sh);
+
+  const innerX = sx + 2;
+  const innerY = sy + 2;
+  const innerW = Math.max(8, sw - 4);
+  const innerH = Math.max(8, sh - 4);
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(innerX, innerY, innerW, innerH);
+
+  // Matriz de pontos LED (dot-matrix 16-bit) no fundo do painel
+  const dotStep = Math.max(6, Math.round(innerH * 0.095));
+  const dotSize = Math.max(2, Math.floor(dotStep * 0.36));
+  ctx.fillStyle = palette.dotOff;
+  for (let dy = innerY + 3; dy < innerY + innerH - 2; dy += dotStep) {
+    for (let dx = innerX + 3; dx < innerX + innerW - 2; dx += dotStep) {
+      ctx.fillRect(dx, dy, dotSize, dotSize);
+    }
+  }
+
+  // Faixas finas superior/inferior secundárias
+  ctx.fillStyle = palette.secondary;
+  ctx.fillRect(innerX, innerY, innerW, 2);
+  ctx.fillRect(innerX, innerY + innerH - 2, innerW, 2);
+
+  // LEDs indicadores piscantes nas laterais esquerda/direita
+  const sidePad = Math.max(14, Math.round(innerH * 0.22));
+  const blink = Math.floor(nowMs / 400) % 2 === 0;
+  const led = Math.max(5, Math.round(innerH * 0.11));
+  const ledY = Math.round(innerY + (innerH - led) / 2);
+  ctx.fillStyle = '#090612';
+  ctx.fillRect(innerX, innerY + 2, sidePad, innerH - 4);
+  ctx.fillRect(innerX + innerW - sidePad, innerY + 2, sidePad, innerH - 4);
+  ctx.fillStyle = blink ? palette.ledA : palette.ledB;
+  ctx.fillRect(innerX + Math.round((sidePad - led) / 2), ledY, led, led);
+  ctx.fillStyle = blink ? palette.ledB : palette.ledA;
+  ctx.fillRect(innerX + innerW - sidePad + Math.round((sidePad - led) / 2), ledY, led, led);
+
+  // Área útil de rolagem horizontal do letreiro
+  const viewX = innerX + sidePad + 2;
+  const viewY = innerY + 3;
+  const viewW = Math.max(12, innerW - (sidePad + 2) * 2);
+  const viewH = Math.max(12, innerH - 6);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(viewX, viewY, viewW, viewH);
+  ctx.clip();
+
+  const fontPx = Math.max(16, Math.min(72, Math.round(viewH * 0.58)));
+  ctx.font = `bold ${fontPx}px "Consolas", "Courier New", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  const segment = `${text}   ★   `;
+  const measured = typeof ctx.measureText === 'function' ? ctx.measureText(segment).width : segment.length * fontPx * 0.62;
+  const segW = Math.max(viewW * 0.45, measured);
+  const elapsedSec = Math.max(0, (nowMs - t0) / 1000);
+  const offset = (elapsedSec * (w * speedCfg.wPerSec)) % segW;
+  const midY = viewY + viewH / 2 + 1;
+
+  for (let drawX = viewX - offset; drawX < viewX + viewW + segW; drawX += segW) {
+    // Halo LED suave
+    ctx.fillStyle = palette.glow;
+    ctx.globalAlpha = 0.28;
+    ctx.fillText(segment, drawX - 2, midY);
+    ctx.fillText(segment, drawX + 2, midY);
+    ctx.globalAlpha = 1;
+    // Sombra sólida pixelada + texto LED principal
+    ctx.fillStyle = '#05030d';
+    ctx.fillText(segment, drawX + 3, midY + 3);
+    ctx.fillStyle = palette.text;
+    ctx.fillText(segment, drawX, midY);
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
 function resolveColorEntry(raw) {
   if (typeof raw === 'string') {
     const clean = raw.trim().toLowerCase();
@@ -109,6 +318,9 @@ export function sanitizeBoardSpec(spec) {
   const boardId = typeof src.boardId === 'string' && BOARD_ID_RE.test(src.boardId.trim())
     ? src.boardId.trim()
     : '';
+  const marquee = Boolean(src.marquee);
+  const rawSpeed = typeof src.marqueeSpeed === 'string' ? src.marqueeSpeed.trim().toLowerCase() : 'normal';
+  const marqueeSpeed = Object.hasOwn(MARQUEE_SPEEDS, rawSpeed) ? rawSpeed : 'normal';
   return {
     theme: themeId,
     color: colorEntry.id,
@@ -117,6 +329,8 @@ export function sanitizeBoardSpec(spec) {
     align,
     size,
     boardId,
+    marquee,
+    marqueeSpeed,
   };
 }
 
@@ -643,6 +857,34 @@ export async function renderDigitalBoardBlob(rawSpec, options = {}) {
       ? document.createElement('canvas')
       : null;
 
+  if (spec.marquee) {
+    const widget = buildMarqueeWidget(spec, options.nowMs ?? Date.now());
+    const width = 720;
+    const height = 180;
+    const aspect = 4;
+    if (canvas && typeof canvas.getContext === 'function') {
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) drawDigitalBoardMarqueeFrame(ctx, width, height, widget, widget.t0);
+      let blob = null;
+      if (typeof canvas.toBlob === 'function') {
+        blob = await new Promise((resolve) => canvas.toBlob((result) => resolve(result || null), 'image/png'));
+      } else if (typeof canvas.convertToBlob === 'function') {
+        blob = await canvas.convertToBlob({ type: 'image/png' });
+      }
+      if (blob) return { blob, width, height, aspect, spec, widget };
+    }
+    return {
+      blob: renderHeadlessFallbackPng(spec, { width, height }),
+      width,
+      height,
+      aspect,
+      spec,
+      widget,
+    };
+  }
+
   if (canvas && typeof canvas.getContext === 'function') {
     const { layout } = drawDigitalBoardToCanvas(canvas, spec);
     let blob = null;
@@ -834,6 +1076,30 @@ export function createDigitalBoardPane({
   }
   styleBar.append(colorsGroup, miniGroup);
 
+  // Modo Letreiro LED Rolante (Marquee) + Velocidade
+  const marqueeBar = makeEl(doc, 'div', 'sdb-marquee-bar');
+  const marqueeLabel = makeEl(doc, 'label', 'sdb-marquee-toggle');
+  const marqueeCheck = makeEl(doc, 'input', 'sdb-marquee-check');
+  marqueeCheck.type = 'checkbox';
+  marqueeCheck.checked = Boolean(state.marquee);
+  marqueeCheck.setAttribute('aria-label', 'Ativar Letreiro LED Rolante');
+  marqueeLabel.append(marqueeCheck, makeEl(doc, 'span', '', '📡 Letreiro LED Rolante (Marquee)'));
+
+  const speedGroup = makeEl(doc, 'div', 'sdb-marquee-speeds');
+  speedGroup.setAttribute('role', 'group');
+  speedGroup.setAttribute('aria-label', 'Velocidade do letreiro');
+  const speedBtns = new Map();
+  for (const cfg of Object.values(MARQUEE_SPEEDS)) {
+    const btn = makeBtn(doc, 'sdb-speed-btn', cfg.label, () => {
+      state.marqueeSpeed = cfg.id;
+      syncControls();
+      schedulePreview();
+    }, `Velocidade ${cfg.label}`);
+    speedBtns.set(cfg.id, btn);
+    speedGroup.append(btn);
+  }
+  marqueeBar.append(marqueeLabel, speedGroup);
+
   // Campos Título opcional + Mensagem (200 chars)
   const titleInput = makeEl(doc, 'input', 'sdb-title-input');
   titleInput.type = 'text';
@@ -871,7 +1137,12 @@ export function createDigitalBoardPane({
     try {
       const rendered = await renderDigitalBoardBlob(clean);
       const title = clean.title || clean.text.split('\n')[0].slice(0, 36) || 'Painel Digital';
-      await handler({ ...rendered, title, boardSpec: rendered.spec });
+      await handler({
+        ...rendered,
+        title,
+        boardSpec: rendered.spec,
+        widget: rendered.widget ?? null,
+      });
     } catch {
       onNotice?.('Não foi possível gerar o painel digital.');
     } finally {
@@ -906,11 +1177,49 @@ export function createDigitalBoardPane({
     actions.append(makeBtn(doc, 'sdb-btn sdb-btn-ghost', 'Cancelar', () => onCancelEdit(), 'Cancelar edição'));
   }
 
-  root.append(previewWrap, themeGroup, styleBar, titleInput, textWrap, actions);
+  root.append(previewWrap, themeGroup, styleBar, marqueeBar, titleInput, textWrap, actions);
 
   let previewTimer = null;
+  let marqueeRaf = null;
+  let marqueePreviewStart = Date.now();
+  const previewCtx = previewCanvas.getContext('2d');
+
+  function stopMarqueePreview() {
+    if (marqueeRaf) {
+      cancelAnimationFrame(marqueeRaf);
+      marqueeRaf = null;
+    }
+  }
+
+  function renderMarqueeTick() {
+    marqueeRaf = null;
+    if (!state.marquee || !root.isConnected || !previewCtx) return;
+    if (previewCanvas.width !== 720) previewCanvas.width = 720;
+    if (previewCanvas.height !== 180) previewCanvas.height = 180;
+    const previewWidget = buildMarqueeWidget({
+      ...state,
+      text: state.text || (state.title ? '' : 'LETREIRO LED AO VIVO NO KAMIHUB'),
+    }, marqueePreviewStart);
+    drawDigitalBoardMarqueeFrame(previewCtx, 720, 180, previewWidget, Date.now());
+    marqueeRaf = requestAnimationFrame(renderMarqueeTick);
+  }
+
   function renderPreview() {
     previewTimer = null;
+    if (state.marquee) {
+      if (!marqueeRaf && previewCtx) {
+        if (previewCanvas.width !== 720) previewCanvas.width = 720;
+        if (previewCanvas.height !== 180) previewCanvas.height = 180;
+        const previewWidget = buildMarqueeWidget({
+          ...state,
+          text: state.text || (state.title ? '' : 'LETREIRO LED AO VIVO NO KAMIHUB'),
+        }, marqueePreviewStart);
+        drawDigitalBoardMarqueeFrame(previewCtx, 720, 180, previewWidget, Date.now());
+        if (root.isConnected) marqueeRaf = requestAnimationFrame(renderMarqueeTick);
+      }
+      return;
+    }
+    stopMarqueePreview();
     const previewSpec = {
       ...state,
       text: state.text || (state.title ? '' : 'Digite sua mensagem aqui...'),
@@ -928,8 +1237,23 @@ export function createDigitalBoardPane({
     for (const [id, btn] of colorBtns) btn.setAttribute('aria-pressed', String(state.color === id));
     for (const [id, btn] of alignBtns) btn.setAttribute('aria-pressed', String(state.align === id));
     for (const [id, btn] of sizeBtns) btn.setAttribute('aria-pressed', String(state.size === id));
+    marqueeCheck.checked = Boolean(state.marquee);
+    speedGroup.hidden = !state.marquee;
+    for (const [id, btn] of speedBtns) btn.setAttribute('aria-pressed', String(state.marqueeSpeed === id));
     counter.textContent = `${state.text.length} / ${MAX_BOARD_TEXT_LEN}`;
   }
+
+  marqueeCheck.addEventListener('change', () => {
+    state.marquee = marqueeCheck.checked;
+    marqueePreviewStart = Date.now();
+    syncControls();
+    renderPreview();
+  });
+
+  // Retoma a animação do marquee quando montado no DOM
+  const marqueeKick = setInterval(() => {
+    if (state.marquee && root.isConnected && !marqueeRaf) renderMarqueeTick();
+  }, 220);
 
   titleInput.addEventListener('input', () => {
     state.title = sanitizeBoardTitle(titleInput.value);
@@ -967,6 +1291,8 @@ export function createDigitalBoardPane({
     renderPreview();
   };
   root.destroy = () => {
+    stopMarqueePreview();
+    clearInterval(marqueeKick);
     if (previewTimer) {
       clearTimeout(previewTimer);
       previewTimer = null;

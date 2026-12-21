@@ -1,6 +1,6 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=171';
-import { mountPhoneFrame } from './android-frame.js?v=171';
-import { createNetworkProfileController } from './network-profile.js?v=171';
+import { recoverAndroidRoom } from './android-recovery.js?v=180';
+import { mountPhoneFrame } from './android-frame.js?v=180';
+import { createNetworkProfileController } from './network-profile.js?v=180';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -64,7 +64,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=171',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=180',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');

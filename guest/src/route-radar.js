@@ -849,8 +849,12 @@ export function mountRouteRadar(ctx = {}) {
   const probeBtn = el('button', 'rr-btn rr-btn-primary rr-probe-btn', '⚡ Testar Rota Agora (3s)');
   probeBtn.id = 'rr-probe-btn';
   probeBtn.type = 'button';
+  const natDoctorBtn = el('button', 'rr-btn rr-nat-doctor-btn', '🩺 Por que não conecta?');
+  natDoctorBtn.id = 'rr-nat-doctor-btn';
+  natDoctorBtn.type = 'button';
+  natDoctorBtn.title = 'Executa teste real de NAT, CGNAT, UDP/STUN e Cloudflare TURN';
   const probeStatus = el('span', 'rr-probe-status', 'Mede 10 amostras reais em 3 segundos.');
-  probeControls.append(probeBtn, probeStatus);
+  probeControls.append(probeBtn, natDoctorBtn, probeStatus);
 
   const progressWrap = el('div', 'rr-progress');
   progressWrap.hidden = true;
@@ -1136,7 +1140,40 @@ export function mountRouteRadar(ctx = {}) {
     }, PROBE_INTERVAL_MS);
   }
 
+  let natDoctorHandler = typeof ctx.onOpenNatDoctor === 'function' ? ctx.onOpenNatDoctor : null;
+  let fallbackDoctor = null;
+
+  async function openNatDoctor() {
+    if (signal.aborted) return;
+    const snap = readLiveSnapshot();
+    if (dialog.open) dialog.close();
+    if (typeof natDoctorHandler === 'function') {
+      natDoctorHandler(snap);
+      return;
+    }
+    try {
+      if (!fallbackDoctor) {
+        const { createNatDoctor } = await import('./nat-doctor.js?v=180');
+        fallbackDoctor = createNatDoctor({
+          mode: isDesktop ? 'host' : 'guest',
+          getRouteSnapshot: () => {
+            const live = readLiveSnapshot();
+            return {
+              route: live.health?.routeKind || 'connecting',
+              rttMs: live.primaryStats?.rttMs ?? null,
+              turnReady: live.health?.routeKind === 'relay',
+              turnEnabled: live.health?.routeKind === 'relay',
+              wssReachable: live.peers.length > 0 ? true : undefined,
+            };
+          },
+        });
+      }
+      fallbackDoctor.open();
+    } catch {}
+  }
+
   probeBtn.addEventListener('click', runRouteProbe, { signal });
+  natDoctorBtn.addEventListener('click', openNatDoctor, { signal });
   closeBtn.addEventListener('click', () => dialog.close(), { signal });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
@@ -1160,6 +1197,8 @@ export function mountRouteRadar(ctx = {}) {
     stopLoops();
     cancelProbe();
     abort.abort();
+    fallbackDoctor?.destroy?.();
+    fallbackDoctor = null;
     if (dialog.open) {
       try {
         dialog.close();
@@ -1172,5 +1211,12 @@ export function mountRouteRadar(ctx = {}) {
     statsBridge?.remove();
   }
 
-  return { open, refresh, destroy };
+  return {
+    open,
+    refresh,
+    destroy,
+    setNatDoctorHandler(fn) {
+      natDoctorHandler = typeof fn === 'function' ? fn : null;
+    },
+  };
 }

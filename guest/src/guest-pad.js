@@ -1,7 +1,13 @@
-import { createPadEditor } from './pad-editor.js?v=171';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=171';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=171';
-import { createPadTurbo } from './pad-turbo.js?v=171';
+import { createPadEditor } from './pad-editor.js?v=180';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=180';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=180';
+import { createPadTurbo } from './pad-turbo.js?v=180';
+import {
+  PROFILE_STORE,
+  loadProfiles,
+  clamp,
+  normalizeLabelTheme,
+} from './pad-layout.js?v=180';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
@@ -268,6 +274,76 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
         event.target.matches?.('input,textarea,select,[contenteditable]')) pause();
   });
 
+  function readStoredStore() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(PROFILE_STORE)); } catch {}
+    return loadProfiles(raw);
+  }
+
+  function writeStoredStore(store) {
+    try { localStorage.setItem(PROFILE_STORE, JSON.stringify(store)); } catch {}
+  }
+
+  function getLabelTheme() {
+    if (editor?.getLabelTheme) return editor.getLabelTheme();
+    const store = readStoredStore();
+    return normalizeLabelTheme(store.profiles[store.active]?.labelTheme);
+  }
+
+  function setLabelTheme(theme) {
+    const next = normalizeLabelTheme(theme);
+    if (editor?.setLabelTheme) return editor.setLabelTheme(next);
+    const store = readStoredStore();
+    if (store.profiles[store.active]) {
+      store.profiles[store.active].labelTheme = next;
+      writeStoredStore(store);
+    }
+    return next;
+  }
+
+  function getProfileSnapshot() {
+    if (editor?.getProfileSnapshot) return editor.getProfileSnapshot();
+    const store = readStoredStore();
+    const prof = store.profiles[store.active] || store.profiles.full;
+    return {
+      labelTheme: normalizeLabelTheme(prof?.labelTheme),
+      layoutPreset: prof?.preset || 'full',
+      activeLayout: store.active || 'full',
+      invertX: Boolean(prof?.items?.rs?.flipX),
+      invertY: Boolean(prof?.items?.rs?.flipY),
+      sensitivity: Number.isFinite(prof?.items?.rs?.gain) ? prof.items.rs.gain : 100,
+    };
+  }
+
+  function applyProfileSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return getProfileSnapshot();
+    if (editor?.applyProfileSnapshot) return editor.applyProfileSnapshot(snap);
+    const store = readStoredStore();
+    const targetId = typeof snap.activeLayout === 'string' && Object.hasOwn(store.profiles, snap.activeLayout)
+      ? snap.activeLayout
+      : typeof snap.layoutPreset === 'string' && Object.hasOwn(store.profiles, snap.layoutPreset)
+        ? snap.layoutPreset
+        : null;
+    if (targetId) store.active = targetId;
+    const prof = store.profiles[store.active];
+    if (prof) {
+      if (snap.labelTheme !== undefined) {
+        prof.labelTheme = normalizeLabelTheme(snap.labelTheme);
+      }
+      if (prof.items?.rs) {
+        if (typeof snap.invertX === 'boolean') prof.items.rs.flipX = snap.invertX;
+        if (typeof snap.invertY === 'boolean') prof.items.rs.flipY = snap.invertY;
+        if (Number.isFinite(Number(snap.sensitivity))) {
+          const rawSens = Number(snap.sensitivity);
+          const pct = rawSens > 0 && rawSens <= 5 ? Math.round(rawSens * 100) : Math.round(rawSens);
+          prof.items.rs.gain = clamp(pct, 50, 175);
+        }
+      }
+      writeStoredStore(store);
+    }
+    return getProfileSnapshot();
+  }
+
   return {
     setGrant,
     pause,
@@ -276,6 +352,10 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     releaseAll,
     isPlaying: () => Boolean(playing),
     resumeIfPermitted,
+    getLabelTheme,
+    setLabelTheme,
+    getProfileSnapshot,
+    applyProfileSnapshot,
     androidButtonB(down) {
       if (typeof down === 'boolean' && authorizedHost()) devices?.androidButtonB(down);
     },

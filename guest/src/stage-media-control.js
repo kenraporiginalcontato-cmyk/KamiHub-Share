@@ -1,11 +1,14 @@
 // Terceiro canal da malha social. Só o dono da sala decide quais itens
 // entram no palco. Nem metadados nem blocos passam por control ou hid.
-import { stageMediaItem, validStageId, validStageHash, validStagePosition, validStageRotation } from './stage-media-overlay.js?v=171';
-import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=171';
+import {
+  sameStageField, stageMediaItem, validStageFrame, validStageHash, validStageId,
+  validStagePosition, validStageRotation, validateStagePhysics, validateStageWidget,
+} from './stage-media-overlay.js?v=180';
+import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=180';
 import {
   CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, createSha256, decodeChunk,
   newTransferId, sendChunks, sha256Hex, validTransfer,
-} from './stage-media-wire.js?v=171';
+} from './stage-media-wire.js?v=180';
 
 const RX_PART_BYTES = 4 * 1024 * 1024;
 const GIF_MAX_BYTES = 64 * 1024 * 1024;
@@ -27,8 +30,8 @@ const fields = (o, list) => object(o) && Object.keys(o).every(k=>list.includes(k
 const policyKeys = Object.keys(DEFAULT_MEDIA_POLICY);
 const base = ['type','room'];
 const meta = [...base,'id','targetPeerId','sourceKind','packId','sha256','mediaKind','mime','totalBytes',
-  'totalChunks','xNorm','yNorm','wNorm','aspect','rot','flipX','ttlMs','pinned','muted','paused','hasAudio'];
-const moveKeys = ['xNorm','yNorm','wNorm','rot','flipX','pinned','paused','muted'];
+  'totalChunks','xNorm','yNorm','wNorm','aspect','rot','flipX','frame','physics','widget','ttlMs','pinned','muted','paused','hasAudio'];
+const moveKeys = ['xNorm','yNorm','wNorm','rot','flipX','frame','physics','widget','pinned','paused','muted'];
 const inRange = (n,min,max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const owned = (mesh) => mesh.isVisitingForeignRoom === false &&
   (!mesh.roomOwnerPeerId || mesh.localPeerId === mesh.roomOwnerPeerId);
@@ -74,8 +77,14 @@ function isValidSize(item,size,count,policy) {
 function change(item,patch) {
   if (!fields(patch,moveKeys) || !Object.keys(patch).length) return null;
   const next = {...item,...patch};
+  const cleanPhysics = validateStagePhysics(next.physics);
+  const cleanWidget = validateStageWidget(next.widget);
   if (!validStagePosition(next) || !validStageRotation(next.rot) || typeof next.flipX !== 'boolean' ||
+      !validStageFrame(next.frame ?? 'none') || cleanPhysics === undefined || cleanWidget === undefined ||
       typeof next.paused !== 'boolean' || typeof next.pinned !== 'boolean' || typeof next.muted !== 'boolean') return null;
+  next.frame = next.frame ?? 'none';
+  next.physics = cleanPhysics;
+  next.widget = cleanWidget;
   // A preferência de som é sempre local. Um controle remoto não liga áudio.
   next.muted = true;
   if (next.pinned !== item.pinned) next.ttlMs = next.pinned ? 0 : 10000;
@@ -476,7 +485,7 @@ export class StageMediaControl {
     if (this.items.has(id)) {
       // Não sobrescrever a posição local que ainda aguarda envio.
       if (!host && link.moves.has(id)) return;
-      if (moveKeys.some(key=>next[key] !== item[key])) this._update(next);
+      if (moveKeys.some(key=>!sameStageField(next[key], item[key]))) this._update(next);
       if (host) this._queueMove(next);
     } else if (!host) {
       // Pode haver um arraste do autor enquanto os blocos ainda chegam.

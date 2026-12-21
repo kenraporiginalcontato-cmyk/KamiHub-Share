@@ -1,6 +1,14 @@
-// KamiHub v1.5.0 — Salas Salvas, Favoritas & Amigos (Celular / Web)
+// KamiHub v1.8.0 — Salas Salvas, Favoritas & Amigos 2.0 (Celular / Web)
 // Armazenamento local em `kh.guest.savedRooms.1` com migração automática
 // não-destrutiva de `kh.phone.rooms.1`. Construção de DOM 100% segura.
+
+import {
+  extractFriendCode,
+  getOrCreateGuestFriendCode,
+  readAppearOffline,
+  writeAppearOffline,
+  formatPresenceStatus,
+} from './friends-presence.js?v=180';
 
 export const SAVED_ROOMS_KEY = 'kh.guest.savedRooms.1';
 export const LEGACY_ROOMS_KEY = 'kh.phone.rooms.1';
@@ -333,8 +341,9 @@ function displayTitleForEntry(entry) {
 }
 
 /**
- * Monta a lista de Amigos & Salas Salvas abaixo do formulário de entrada
- * e o botão compacto "★ Salvar" dentro da sala ativa.
+ * Monta a lista de Amigos & Salas Salvas abaixo do formulário de entrada,
+ * a barra de código pessoal / Modo Invisível, pedidos de amizade, presença ao vivo,
+ * o botão compacto "★ Salvar" e o drawer in-room de Amigos.
  */
 export function mountMobileContacts({
   joinForm,
@@ -343,14 +352,33 @@ export function mountMobileContacts({
   getAvatarElement,
   onEnterRoom,
   showToast,
+  myFriendCode = '',
+  appearOffline,
+  onToggleAppearOffline,
+  getPresence,
+  onInviteFriend,
+  onFriendAdded,
+  onCopyMyCode,
+  pendingRequests = [],
+  onAcceptRequest,
+  onDismissRequest,
 } = {}) {
   const abort = new AbortController();
   const { signal } = abort;
 
   let listAbort = null;
+  let reqAbort = null;
+  let drawerListAbort = null;
+  let drawerReqAbort = null;
   let rooms = loadRoomsWithMigration();
   let editingCode = '';
   let currentRoom = { code: '', hostName: '', avatarId: '' };
+  let resolvedMyCode = extractFriendCode(myFriendCode) || getOrCreateGuestFriendCode();
+  let isInvisible =
+    typeof appearOffline === 'boolean' ? appearOffline : readAppearOffline();
+  let presenceByCode = Object.create(null);
+  let requests = Array.isArray(pendingRequests) ? pendingRequests.slice() : [];
+  let drawerOpen = false;
 
   function persist() {
     writeStorageJson(SAVED_ROOMS_KEY, rooms);
@@ -358,6 +386,210 @@ export function mountMobileContacts({
 
   function toast(msg) {
     if (typeof showToast === 'function' && msg) showToast(msg);
+  }
+
+  function resolvePresence(code) {
+    const clean = sanitizeRoomCode(code);
+    if (!clean) return null;
+    if (Object.prototype.hasOwnProperty.call(presenceByCode, clean)) {
+      return presenceByCode[clean];
+    }
+    if (typeof getPresence === 'function') {
+      try {
+        return getPresence(clean) || null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function countOnlineFriends() {
+    let count = 0;
+    for (const entry of rooms) {
+      const info = formatPresenceStatus(resolvePresence(entry.code));
+      if (info.online) count += 1;
+    }
+    return count;
+  }
+
+  function copyMyFriendCode() {
+    const code = resolvedMyCode;
+    if (!code) return;
+    if (typeof onCopyMyCode === 'function') {
+      try {
+        onCopyMyCode(code);
+      } catch {}
+      return;
+    }
+    const navClip = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+    if (navClip && typeof navClip.writeText === 'function') {
+      navClip
+        .writeText(code)
+        .then(() => toast(`Código ${code} copiado!`))
+        .catch(() => toast(`Seu código de amigo: ${code}`));
+    } else {
+      toast(`Seu código de amigo: ${code}`);
+    }
+  }
+
+  function toggleInvisibleMode() {
+    isInvisible = !isInvisible;
+    writeAppearOffline(isInvisible);
+    syncSelfBars();
+    if (typeof onToggleAppearOffline === 'function') {
+      try {
+        onToggleAppearOffline(isInvisible);
+      } catch {}
+    } else {
+      toast(
+        isInvisible
+          ? 'Modo Invisível ativado — seus amigos veem você offline.'
+          : 'Você voltou a aparecer online para seus amigos.',
+      );
+    }
+  }
+
+  function handleAcceptRequest(req) {
+    if (!req || typeof req !== 'object') return;
+    const fromCode = extractFriendCode(req.fromCode);
+    if (!fromCode) return;
+    requests = requests.filter((r) => extractFriendCode(r?.fromCode) !== fromCode);
+    renderRequestsBoxes();
+    if (typeof onAcceptRequest === 'function') {
+      try {
+        onAcceptRequest(req);
+      } catch {}
+      return;
+    }
+    const fromName = sanitizeText(req.fromName, 24);
+    rooms = upsertSavedRoom(rooms, {
+      code: fromCode,
+      label: fromName,
+      hostName: fromName,
+      avatarId: sanitizeAvatar(req.avatarId),
+      star: true,
+      lastVisitedAt: Date.now(),
+    });
+    persist();
+    render();
+    toast(`Amigo ${fromName || fromCode} adicionado ★`);
+  }
+
+  function handleDismissRequest(req) {
+    if (!req || typeof req !== 'object') return;
+    const fromCode = extractFriendCode(req.fromCode);
+    if (fromCode) {
+      requests = requests.filter((r) => extractFriendCode(r?.fromCode) !== fromCode);
+      renderRequestsBoxes();
+    }
+    if (typeof onDismissRequest === 'function') {
+      try {
+        onDismissRequest(req);
+      } catch {}
+    }
+  }
+
+  function triggerInviteFriend(entry) {
+    if (typeof onInviteFriend === 'function') {
+      try {
+        onInviteFriend({ ...entry });
+      } catch {}
+      return;
+    }
+    toast('Entre em uma sala para chamar este amigo.');
+  }
+
+  function buildSelfBar() {
+    const bar = el('div', 'fp-mobile-self-bar');
+
+    const codeWrap = el('div', 'fp-my-code-wrap');
+    const codeLabel = el('span', 'fp-my-code-label', '🪪 Meu código:');
+    const codeValue = el('strong', 'fp-my-code', resolvedMyCode || '------');
+    const copyBtn = el('button', 'fp-copy-btn', 'Copiar');
+    copyBtn.type = 'button';
+    copyBtn.title = 'Copiar meu código de amigo';
+    copyBtn.setAttribute('aria-label', 'Copiar meu código de amigo');
+    copyBtn.addEventListener('click', copyMyFriendCode, { signal });
+    codeWrap.append(codeLabel, codeValue, copyBtn);
+
+    const invisBtn = el('button', 'fp-invisible-btn', '👻 Ocultar online');
+    invisBtn.type = 'button';
+    invisBtn.setAttribute('aria-pressed', String(isInvisible));
+    invisBtn.title = 'Ocultar seu status online para seus amigos';
+    invisBtn.addEventListener('click', toggleInvisibleMode, { signal });
+
+    bar.append(codeWrap, invisBtn);
+    return { bar, codeValue, copyBtn, invisBtn };
+  }
+
+  function applySelfBarState(parts) {
+    parts.codeValue.textContent = resolvedMyCode || '------';
+    parts.copyBtn.disabled = !resolvedMyCode;
+    parts.invisBtn.classList.toggle('is-invisible', isInvisible);
+    parts.invisBtn.setAttribute('aria-pressed', String(isInvisible));
+    parts.invisBtn.textContent = isInvisible ? '👻 Invisível' : '👻 Ocultar online';
+  }
+
+  function populateRequestsBox(boxEl, reqSignal) {
+    boxEl.replaceChildren();
+    if (!requests.length) {
+      boxEl.hidden = true;
+      return;
+    }
+    boxEl.hidden = false;
+    for (const rawReq of requests) {
+      if (!rawReq || typeof rawReq !== 'object') continue;
+      const fromCode = extractFriendCode(rawReq.fromCode);
+      if (!fromCode) continue;
+      const fromName = sanitizeText(rawReq.fromName, 24) || 'Amigo';
+
+      const row = el('div', 'fp-req-item');
+      const text = el('span', 'fp-req-text', `👋 ${fromName} (${fromCode}) te adicionou!`);
+      const actions = el('div', 'fp-req-actions');
+
+      const acceptBtn = el('button', 'fp-req-accept', '✓ Aceitar');
+      acceptBtn.type = 'button';
+      acceptBtn.addEventListener('click', () => handleAcceptRequest(rawReq), { signal: reqSignal });
+
+      const dismissBtn = el('button', 'fp-req-dismiss', '×');
+      dismissBtn.type = 'button';
+      dismissBtn.title = 'Ignorar pedido';
+      dismissBtn.setAttribute('aria-label', `Ignorar pedido de ${fromName}`);
+      dismissBtn.addEventListener('click', () => handleDismissRequest(rawReq), { signal: reqSignal });
+
+      actions.append(acceptBtn, dismissBtn);
+      row.append(text, actions);
+      boxEl.append(row);
+    }
+    if (!boxEl.childElementCount) {
+      boxEl.hidden = true;
+    }
+  }
+
+  function bindSmartCodeInput(inputEl, onClearError) {
+    inputEl.addEventListener('paste', (e) => {
+      const pasted = e.clipboardData?.getData('text') || '';
+      const extracted = extractFriendCode(pasted);
+      if (extracted) {
+        e.preventDefault();
+        inputEl.value = extracted;
+        onClearError?.();
+      }
+    }, { signal });
+
+    inputEl.addEventListener('input', () => {
+      const raw = inputEl.value;
+      const trimmed = raw.trim();
+      const extracted = extractFriendCode(raw);
+      if (extracted && trimmed.length > 6) {
+        inputEl.value = extracted;
+      } else if (!/^(?:https?:|kami[-:\s_]|#)/i.test(trimmed)) {
+        const filtered = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+        if (raw !== filtered) inputEl.value = filtered;
+      }
+      onClearError?.();
+    }, { signal });
   }
 
   // ---- 1. Seção abaixo do formulário de entrada ----
@@ -379,6 +611,12 @@ export function mountMobileContacts({
   addToggle.setAttribute('aria-controls', 'mc-add-form');
   head.append(heading, addToggle);
 
+  const joinSelfBar = buildSelfBar();
+
+  const joinRequestsBox = el('div', 'fp-requests-box');
+  joinRequestsBox.hidden = true;
+  joinRequestsBox.setAttribute('aria-live', 'polite');
+
   const addForm = el('form', 'mc-add-form');
   addForm.id = 'mc-add-form';
   addForm.hidden = true;
@@ -387,12 +625,12 @@ export function mountMobileContacts({
   const addFields = el('div', 'mc-add-fields');
   const codeInput = el('input', 'mc-input mc-code-input');
   codeInput.type = 'text';
-  codeInput.maxLength = 6;
+  codeInput.maxLength = 256;
   codeInput.autocomplete = 'off';
   codeInput.autocapitalize = 'characters';
   codeInput.spellcheck = false;
-  codeInput.placeholder = 'Código (ex.: AB12CD)';
-  codeInput.setAttribute('aria-label', 'Código da sala de 6 caracteres');
+  codeInput.placeholder = 'Código ou link (ex.: AB12CD)';
+  codeInput.setAttribute('aria-label', 'Código da sala ou link de convite');
 
   const labelInput = el('input', 'mc-input mc-label-input');
   labelInput.type = 'text';
@@ -425,7 +663,7 @@ export function mountMobileContacts({
     'Nenhuma sala salva ainda. Toque em "+ Salvar Sala" para guardar o PC de um amigo em 1 toque.',
   );
 
-  section.append(head, addForm, listEl, emptyEl);
+  section.append(head, joinSelfBar.bar, joinRequestsBox, addForm, listEl, emptyEl);
 
   if (targetJoinForm && targetJoinForm.parentNode) {
     targetJoinForm.after(section);
@@ -434,6 +672,13 @@ export function mountMobileContacts({
       document.querySelector('#guest-join-view .guest-join-card') ||
       document.getElementById('guest-join-view');
     if (fallbackParent) fallbackParent.append(section);
+  }
+
+  function clearJoinAddError() {
+    if (!addError.hidden) {
+      addError.hidden = true;
+      addError.textContent = '';
+    }
   }
 
   function setAddFormOpen(open) {
@@ -459,25 +704,12 @@ export function mountMobileContacts({
     addToggle.focus();
   }, { signal });
 
-  codeInput.addEventListener('input', () => {
-    const filtered = codeInput.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
-    if (codeInput.value !== filtered) codeInput.value = filtered;
-    if (!addError.hidden) {
-      addError.hidden = true;
-      addError.textContent = '';
-    }
-  }, { signal });
+  bindSmartCodeInput(codeInput, clearJoinAddError);
 
-  addForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const code = sanitizeRoomCode(codeInput.value);
-    if (!code) {
-      addError.textContent = 'Digite um código válido com 6 letras ou números.';
-      addError.hidden = false;
-      codeInput.focus();
-      return;
-    }
-    const label = sanitizeText(labelInput.value, 32);
+  function saveFriendEntry(rawCode, rawLabel) {
+    const code = extractFriendCode(rawCode) || sanitizeRoomCode(rawCode);
+    if (!code) return null;
+    const label = sanitizeText(rawLabel, 32);
     rooms = upsertSavedRoom(rooms, {
       code,
       label,
@@ -485,9 +717,26 @@ export function mountMobileContacts({
       lastVisitedAt: Date.now(),
     });
     persist();
-    setAddFormOpen(false);
     render();
-    toast(`Sala ${label || code} salva nos favoritos ★`);
+    if (typeof onFriendAdded === 'function') {
+      try {
+        onFriendAdded({ code, label });
+      } catch {}
+    }
+    return { code, label };
+  }
+
+  addForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const saved = saveFriendEntry(codeInput.value, labelInput.value);
+    if (!saved) {
+      addError.textContent = 'Digite um código válido com 6 letras ou números.';
+      addError.hidden = false;
+      codeInput.focus();
+      return;
+    }
+    setAddFormOpen(false);
+    toast(`Sala ${saved.label || saved.code} salva nos favoritos ★`);
   }, { signal });
 
   // ---- 2. Botão compacto "★ Salvar" dentro da sala ativa ----
@@ -552,21 +801,191 @@ export function mountMobileContacts({
     toast(`Sala ${displayTitleForEntry(updated || { code })} salva nos favoritos ★`);
   }, { signal });
 
-  // ---- 3. Renderização da lista de cartões 16-bit ----
-  function renderCard(entry, cardSignal) {
-    const li = el('li', entry.star ? 'mc-card is-starred' : 'mc-card');
+  // ---- 3. Drawer Mobile In-Room (👥 Amigos sem sair da sala) ----
+  const existingDrawer = document.getElementById('fp-mobile-drawer');
+  if (existingDrawer) existingDrawer.remove();
+
+  const drawer = el('div', 'fp-mobile-drawer');
+  drawer.id = 'fp-mobile-drawer';
+  drawer.hidden = true;
+
+  const drawerPanel = el('div', 'fp-mobile-drawer-panel');
+  drawerPanel.setAttribute('role', 'dialog');
+  drawerPanel.setAttribute('aria-modal', 'true');
+  drawerPanel.setAttribute('aria-label', 'Amigos online e convites de sala');
+
+  const drawerHead = el('div', 'fp-drawer-head');
+  const drawerTitleWrap = el('div', 'fp-drawer-title-wrap');
+  const drawerTitle = el('h2', 'fp-drawer-title', '👥 Amigos');
+  const drawerOnlinePill = el('span', 'fp-drawer-online-count', '0 online');
+  drawerTitleWrap.append(drawerTitle, drawerOnlinePill);
+
+  const drawerHeadActions = el('div', 'fp-drawer-head-actions');
+  const drawerAddToggle = el('button', 'mc-btn', '+ Amigo');
+  drawerAddToggle.type = 'button';
+  drawerAddToggle.setAttribute('aria-expanded', 'false');
+  const drawerCloseBtn = el('button', 'mc-icon-btn', '×');
+  drawerCloseBtn.type = 'button';
+  drawerCloseBtn.setAttribute('aria-label', 'Fechar lista de amigos');
+  drawerHeadActions.append(drawerAddToggle, drawerCloseBtn);
+  drawerHead.append(drawerTitleWrap, drawerHeadActions);
+
+  const drawerSelfBar = buildSelfBar();
+
+  const drawerRequestsBox = el('div', 'fp-requests-box');
+  drawerRequestsBox.hidden = true;
+  drawerRequestsBox.setAttribute('aria-live', 'polite');
+
+  const drawerAddForm = el('form', 'fp-drawer-add-form');
+  drawerAddForm.hidden = true;
+  drawerAddForm.noValidate = true;
+
+  const drawerAddFields = el('div', 'fp-drawer-add-fields');
+  const drawerCodeInput = el('input', 'mc-input mc-code-input');
+  drawerCodeInput.type = 'text';
+  drawerCodeInput.maxLength = 256;
+  drawerCodeInput.autocomplete = 'off';
+  drawerCodeInput.autocapitalize = 'characters';
+  drawerCodeInput.spellcheck = false;
+  drawerCodeInput.placeholder = 'Código ou link';
+  drawerCodeInput.setAttribute('aria-label', 'Código do amigo ou link de convite');
+
+  const drawerLabelInput = el('input', 'mc-input');
+  drawerLabelInput.type = 'text';
+  drawerLabelInput.maxLength = 32;
+  drawerLabelInput.autocomplete = 'off';
+  drawerLabelInput.placeholder = 'Apelido (opcional)';
+  drawerLabelInput.setAttribute('aria-label', 'Apelido do amigo');
+  drawerAddFields.append(drawerCodeInput, drawerLabelInput);
+
+  const drawerAddError = el('p', 'mc-form-err');
+  drawerAddError.setAttribute('role', 'alert');
+  drawerAddError.hidden = true;
+
+  const drawerAddActions = el('div', 'mc-add-actions');
+  const drawerAddSubmit = el('button', 'mc-btn mc-btn-primary', 'Adicionar ★');
+  drawerAddSubmit.type = 'submit';
+  const drawerAddCancel = el('button', 'mc-btn', 'Cancelar');
+  drawerAddCancel.type = 'button';
+  drawerAddActions.append(drawerAddSubmit, drawerAddCancel);
+  drawerAddForm.append(drawerAddFields, drawerAddError, drawerAddActions);
+
+  const drawerListEl = el('ul', 'fp-drawer-list');
+  drawerListEl.setAttribute('aria-label', 'Amigos salvos');
+
+  const drawerEmptyEl = el(
+    'p',
+    'fp-drawer-empty',
+    'Nenhum amigo salvo ainda. Toque em "+ Amigo" e cole o código ou link do seu amigo.',
+  );
+
+  drawerPanel.append(
+    drawerHead,
+    drawerSelfBar.bar,
+    drawerRequestsBox,
+    drawerAddForm,
+    drawerListEl,
+    drawerEmptyEl,
+  );
+  drawer.append(drawerPanel);
+  (document.body || document.documentElement)?.append(drawer);
+
+  function clearDrawerAddError() {
+    if (!drawerAddError.hidden) {
+      drawerAddError.hidden = true;
+      drawerAddError.textContent = '';
+    }
+  }
+
+  function setDrawerAddOpen(open) {
+    drawerAddForm.hidden = !open;
+    drawerAddToggle.setAttribute('aria-expanded', String(open));
+    drawerAddToggle.textContent = open ? 'Fechar' : '+ Amigo';
+    drawerAddError.hidden = true;
+    drawerAddError.textContent = '';
+    if (open) {
+      drawerCodeInput.focus();
+    } else {
+      drawerCodeInput.value = '';
+      drawerLabelInput.value = '';
+    }
+  }
+
+  drawerAddToggle.addEventListener('click', () => {
+    setDrawerAddOpen(drawerAddForm.hidden);
+  }, { signal });
+
+  drawerAddCancel.addEventListener('click', () => {
+    setDrawerAddOpen(false);
+  }, { signal });
+
+  bindSmartCodeInput(drawerCodeInput, clearDrawerAddError);
+
+  drawerAddForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const saved = saveFriendEntry(drawerCodeInput.value, drawerLabelInput.value);
+    if (!saved) {
+      drawerAddError.textContent = 'Digite um código válido com 6 letras ou números.';
+      drawerAddError.hidden = false;
+      drawerCodeInput.focus();
+      return;
+    }
+    setDrawerAddOpen(false);
+    toast(`Amigo ${saved.label || saved.code} salvo ★`);
+  }, { signal });
+
+  drawerCloseBtn.addEventListener('click', () => closeInRoomDrawer(), { signal });
+  drawer.addEventListener('click', (e) => {
+    if (e.target === drawer) closeInRoomDrawer();
+  }, { signal });
+  document.addEventListener('keydown', (e) => {
+    if (drawerOpen && e.key === 'Escape') {
+      e.preventDefault();
+      closeInRoomDrawer();
+    }
+  }, { signal });
+
+  function syncSelfBars() {
+    applySelfBarState(joinSelfBar);
+    applySelfBarState(drawerSelfBar);
+  }
+
+  function renderRequestsBoxes() {
+    reqAbort?.abort();
+    reqAbort = new AbortController();
+    populateRequestsBox(joinRequestsBox, reqAbort.signal);
+
+    drawerReqAbort?.abort();
+    drawerReqAbort = new AbortController();
+    populateRequestsBox(drawerRequestsBox, drawerReqAbort.signal);
+  }
+
+  // ---- 4. Renderização da lista de cartões 16-bit ----
+  function renderCard(entry, cardSignal, { inDrawer = false } = {}) {
+    const rawPresence = resolvePresence(entry.code);
+    const presence = formatPresenceStatus(rawPresence);
+
+    const cardClasses = ['mc-card'];
+    if (entry.star) cardClasses.push('is-starred');
+    if (presence.online) cardClasses.push('is-online');
+    const li = el('li', cardClasses.join(' '));
     li.dataset.code = entry.code;
 
     const mainRow = el('div', 'mc-card-row');
 
     const avatarWrap = el('span', 'mc-avatar');
     avatarWrap.append(buildAvatarNode(getAvatarElement, entry));
+    const statusDot = el('span', `fp-online-dot is-avatar-dot ${presence.dotClass}`);
+    statusDot.title = presence.label;
+    statusDot.setAttribute('aria-hidden', 'true');
+    avatarWrap.append(statusDot);
 
     const info = el('div', 'mc-info');
     const title = el('strong', 'mc-label', displayTitleForEntry(entry));
     const meta = el('div', 'mc-meta');
     const codeBadge = el('span', 'mc-code', entry.code);
-    meta.append(codeBadge);
+    const statusPill = el('span', `fp-status-pill ${presence.pillClass}`, presence.text);
+    meta.append(codeBadge, statusPill);
 
     if (
       entry.label &&
@@ -590,14 +1009,34 @@ export function mountMobileContacts({
       render();
     }, { signal: cardSignal });
 
+    const inviteBtn = el('button', 'mc-btn mc-invite-btn fp-invite-btn', '📣 Chamar');
+    inviteBtn.type = 'button';
+    inviteBtn.setAttribute('aria-label', `Chamar ${displayTitleForEntry(entry)} para a sala`);
+    inviteBtn.title = 'Enviar convite de sala em 1 clique';
+    inviteBtn.addEventListener('click', () => {
+      triggerInviteFriend(entry);
+    }, { signal: cardSignal });
+
     const enterBtn = el('button', 'mc-btn mc-btn-primary mc-enter-btn', 'Entrar');
     enterBtn.type = 'button';
     enterBtn.setAttribute('aria-label', `Entrar na sala ${displayTitleForEntry(entry)}`);
     enterBtn.addEventListener('click', () => {
+      if (inDrawer) closeInRoomDrawer();
       if (typeof onEnterRoom === 'function') {
         onEnterRoom(entry.code, entry.label || entry.hostName || '');
       }
     }, { signal: cardSignal });
+
+    if (inDrawer) {
+      actions.append(inviteBtn);
+      if (entry.code !== currentRoom.code) {
+        actions.append(enterBtn);
+      }
+      actions.append(starBtn);
+      mainRow.append(avatarWrap, info, actions);
+      li.append(mainRow);
+      return li;
+    }
 
     const renameBtn = el('button', 'mc-icon-btn mc-rename-btn', '✎');
     renameBtn.type = 'button';
@@ -617,7 +1056,7 @@ export function mountMobileContacts({
       toast(`Sala ${entry.code} removida.`);
     }, { signal: cardSignal });
 
-    actions.append(starBtn, enterBtn, renameBtn, removeBtn);
+    actions.append(starBtn, inviteBtn, enterBtn, renameBtn, removeBtn);
     mainRow.append(avatarWrap, info, actions);
 
     // Mini-formulário inline de renomear (sem window.prompt, compatível com Android WebView)
@@ -676,6 +1115,22 @@ export function mountMobileContacts({
     return li;
   }
 
+  function renderDrawerList() {
+    drawerListAbort?.abort();
+    drawerListAbort = new AbortController();
+    const drawerSignal = drawerListAbort.signal;
+
+    const onlineCount = countOnlineFriends();
+    drawerOnlinePill.textContent = `${onlineCount} online`;
+
+    drawerListEl.replaceChildren();
+    drawerEmptyEl.hidden = rooms.length > 0;
+    drawerListEl.hidden = rooms.length === 0;
+    for (const entry of rooms) {
+      drawerListEl.append(renderCard(entry, drawerSignal, { inDrawer: true }));
+    }
+  }
+
   function render() {
     listAbort?.abort();
     listAbort = new AbortController();
@@ -684,12 +1139,15 @@ export function mountMobileContacts({
     emptyEl.hidden = rooms.length > 0;
     listEl.hidden = rooms.length === 0;
     for (const entry of rooms) {
-      listEl.append(renderCard(entry, cardSignal));
+      listEl.append(renderCard(entry, cardSignal, { inDrawer: false }));
     }
     syncSaveButton();
+    syncSelfBars();
+    renderRequestsBoxes();
+    renderDrawerList();
   }
 
-  // ---- 4. API pública ----
+  // ---- 5. API pública ----
   function recordVisit(entry = {}) {
     const code = sanitizeRoomCode(entry?.code);
     if (!code) return getSavedRooms();
@@ -748,6 +1206,57 @@ export function mountMobileContacts({
     render();
   }
 
+  function setPresenceMap(map) {
+    const next = Object.create(null);
+    if (map instanceof Map) {
+      for (const [k, v] of map.entries()) {
+        const clean = sanitizeRoomCode(k);
+        if (clean && v && typeof v === 'object') next[clean] = { ...v };
+      }
+    } else if (map && typeof map === 'object') {
+      for (const [k, v] of Object.entries(map)) {
+        const clean = sanitizeRoomCode(k);
+        if (clean && v && typeof v === 'object') next[clean] = { ...v };
+      }
+    }
+    presenceByCode = next;
+    render();
+  }
+
+  function setAppearOffline(bool) {
+    isInvisible = Boolean(bool);
+    syncSelfBars();
+  }
+
+  function setPendingRequests(list) {
+    requests = Array.isArray(list) ? list.slice() : [];
+    renderRequestsBoxes();
+  }
+
+  function setMyFriendCode(code) {
+    const clean = extractFriendCode(code);
+    if (clean) {
+      resolvedMyCode = clean;
+      syncSelfBars();
+    }
+  }
+
+  function openInRoomDrawer() {
+    drawerOpen = true;
+    drawer.hidden = false;
+    syncSelfBars();
+    renderRequestsBoxes();
+    renderDrawerList();
+    drawerCloseBtn.focus();
+  }
+
+  function closeInRoomDrawer() {
+    if (!drawerOpen && drawer.hidden) return;
+    drawerOpen = false;
+    drawer.hidden = true;
+    setDrawerAddOpen(false);
+  }
+
   function getSavedRooms() {
     return rooms.map((item) => ({ ...item }));
   }
@@ -761,9 +1270,16 @@ export function mountMobileContacts({
     if (signal.aborted) return;
     listAbort?.abort();
     listAbort = null;
+    reqAbort?.abort();
+    reqAbort = null;
+    drawerListAbort?.abort();
+    drawerListAbort = null;
+    drawerReqAbort?.abort();
+    drawerReqAbort = null;
     abort.abort();
     section.remove();
     saveBtn.remove();
+    drawer.remove();
   }
 
   render();
@@ -771,6 +1287,12 @@ export function mountMobileContacts({
   return {
     recordVisit,
     setCurrentRoom,
+    setPresenceMap,
+    setAppearOffline,
+    setPendingRequests,
+    setMyFriendCode,
+    openInRoomDrawer,
+    closeInRoomDrawer,
     getSavedRooms,
     refresh,
     destroy,

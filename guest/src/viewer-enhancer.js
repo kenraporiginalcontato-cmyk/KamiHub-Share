@@ -640,6 +640,44 @@ export function createViewerEnhancer({
     }
   }
 
+  function getProfileSnapshot(splitCrop = null) {
+    const sc = splitCrop && typeof splitCrop.getState === 'function' ? splitCrop.getState() : null;
+    return {
+      splitCrop: sc
+        ? {
+          preset: sc.preset || 'full',
+          fillMode: sc.fillMode || 'contain',
+          customRect: sc.customRect ? { ...sc.customRect } : null,
+        }
+        : null,
+      filter: getConfig(),
+    };
+  }
+
+  function applyProfileSnapshot(snap, splitCrop = null) {
+    if (!snap || typeof snap !== 'object') return getProfileSnapshot(splitCrop);
+    if (snap.filter && typeof snap.filter === 'object') {
+      setConfig(snap.filter, { silent: true });
+    } else if ('sharpen' in snap || 'darkBoost' in snap || 'vivid' in snap || 'warm' in snap) {
+      setConfig(snap, { silent: true });
+    }
+    if (splitCrop && snap.splitCrop) {
+      if (typeof snap.splitCrop === 'string') {
+        splitCrop.setPreset?.(snap.splitCrop, { silent: true });
+      } else if (typeof snap.splitCrop === 'object') {
+        if (typeof snap.splitCrop.fillMode === 'string') {
+          splitCrop.setFillMode?.(snap.splitCrop.fillMode, { silent: true });
+        }
+        if (snap.splitCrop.preset === 'custom' && snap.splitCrop.customRect) {
+          splitCrop.setCustomRect?.(snap.splitCrop.customRect, { silent: true });
+        } else if (typeof snap.splitCrop.preset === 'string') {
+          splitCrop.setPreset?.(snap.splitCrop.preset, { silent: true });
+        }
+      }
+    }
+    return getProfileSnapshot(splitCrop);
+  }
+
   apply();
 
   return {
@@ -649,6 +687,8 @@ export function createViewerEnhancer({
     isActive,
     applyPreset,
     reset,
+    getProfileSnapshot,
+    applyProfileSnapshot,
     buildPanel,
     openDialog,
     closeDialog,

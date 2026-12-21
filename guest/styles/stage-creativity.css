@@ -1,0 +1,706 @@
+/* Stage Creativity Suite 16-bit (KamiHub v1.8.0)
+   Molduras 16-bit, Física DVD/Gravidade, Letreiro Marquee LED, Cronômetro, Dado/Roleta e Fusão 2×. */
+
+/* === 1. Molduras 16-bit nos cartões do palco e na prévia de mira === */
+.stage-media-card.kh-frame-polaroid > .stage-media-frame,
+.stage-media-ghost.kh-frame-polaroid > .stage-media-frame {
+  box-sizing: border-box;
+  padding: 6px 6px 24px 6px;
+  background: #faf3e4;
+  border: 2px solid #1a1020;
+  outline: 0;
+  box-shadow:
+    inset -2px -2px 0 #dfd3be,
+    inset 0 0 0 1px #ffffff,
+    4px 4px 0 #070410b0;
+}
+
+.stage-media-card.kh-frame-polaroid > .stage-media-frame > .stage-media-content,
+.stage-media-ghost.kh-frame-polaroid > .stage-media-frame > .stage-media-content {
+  outline: 1px solid #2a2138;
+}
+
+.stage-media-card.kh-frame-polaroid > .stage-media-frame::after,
+.stage-media-ghost.kh-frame-polaroid > .stage-media-frame::after {
+  content: attr(data-frame-caption);
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: bold 13px/1 var(--fonte-texto, 'VT323', monospace);
+  letter-spacing: 0.04em;
+  color: #24182e;
+  pointer-events: none;
+}
+
+.stage-media-card.kh-frame-gold > .stage-media-frame,
+.stage-media-ghost.kh-frame-gold > .stage-media-frame {
+  box-sizing: border-box;
+  padding: 6px;
+  background:
+    linear-gradient(135deg, #fff5ad 0%, #ffd23c 35%, #d68d16 70%, #8a520c 100%);
+  border: 2px solid #1a1020;
+  outline: 0;
+  box-shadow:
+    inset 2px 2px 0 #fff7c2,
+    inset -2px -2px 0 #703e06,
+    inset 0 0 0 5px #2c1706,
+    4px 4px 0 #070410b0;
+}
+
+.stage-media-card.kh-frame-gold > .stage-media-frame::after,
+.stage-media-ghost.kh-frame-gold > .stage-media-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#ffffff, #ffffff) 3px 3px / 2px 2px no-repeat,
+    linear-gradient(#ffffff, #ffffff) calc(100% - 5px) 3px / 2px 2px no-repeat,
+    linear-gradient(#ffffff, #ffffff) 3px calc(100% - 5px) / 2px 2px no-repeat,
+    linear-gradient(#ffffff, #ffffff) calc(100% - 5px) calc(100% - 5px) / 2px 2px no-repeat,
+    linear-gradient(#5ce1e6, #5ce1e6) 2px 2px / 6px 6px no-repeat,
+    linear-gradient(#5ce1e6, #5ce1e6) calc(100% - 2px) 2px / 6px 6px no-repeat,
+    linear-gradient(#5ce1e6, #5ce1e6) 2px calc(100% - 2px) / 6px 6px no-repeat,
+    linear-gradient(#5ce1e6, #5ce1e6) calc(100% - 2px) calc(100% - 2px) / 6px 6px no-repeat;
+}
+
+.stage-media-card.kh-frame-crt > .stage-media-frame,
+.stage-media-ghost.kh-frame-crt > .stage-media-frame {
+  box-sizing: border-box;
+  padding: 6px 6px 14px 6px;
+  background: #272d3d;
+  border: 2px solid #0d0f17;
+  outline: 0;
+  box-shadow:
+    inset 2px 2px 0 #47516e,
+    inset -2px -2px 0 #141824,
+    4px 4px 0 #070410b0;
+}
+
+.stage-media-card.kh-frame-crt > .stage-media-frame::before,
+.stage-media-ghost.kh-frame-crt > .stage-media-frame::before {
+  content: "";
+  position: absolute;
+  inset: 6px 6px 14px 6px;
+  pointer-events: none;
+  z-index: 2;
+  border: 2px solid #0f121a;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.2) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+.stage-media-card.kh-frame-crt > .stage-media-frame::after,
+.stage-media-ghost.kh-frame-crt > .stage-media-frame::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  background: #48d964;
+  border: 1px solid #0d0f17;
+  box-shadow: 0 0 4px #48d964;
+  pointer-events: none;
+}
+
+.stage-media-card.kh-frame-neon > .stage-media-frame,
+.stage-media-ghost.kh-frame-neon > .stage-media-frame {
+  box-sizing: border-box;
+  padding: 5px;
+  background: #0b0620;
+  border: 2px solid #ff3dc8;
+  outline: 2px solid #09061a;
+  box-shadow:
+    inset 0 0 0 2px #00f0ff,
+    0 0 0 1px #09061a,
+    3px 3px 0 #ff3dc866;
+}
+
+.stage-media-card.kh-frame-neon > .stage-media-frame::after,
+.stage-media-ghost.kh-frame-neon > .stage-media-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#00f0ff, #00f0ff) 0 0 / 12px 3px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) 0 0 / 3px 12px no-repeat,
+    linear-gradient(#ff3dc8, #ff3dc8) 100% 0 / 12px 3px no-repeat,
+    linear-gradient(#ff3dc8, #ff3dc8) 100% 0 / 3px 12px no-repeat,
+    linear-gradient(#ff3dc8, #ff3dc8) 0 100% / 12px 3px no-repeat,
+    linear-gradient(#ff3dc8, #ff3dc8) 0 100% / 3px 12px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) 100% 100% / 12px 3px no-repeat,
+    linear-gradient(#00f0ff, #00f0ff) 100% 100% / 3px 12px no-repeat;
+}
+
+/* === 2. Física 60fps & Camada de Confete DVD + Canvas de Widgets === */
+.stage-media-card.is-physics {
+  transition: none !important;
+  will-change: transform;
+}
+
+.stage-media-widget-canvas {
+  image-rendering: pixelated;
+}
+
+.stage-media-confetti-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* === 3. Moldura rápida na aba Colar / Arquivo === */
+.smt-frame-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--noite, #0b1024);
+  border: 2px solid var(--contorno, #1a1020);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+}
+
+.smt-frame-label {
+  font-size: 16px;
+  color: var(--ciano, #7bdff2);
+}
+
+.smt-frame-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.stage-media-tray .smt-frame-chip {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+/* === 4. Controles de Letreiro LED Marquee no Painel Digital === */
+.sdb-marquee-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 7px;
+  background: var(--sdb-night, #0b1024);
+  border: 2px solid var(--sdb-edge, #1a1020);
+  box-shadow: inset 0 0 0 1px var(--sdb-line, #34447d);
+}
+
+.sdb-marquee-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--neve, #fff);
+  font-size: 16px;
+}
+
+.sdb-marquee-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--sdb-accent, #ffd23c);
+  cursor: pointer;
+}
+
+.sdb-marquee-speeds {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sdb-pane .sdb-speed-btn {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 15px;
+}
+
+.sdb-pane .sdb-speed-btn[aria-pressed="true"] {
+  background: var(--sdb-active, #ffd23c);
+  color: var(--sdb-ink, #1a1020);
+}
+
+/* === 5. Aba Extras & Sub-abas (Cronômetro / Dado & Roleta / Fusão 2×) === */
+.smt-extras-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  flex: 1;
+}
+
+.smt-extras-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.stage-media-tray .smt-extras-subtab {
+  min-height: 30px;
+  padding: 3px 4px;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-media-tray .smt-extras-subtab[aria-selected="true"] {
+  background: var(--smt-active, #ffd23c);
+  color: var(--smt-ink, #1a1020);
+  box-shadow: inset 0 2px #fff9, inset 0 -3px #0004;
+}
+
+.smt-extras-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+/* === 6. Cronômetro 16-bit (.stm-pane) === */
+.stm-pane,
+.sdw-pane,
+.smu-pane {
+  --sc-edge: var(--contorno, #1a1020);
+  --sc-line: color-mix(in srgb, var(--borda, #34447d) 78%, var(--ciano, #5ce1e6));
+  --sc-accent: var(--ponto-dia, #ffd23c);
+  --sc-active: var(--ouro, #ffd23c);
+  --sc-ink: var(--sobre-ouro, #1a1020);
+  --sc-panel-hi: var(--painel-claro, #1d2b57);
+  --sc-night: var(--noite, #0b1024);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--branco, #fff4dc);
+  font: 17px/1.1 var(--fonte-texto, 'VT323', monospace);
+  user-select: none;
+}
+
+[data-tema="terror"] :is(.stm-pane, .sdw-pane, .smu-pane) {
+  --sc-accent: var(--terror-texto, #ff7070);
+  --sc-line: #873042;
+  --sc-active: var(--sangue-vivo, #b3121f);
+  --sc-ink: #fff5e9;
+}
+
+:is(.stm-pane, .sdw-pane, .smu-pane) button {
+  border: 2px solid var(--sc-edge);
+  border-radius: 0;
+  background: var(--sc-panel-hi);
+  color: var(--branco, #fff4dc);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 2px #ffffff1c, inset 0 -2px #00000044;
+}
+
+:is(.stm-pane, .sdw-pane, .smu-pane) button:hover:enabled {
+  border-color: var(--sc-accent);
+}
+
+:is(.stm-pane, .sdw-pane, .smu-pane) button[aria-pressed="true"] {
+  background: var(--sc-active);
+  color: var(--sc-ink);
+  box-shadow: inset 0 2px #ffffff88, inset 0 -2px #00000033;
+}
+
+.stm-preview-wrap,
+.sdw-preview-wrap {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  background: var(--sc-night);
+  border: 2px solid var(--sc-edge);
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+}
+
+.stm-preview-canvas {
+  display: block;
+  width: 100%;
+  max-height: 102px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.stm-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.stm-mode-btn {
+  min-height: 28px;
+  padding: 3px 4px;
+  font-size: 16px;
+}
+
+.stm-countdown-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stm-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.stm-preset-btn {
+  min-height: 26px;
+  padding: 2px 4px;
+}
+
+.stm-custom-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stm-num-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  background: var(--sc-night);
+  border: 2px solid var(--sc-edge);
+}
+
+.stm-num-input,
+.stm-label-input,
+.sdw-opt-input,
+.smu-title-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--branco, #fff4dc);
+  background: var(--sc-night);
+  border: 2px solid var(--sc-edge);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+  user-select: text;
+}
+
+.stm-num-input {
+  border: 0;
+  box-shadow: none;
+  padding: 2px 4px;
+  text-align: center;
+}
+
+.stm-actions,
+.sdw-actions,
+.smu-actions {
+  display: flex;
+  gap: 5px;
+}
+
+:is(.stm-btn-primary, .sdw-btn-primary, .smu-btn-primary) {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--sc-active) !important;
+  color: var(--sc-ink) !important;
+  font-weight: bold;
+  box-shadow: inset 0 2px #ffffffaa, inset 0 -3px #00000038, 2px 2px 0 var(--sc-edge) !important;
+}
+
+:is(.sdw-btn-secondary, .smu-btn-secondary) {
+  flex: 0 1 auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--sc-panel-hi);
+  color: var(--neve, #fff);
+  box-shadow: inset 0 2px #ffffff24, inset 0 -3px #00000044, 2px 2px 0 var(--sc-edge);
+}
+
+/* === 7. Dado & Mini-Roleta (.sdw-pane) === */
+.sdw-preview-canvas {
+  display: block;
+  width: 118px;
+  height: 118px;
+  image-rendering: pixelated;
+}
+
+.sdw-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sdw-mode-btn {
+  min-height: 28px;
+  padding: 2px 3px;
+  font-size: 15px;
+}
+
+.sdw-wheel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sdw-wheel-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sdw-preset-chip {
+  min-height: 25px;
+  padding: 2px 4px;
+  font-size: 15px;
+}
+
+.sdw-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 116px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sdw-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sdw-opt-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--sc-edge);
+}
+
+.sdw-opt-del {
+  flex: none;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  background: var(--vermelho-escuro, #9c1b2c) !important;
+  color: #fff !important;
+}
+
+.sdw-add-opt {
+  min-height: 26px;
+  padding: 2px 6px;
+  font-size: 15px;
+  color: var(--ciano, #7bdff2) !important;
+}
+
+/* === 8. Fusão / Mashup 2× (.smu-pane) === */
+.smu-canvas-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  padding: 5px;
+  border: 2px solid var(--sc-edge);
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+  background-color: #141b33;
+  background-image:
+    linear-gradient(45deg, #1f294a 25%, transparent 25%),
+    linear-gradient(-45deg, #1f294a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1f294a 75%),
+    linear-gradient(-45deg, transparent 75%, #1f294a 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.smu-canvas {
+  display: block;
+  width: 122px;
+  height: 122px;
+  touch-action: none;
+  cursor: move;
+  image-rendering: pixelated;
+}
+
+.smu-empty-hint {
+  position: absolute;
+  inset: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px;
+  text-align: center;
+  background: rgba(11, 16, 36, 0.86);
+  color: var(--ciano, #7bdff2);
+  pointer-events: none;
+}
+
+.smu-empty-hint strong {
+  color: var(--branco, #fff4dc);
+}
+
+.smu-layers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.smu-layer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  background: var(--sc-night);
+  border: 2px solid var(--sc-edge);
+}
+
+.smu-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.smu-layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ciano, #7bdff2);
+  max-width: 78px;
+}
+
+.smu-layer-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.smu-mini-btn {
+  min-height: 24px;
+  padding: 2px 2px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.smu-picker-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  background: var(--sc-night);
+  border: 2px solid var(--sc-accent);
+}
+
+.smu-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  color: var(--sc-accent);
+}
+
+.smu-picker-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--vermelho-escuro, #9c1b2c) !important;
+  color: #fff !important;
+}
+
+.smu-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.smu-picker-tile {
+  padding: 2px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: var(--painel, #121b3a);
+}
+
+.smu-picker-thumb {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.smu-picker-empty {
+  text-align: center;
+  font-size: 15px;
+  color: var(--ciano, #7bdff2);
+  padding: 6px 2px;
+}
+
+.smu-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.smu-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.smu-slider-lbl {
+  flex: 0 0 46px;
+  color: var(--neve, #fff);
+}
+
+.smu-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--sc-accent);
+  cursor: pointer;
+}
+
+.smu-slider-val {
+  flex: 0 0 40px;
+  text-align: right;
+  color: var(--ciano, #7bdff2);
+}
+
+.smu-toggles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.smu-toggle-btn {
+  min-height: 25px;
+  padding: 2px 3px;
+  font-size: 14px;
+  white-space: nowrap;
+}

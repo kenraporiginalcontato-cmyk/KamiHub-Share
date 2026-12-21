@@ -1,0 +1,185 @@
+/* KamiHub v1.8.0 — Modo Cinema de Bolso (Trava-Toque 16-bit) */
+
+.kh-pocket-shield,
+.kh-pocket-shield * {
+  box-sizing: border-box;
+  border-radius: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.kh-pocket-shield[hidden] {
+  display: none !important;
+}
+
+.kh-pocket-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 160;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.kh-pocket-shield.is-fixed {
+  position: fixed;
+}
+
+.kh-pocket-corner {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.kh-pocket-hint {
+  display: inline-block;
+  padding: 5px 9px;
+  background: rgba(8, 11, 20, 0.92);
+  color: var(--luz-amarela, #ffe37a);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 17px;
+  line-height: 1.15;
+  letter-spacing: 0.2px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 150ms linear, transform 150ms linear;
+  pointer-events: none;
+}
+
+.kh-pocket-shield.has-hint .kh-pocket-hint {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.kh-pocket-pill {
+  --kh-slide-x: 0px;
+  --kh-slide-pct: 0%;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 146px;
+  height: 44px;
+  padding: 3px;
+  background: rgba(12, 19, 41, 0.88);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 3px 3px 0 var(--contorno, #080b14);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  opacity: 0.95;
+  transition: opacity 260ms linear, border-color 140ms linear;
+}
+
+.kh-pocket-pill:active,
+.kh-pocket-pill.is-dragging {
+  cursor: grabbing;
+  opacity: 1;
+  border-color: var(--ouro, #f5c84c);
+}
+
+.kh-pocket-shield.is-dimmed .kh-pocket-pill:not(.is-dragging) {
+  opacity: 0.26;
+}
+
+.kh-pocket-shield.is-pulsing .kh-pocket-pill {
+  opacity: 1;
+  border-color: var(--luz-amarela, #ffe37a);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 3px 3px 0 var(--contorno, #080b14);
+  animation: kh-pocket-pulse 360ms steps(2, end) 2;
+}
+
+.kh-pocket-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  background: rgba(8, 11, 20, 0.65);
+  overflow: hidden;
+}
+
+.kh-pocket-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--kh-slide-pct, 0%);
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(245, 200, 76, 0.35) 0 8px,
+    rgba(255, 227, 122, 0.5) 8px 12px
+  );
+  pointer-events: none;
+}
+
+.kh-pocket-arrows {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ciano, #68e1fd);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  letter-spacing: 2px;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.kh-pocket-thumb {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 34px;
+  background: var(--painel-claro, #1a2650);
+  color: var(--luz-amarela, #ffe37a);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--ouro, #f5c84c), 2px 2px 0 var(--contorno, #080b14);
+  font-size: 18px;
+  line-height: 1;
+  transform: translateX(var(--kh-slide-x, 0px));
+  pointer-events: none;
+}
+
+.kh-pocket-pill.is-dragging .kh-pocket-thumb {
+  background: var(--ouro, #f5c84c);
+  color: var(--sobre-ouro, #080b14);
+}
+
+/* Tema Sexta de Terror */
+[data-tema="terror"] .kh-pocket-hint,
+[data-clima="terror"] .kh-pocket-hint {
+  box-shadow: inset 0 0 0 1px #ff6b78, 3px 3px 0 #080b14;
+  color: #ffd3d8;
+}
+
+[data-tema="terror"] .kh-pocket-pill.is-dragging .kh-pocket-thumb,
+[data-clima="terror"] .kh-pocket-pill.is-dragging .kh-pocket-thumb {
+  background: #c81d25;
+  color: #ffffff;
+}
+
+@keyframes kh-pocket-pulse {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(0, -2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-pocket-shield.is-pulsing .kh-pocket-pill {
+    animation: none;
+  }
+  .kh-pocket-hint,
+  .kh-pocket-pill {
+    transition: none;
+  }
+}

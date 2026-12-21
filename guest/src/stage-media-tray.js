@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=171';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=180';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=171', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=180', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,12 +21,23 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=171';
-import { MAX_BYTES } from './stage-media-wire.js?v=171';
-import { createDigitalBoardPane } from './stage-digital-board.js?v=171';
-import { createStickerCreatorPane } from './sticker-creator.js?v=171';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=180';
+import { MAX_BYTES } from './stage-media-wire.js?v=180';
+import { createDigitalBoardPane } from './stage-digital-board.js?v=180';
+import { createStickerCreatorPane } from './sticker-creator.js?v=180';
+import { STAGE_FRAMES, STAGE_FRAME_META, normalizeStageFrame } from './stage-media-frames.js?v=180';
+import { createStageTimerPane } from './stage-timer.js?v=180';
+import { createStageDiceWheelPane } from './stage-dice-wheel.js?v=180';
+import { createStickerMashupPane } from './sticker-mashup.js?v=180';
 
-const tabs = [['pack', '16-Bit Kami'], ['board', 'Painel'], ['create', 'Criar 16-bit'], ['mine', 'Minhas'], ['upload', 'Colar / Arquivo']];
+const tabs = [
+  ['pack', '16-Bit Kami'],
+  ['board', 'Painel'],
+  ['create', 'Criar 16-bit'],
+  ['extras', '🎲 Extras'],
+  ['mine', 'Minhas'],
+  ['upload', 'Colar / Arquivo'],
+];
 const sizes = {P:.14, M:.22, G:.36};
 const searchKey = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const byteLabel = n => n < 1024 ? `${n} B`
@@ -101,10 +112,17 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
   }
   mountTray();
 
-  let tab = 'pack', ttlMs = 10000, size = 'M';
+  let tab = 'pack', ttlMs = 10000, size = 'M', selectedFrame = 'none', extrasSub = 'timer';
   let policy = {enabled:true, allowPin:true, allowVideo:true, maxBytes:MAX_BYTES};
-  let anchor, lifetime, drag, generation = 0, choosing = false;
+  let anchor, lifetime, drag, activePaneDestroy = null, generation = 0, choosing = false;
   const previews = new Map();
+
+  function cleanupActivePane() {
+    if (!activePaneDestroy) return;
+    const fn = activePaneDestroy;
+    activePaneDestroy = null;
+    try { fn(); } catch {}
+  }
 
   function setting(label, key, values, display, select) {
     const row = element('div', 'smt-choice');
@@ -320,7 +338,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
   function fromFiles(files) {
     if (files?.length !== 1) return onNotice('Escolha um arquivo por vez.');
     const blob = files[0];
-    pick({blob, title:blob.name});
+    pick({blob, title:blob.name, frame:normalizeStageFrame(selectedFrame)});
   }
 
   function showUpload() {
@@ -346,6 +364,29 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         document.addEventListener('visibilitychange', ready, {signal:lifetime.signal});
       } else ready();
     };
+    // Chips de Moldura 16-bit em 1 clique para estampar imediatamente no envio
+    const frameBar = element('div', 'smt-frame-bar');
+    frameBar.append(element('span', 'smt-frame-label', '🖼 Moldura 16-bit ao enviar:'));
+    const frameChips = element('div', 'smt-frame-chips');
+    frameChips.setAttribute('role', 'group');
+    frameChips.setAttribute('aria-label', 'Moldura 16-bit para a foto ou print');
+    const chipBtns = new Map();
+    function syncFrameChips() {
+      for (const [id, b] of chipBtns) b.setAttribute('aria-pressed', String(selectedFrame === id));
+    }
+    for (const id of STAGE_FRAMES) {
+      const meta = STAGE_FRAME_META[id];
+      const chip = button('smt-frame-chip', `${meta.icon} ${meta.shortLabel}`, () => {
+        selectedFrame = id;
+        syncFrameChips();
+      }, `Moldura: ${meta.label}`);
+      chip.dataset.frameChip = id;
+      chipBtns.set(id, chip);
+      frameChips.append(chip);
+    }
+    syncFrameChips();
+    frameBar.append(frameChips);
+
     const choose = button('smt-choose', policy.allowVideo ? 'Escolher imagem, GIF ou vídeo' : 'Escolher imagem ou GIF', () => {
       choosing = true;
       file.click();
@@ -358,7 +399,95 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     drop.append(art('midias-dourado-2x.png'), element('strong', '', guest ? 'Envie uma mídia para a tela' : 'Arraste um arquivo até aqui'),
       element('span', '', `PNG, JPG, WebP e GIF${video}`),
       element('span', '', `Até ${byteLabel(policy.maxBytes)} por arquivo · GIF até ${byteLabel(Math.min(policy.maxBytes, 64 * 1024 ** 2))}`));
-    pane.replaceChildren(drop, choose, paste, file);
+    pane.replaceChildren(drop, frameBar, choose, paste, file);
+  }
+
+  function showExtras() {
+    const wrap = element('div', 'smt-extras-wrap');
+    const subNav = element('div', 'smt-extras-subtabs');
+    subNav.setAttribute('role', 'tablist');
+    subNav.setAttribute('aria-label', 'Ferramentas extras do palco');
+    const body = element('div', 'smt-extras-body');
+    const subDefs = [
+      ['timer', '⏱ Cronômetro'],
+      ['rng', '🎲 Dado & Roleta'],
+      ['mashup', '🧩 Fusão 2×'],
+    ];
+    const subBtns = new Map();
+    let subDestroy = null;
+
+    function clearSub() {
+      if (!subDestroy) return;
+      const fn = subDestroy;
+      subDestroy = null;
+      try { fn(); } catch {}
+    }
+
+    function openSub(subKey) {
+      clearSub();
+      extrasSub = subKey;
+      for (const [id, b] of subBtns) b.setAttribute('aria-selected', String(id === subKey));
+      let subPane = null;
+      if (subKey === 'timer') {
+        subPane = createStageTimerPane({
+          onPlace: ({ blob, widget, title, aspect, ttlMs: itemTtl }) => {
+            pick({ blob, widget, aspect, title: title || 'Cronômetro', ttlMs: itemTtl ?? 0 });
+          },
+          onNotice,
+        });
+      } else if (subKey === 'rng') {
+        subPane = createStageDiceWheelPane({
+          onPlace: ({ blob, widget, title, aspect, ttlMs: itemTtl }) => {
+            pick({ blob, widget, aspect, title: title || 'Dado & Roleta', ttlMs: itemTtl ?? 0 });
+          },
+          onNotice,
+        });
+      } else {
+        subPane = createStickerMashupPane({
+          onPlace: ({ blob, title }) => {
+            pick({ blob, title: title || 'Fusão 16-bit' });
+          },
+          onSaveSticker: async ({ blob, title }) => {
+            try {
+              const { sha256Hex } = await import('./stage-media-wire.js?v=180');
+              const sha256 = await sha256Hex(blob);
+              await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Fusão 16-bit');
+            } catch {
+              onNotice('Não foi possível salvar a fusão em Minhas.');
+            }
+          },
+          listSavedStickers: async () => {
+            const [saved, pack] = await Promise.all([
+              listStageMedia().catch(() => []),
+              getStageStickers().catch(() => []),
+            ]);
+            const fromPack = pack.map((s) => ({
+              title: s.label,
+              stickerUrl: stickerUrl(s.preview || s.file),
+              frames: s.preview ? 1 : s.frames,
+            }));
+            return [...saved, ...fromPack];
+          },
+          onNotice,
+        });
+      }
+      if (subPane) {
+        body.replaceChildren(subPane);
+        if (typeof subPane.destroy === 'function') subDestroy = () => subPane.destroy();
+      }
+    }
+
+    for (const [id, text] of subDefs) {
+      const btn = button('smt-extras-subtab', text, () => openSub(id));
+      btn.setAttribute('role', 'tab');
+      btn.dataset.extrasSub = id;
+      subBtns.set(id, btn);
+      subNav.append(btn);
+    }
+    wrap.append(subNav, body);
+    pane.replaceChildren(wrap);
+    openSub(extrasSub);
+    activePaneDestroy = clearSub;
   }
 
   tray.addEventListener('dragover', event => {
@@ -383,6 +512,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     choosing = false;
     tab = key;
     endDrag();
+    cleanupActivePane();
     releasePreviews();
     for (const item of nav.children) {
       const active = item.dataset.mediaTab === key;
@@ -393,14 +523,15 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     pane.dataset.view = key;
     pane.scrollTop = 0;
     if (key === 'upload') return showUpload();
+    if (key === 'extras') return showExtras();
     if (key === 'board') {
       const boardPane = createDigitalBoardPane({
-        onPlace: ({ blob, spec, title }) => {
-          pick({ blob, title: title || 'Painel Digital', boardSpec: spec, ttlMs: 0 });
+        onPlace: ({ blob, spec, title, widget, aspect }) => {
+          pick({ blob, title: title || 'Painel Digital', boardSpec: spec, widget: widget || null, aspect, ttlMs: 0 });
         },
         onSave: async ({ blob, spec, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=171');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=180');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Painel Digital');
           } catch {
@@ -409,7 +540,10 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onNotice,
       });
-      if (boardPane) pane.replaceChildren(boardPane);
+      if (boardPane) {
+        pane.replaceChildren(boardPane);
+        if (typeof boardPane.destroy === 'function') activePaneDestroy = () => boardPane.destroy();
+      }
       return;
     }
     if (key === 'create') {
@@ -419,7 +553,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onSave: async ({ blob, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=171');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=180');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Figurinha 16-bit');
           } catch {
@@ -478,6 +612,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
     generation++;
     lifetime.abort();
     endDrag();
+    cleanupActivePane();
     tray.classList.remove('is-receiving');
     releasePreviews();
     pane.replaceChildren();
@@ -514,7 +649,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
   return {
     open, close, isOpen:() => !tray.hidden, isChoosing:()=>choosing,
     toggle:trigger => tray.hidden ? open(trigger) : close(),
-    settings:() => ({ttlMs, wNorm:sizes[size]}), setPolicy, save, dragged:() => drag,
+    settings:() => ({ttlMs, wNorm:sizes[size], frame: tab === 'upload' ? normalizeStageFrame(selectedFrame) : 'none'}), setPolicy, save, dragged:() => drag,
     destroy() { close(); tray.remove(); },
   };
 }

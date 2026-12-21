@@ -18,7 +18,7 @@ Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** 
 Confira o tamanho e o SHA-256 do APK em [ANDROID-VERSION.json](./ANDROID-VERSION.json).
 <!-- /kamihub-android -->
 
-## Novidades da v1.7.1
+## Novidades da v1.8.0
 
 Nova **Biblioteca Visual 16-Bit & PSXVV**: importe pastas de jogos (PS2, PS1, PS3, PSP, GBA, SNES, N64, GC/Wii, NDS, 3DS), baixe **capas e screenshots automaticamente por Serial (SLUS/SCES/BLUS) e título**, vincule sua pasta de **BIOS locais** uma única vez para todas as campanhas e use **Jogar e Transmitir** em 1 clique.
 
@@ -30,7 +30,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.7.1`** · 19.6 MB · 2026-12-21 16:53 UTC
+**Versão `v1.8.0`** · 19.8 MB · 2026-12-21 19:15 UTC
 
 ### Áudio e microfone
 
@@ -76,7 +76,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 22.5 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 23.1 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

@@ -1,0 +1,801 @@
+/* KamiHub v1.8.0 — Aba Amigos 2.0 (Presença em Tempo Real, Pedidos, Convites & Modo Invisível)
+   Estética 16-bit Pixel Art: cantos retos, contornos pretos grossos, sombras sólidas deslocadas,
+   tipografia Press Start 2P + VT323, alto contraste em Natal (7 dias) e Sexta de Terror. */
+
+.fp-bar,
+.fp-bar *,
+.fp-requests-box,
+.fp-requests-box *,
+.fp-mobile-self-bar,
+.fp-mobile-self-bar *,
+.fp-mobile-drawer,
+.fp-mobile-drawer *,
+.fp-invite-toast,
+.fp-invite-toast *,
+.fp-status-pill,
+.fp-online-dot,
+.fp-invite-btn,
+.fp-tab-online-badge {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.fp-requests-box[hidden],
+.fp-tab-online-badge[hidden],
+.fp-mobile-drawer[hidden],
+.fp-drawer-add-form[hidden],
+.fp-drawer-empty[hidden],
+#kh-friend-invite-toast[hidden] {
+  display: none !important;
+}
+
+/* ==================== 1. Barra Superior de Amigos (Desktop) ==================== */
+
+.fp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  background: var(--noite, #0c1329);
+  border-bottom: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 -1px 0 var(--borda, #34447d);
+  color: var(--texto, var(--branco, #f7f9ff));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+}
+
+.fp-my-code-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fp-my-code-label {
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--ciano, #9adcf8);
+  white-space: nowrap;
+}
+
+.fp-my-code {
+  display: inline-block;
+  padding: 2px 5px;
+  background: var(--painel, #121b3a);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--destaque-texto, var(--ouro, #f7c53d));
+  user-select: all;
+}
+
+.fp-copy-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  background: var(--painel-claro, #1a2650);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fp-copy-btn:hover:not(:disabled) {
+  background: var(--ouro, #f7c53d);
+  color: var(--sobre-ouro, #060a18);
+}
+
+.fp-copy-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.fp-copy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Botão 🟢 Online / 👻 Invisível */
+.fp-invisible-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 7px;
+  min-height: 26px;
+  background: #143625;
+  color: #b7ffcb;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px #3fa34d, 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.8px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fp-invisible-btn:hover {
+  background: #1c4c34;
+  color: #ffffff;
+}
+
+.fp-invisible-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.fp-invisible-btn.is-invisible {
+  background: #271f3f;
+  color: #e2d4ff;
+  box-shadow: inset 0 0 0 1px #8c6fd9, 2px 2px 0 var(--contorno, #080b14);
+}
+
+.fp-invisible-btn.is-invisible:hover {
+  background: #352a56;
+  color: #ffffff;
+}
+
+.fp-invisible-btn:focus-visible,
+.fp-copy-btn:focus-visible,
+.fp-invite-btn:focus-visible,
+.fp-req-accept:focus-visible,
+.fp-req-dismiss:focus-visible,
+.fp-invite-join-btn:focus-visible,
+.fp-invite-later-btn:focus-visible,
+.fp-invite-close-btn:focus-visible {
+  outline: 2px solid var(--luz-amarela, #ffe37a);
+  outline-offset: 2px;
+}
+
+/* Badge verde na aba Amigos (#left-tab-contacts-btn) */
+.fp-tab-online-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 3px;
+  background: #269947;
+  color: #ffffff;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px #7cf7a0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.5px;
+  line-height: 1;
+}
+
+/* ==================== 2. Pedidos de Amizade Pendentes ==================== */
+
+.fp-requests-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 6px 7px 2px;
+  padding: 6px;
+  background: var(--painel-claro, #1a2650);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 3px 0 0 var(--ouro, #f7c53d), inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+}
+
+.fp-req-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 5px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+}
+
+.fp-req-text {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 16.5px;
+  line-height: 1.15;
+  color: var(--texto, var(--branco, #f7f9ff));
+  overflow-wrap: anywhere;
+}
+
+.fp-req-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.fp-req-accept,
+.fp-req-dismiss {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 3px 7px;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.5px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fp-req-accept {
+  background: var(--verde, #3fa34d);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #8cf5a2, 2px 2px 0 var(--contorno, #080b14);
+}
+
+.fp-req-accept:hover {
+  background: #4ec45f;
+}
+
+.fp-req-dismiss {
+  min-width: 24px;
+  padding: 2px 5px;
+  background: var(--painel, #121b3a);
+  color: var(--texto, var(--branco, #f7f9ff));
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 18px;
+}
+
+.fp-req-dismiss:hover {
+  background: var(--vermelho, #d22b2b);
+  color: #ffffff;
+}
+
+.fp-req-accept:active,
+.fp-req-dismiss:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+/* ==================== 3. Dot de Presença, Pill & Botão 📣 Chamar ==================== */
+
+.fp-online-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: #677294;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.fp-online-dot.is-online {
+  background: #45e87a;
+  box-shadow: inset 1px 1px 0 #c7ffd9, 0 0 0 1px rgba(69, 232, 122, 0.35);
+}
+
+.fp-online-dot.is-playing {
+  background: var(--ouro, #f7c53d);
+  box-shadow: inset 1px 1px 0 #fff5c2, 0 0 0 1px rgba(247, 197, 61, 0.35);
+}
+
+.fp-online-dot.is-in-room {
+  background: var(--ciano, #68e1fd);
+  box-shadow: inset 1px 1px 0 #e3f9ff, 0 0 0 1px rgba(104, 225, 253, 0.35);
+}
+
+.fp-online-dot.is-offline {
+  background: #555f7d;
+  box-shadow: none;
+}
+
+/* Sobreposição no avatar de cartão mobile */
+.mc-avatar {
+  position: relative;
+  overflow: visible;
+}
+
+.fp-online-dot.is-avatar-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+  z-index: 2;
+}
+
+.fp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 5px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 15px;
+  line-height: 1.1;
+  color: #aeb8d8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fp-status-pill.is-online {
+  background: #102e1f;
+  border-color: #3fa34d;
+  color: #9bf7b6;
+}
+
+.fp-status-pill.is-playing {
+  background: #30240b;
+  border-color: var(--ouro-escuro, #b98712);
+  color: var(--luz-amarela, #ffe37a);
+}
+
+.fp-status-pill.is-in-room {
+  background: #10293d;
+  border-color: #469ec4;
+  color: #aeeaff;
+}
+
+.fp-status-pill.is-offline {
+  background: var(--noite, #0c1329);
+  border-color: var(--borda, #34447d);
+  color: #8f9abc;
+}
+
+.fp-invite-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  min-height: 26px;
+  background: #1d3c73;
+  color: #eef6ff;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px #5ca2ff, 2px 2px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.8px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fp-invite-btn:hover:not(:disabled) {
+  background: #27539e;
+  color: var(--luz-amarela, #ffe37a);
+}
+
+.fp-invite-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+.fp-invite-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Destaque sutil no cartão quando amigo está online */
+.mc-card.is-online {
+  border-color: #2f8546;
+}
+
+.mc-card.is-online:not(.is-starred) {
+  box-shadow: inset 3px 0 0 #45e87a, inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+}
+
+/* ==================== 4. Barra Mobile (Meu Código + Invisível) ==================== */
+
+.fp-mobile-self-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--painel, #121b3a);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+}
+
+.fp-mobile-self-bar .fp-copy-btn {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.5px;
+  text-transform: uppercase;
+}
+
+.fp-mobile-self-bar .fp-invisible-btn {
+  min-height: 28px;
+  padding: 4px 8px;
+}
+
+#guest-saved-rooms .fp-requests-box {
+  margin: 0;
+}
+
+/* ==================== 5. Drawer / Modal Mobile In-Room (👥 Amigos) ==================== */
+
+.fp-mobile-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgba(4, 8, 20, 0.84);
+}
+
+.fp-mobile-drawer-panel {
+  width: min(460px, 100%);
+  max-height: min(86dvh, 660px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--noite, #0c1329);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 3px solid var(--contorno, #080b14);
+  outline: 1px solid var(--borda, #34447d);
+  outline-offset: -5px;
+  box-shadow: 6px 6px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  overflow: hidden;
+}
+
+.fp-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--contorno, #080b14);
+}
+
+.fp-drawer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fp-drawer-title {
+  margin: 0;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 9.5px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--destaque-texto, var(--ouro, #f7c53d));
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+.fp-drawer-online-count {
+  padding: 2px 6px;
+  background: #102e1f;
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px #3fa34d;
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 6.5px;
+  color: #9bf7b6;
+  white-space: nowrap;
+}
+
+.fp-drawer-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fp-drawer-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--painel, #121b3a);
+  border: 2px solid var(--contorno, #080b14);
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d);
+}
+
+.fp-drawer-add-fields {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
+  gap: 6px;
+}
+
+.fp-drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.fp-drawer-empty {
+  margin: 0;
+  padding: 10px;
+  background: var(--painel, #121b3a);
+  border: 2px dashed var(--borda, #34447d);
+  color: var(--ciano, #9adcf8);
+  font-size: 17px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* ==================== 6. Cartão Flutuante de Convite (#kh-friend-invite-toast) ==================== */
+
+#kh-friend-invite-toast,
+.fp-invite-toast {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 9950;
+  width: min(360px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  background: var(--painel, #121b3a);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 3px solid var(--contorno, #080b14);
+  border-top: 5px solid var(--ouro, #f7c53d);
+  outline: 1px solid var(--borda, #34447d);
+  outline-offset: -5px;
+  box-shadow: 5px 5px 0 var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  animation: fp-toast-in 180ms steps(4, end);
+}
+
+@keyframes fp-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fp-invite-toast-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fp-invite-toast-title {
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--destaque-texto, var(--ouro, #f7c53d));
+  text-shadow: 2px 2px 0 var(--contorno, #080b14);
+}
+
+.fp-invite-close-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: var(--noite, #0c1329);
+  color: var(--texto, var(--branco, #f7f9ff));
+  border: 2px solid var(--contorno, #080b14);
+  font-family: var(--fonte-texto, 'VT323', monospace);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fp-invite-close-btn:hover {
+  background: var(--vermelho, #d22b2b);
+  color: #ffffff;
+}
+
+.fp-invite-toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fp-invite-toast-msg {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--texto, var(--branco, #f7f9ff));
+}
+
+.fp-invite-sender {
+  color: var(--luz-amarela, #ffe37a);
+}
+
+.fp-invite-code {
+  display: inline-block;
+  padding: 1px 5px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--ciano, #9adcf8);
+  vertical-align: middle;
+}
+
+.fp-invite-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fp-invite-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  background: var(--noite, #0c1329);
+  border: 1px solid var(--borda, #34447d);
+  font-size: 15.5px;
+  line-height: 1.1;
+  color: var(--ciano, #9adcf8);
+}
+
+.fp-invite-tag.is-game {
+  border-color: var(--ouro-escuro, #b98712);
+  color: var(--luz-amarela, #ffe37a);
+}
+
+.fp-invite-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.fp-invite-join-btn,
+.fp-invite-later-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 2px solid var(--contorno, #080b14);
+  font-family: var(--fonte-pixel, 'Press Start 2P', monospace);
+  font-size: 7.5px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fp-invite-join-btn {
+  flex: 1 1 auto;
+  background: var(--ouro, #f7c53d);
+  color: var(--sobre-ouro, #060a18);
+  box-shadow: inset 0 0 0 1px var(--luz-amarela, #ffe37a), 2px 2px 0 var(--ouro-escuro, #b98712);
+}
+
+.fp-invite-join-btn:hover {
+  background: var(--luz-amarela, #ffe37a);
+}
+
+.fp-invite-later-btn {
+  background: var(--painel-claro, #1a2650);
+  color: var(--texto, var(--branco, #f7f9ff));
+  box-shadow: inset 0 0 0 1px var(--borda, #34447d), 2px 2px 0 var(--contorno, #080b14);
+}
+
+.fp-invite-later-btn:hover {
+  background: var(--noite, #0c1329);
+  color: var(--ciano, #9adcf8);
+}
+
+.fp-invite-join-btn:active,
+.fp-invite-later-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--contorno, #080b14);
+}
+
+/* ==================== 7. Tema Sexta de Terror ==================== */
+
+[data-tema="terror"] #kh-friend-invite-toast,
+[data-clima="terror"] #kh-friend-invite-toast {
+  border-top-color: #d22b2b;
+}
+
+[data-tema="terror"] .fp-invite-join-btn,
+[data-clima="terror"] .fp-invite-join-btn {
+  background: #c81d25;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ff6b78, 2px 2px 0 #5e0a10;
+}
+
+[data-tema="terror"] .fp-invite-join-btn:hover,
+[data-clima="terror"] .fp-invite-join-btn:hover {
+  background: #e12630;
+}
+
+[data-tema="terror"] .fp-invite-btn,
+[data-clima="terror"] .fp-invite-btn {
+  background: #4e1522;
+  color: #ffe6ea;
+  box-shadow: inset 0 0 0 1px #c83e4d, 2px 2px 0 var(--contorno, #080b14);
+}
+
+[data-tema="terror"] .fp-invite-btn:hover:not(:disabled),
+[data-clima="terror"] .fp-invite-btn:hover:not(:disabled) {
+  background: #6c1c2e;
+  color: #ffffff;
+}
+
+[data-tema="terror"] .fp-invisible-btn.is-invisible,
+[data-clima="terror"] .fp-invisible-btn.is-invisible {
+  background: #2b182a;
+  color: #f3c8ff;
+  box-shadow: inset 0 0 0 1px #a65ec7, 2px 2px 0 var(--contorno, #080b14);
+}
+
+/* ==================== 8. Ergonomia Mobile (<= 640px) ==================== */
+
+@media (max-width: 640px) {
+  #kh-friend-invite-toast,
+  .fp-invite-toast {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .fp-mobile-drawer {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .fp-mobile-drawer-panel {
+    width: 100%;
+    max-height: 88dvh;
+    padding: 12px 12px max(14px, env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 0 var(--contorno, #080b14);
+  }
+
+  .fp-drawer-add-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fp-mobile-self-bar .fp-copy-btn,
+  .fp-mobile-self-bar .fp-invisible-btn,
+  .fp-invite-btn,
+  .fp-req-accept,
+  .fp-req-dismiss,
+  .fp-invite-join-btn,
+  .fp-invite-later-btn {
+    min-height: 38px;
+  }
+}

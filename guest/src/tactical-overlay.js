@@ -2,39 +2,39 @@
 // Zero permissão de mouse no host, coordenadas normalizadas 0..1 alinhadas a contain/cover/fill,
 // e loop requestAnimationFrame estritamente sob demanda (0% CPU/GPU quando ocioso).
 
-import { validTip, drawLaserArt } from './laser-art.js?v=171';
-export { mountLaserPalette } from './laser-art.js?v=171';
+import {
+  LASER_COLORS,
+  LASER_HEX,
+  RAINBOW_COLOR,
+  TACTICAL_BRUSHES,
+  TACTICAL_SIZES,
+  isValidHexColor,
+  normalizeTacticalColor,
+  normalizeTacticalBrush,
+  normalizeTacticalSize,
+  rainbowHexAt,
+  resolveTacticalHex,
+  validTip,
+  drawLaserArt,
+  mountLaserPalette,
+} from './laser-art.js?v=180';
 
-export const LASER_COLORS = Object.freeze([
-  'amarelo',
-  'azul',
-  'ciano',
-  'rosa',
-  'verde',
-  'vermelho',
-  'laranja', 'coral', 'lima', 'turquesa', 'violeta', 'lilas', 'magenta', 'branco', 'ouro', 'menta', 'celeste', 'pessego',
-]);
+export {
+  LASER_COLORS,
+  LASER_HEX,
+  RAINBOW_COLOR,
+  TACTICAL_BRUSHES,
+  TACTICAL_SIZES,
+  isValidHexColor,
+  normalizeTacticalColor,
+  normalizeTacticalBrush,
+  normalizeTacticalSize,
+  rainbowHexAt,
+  resolveTacticalHex,
+  mountLaserPalette,
+};
 
-export const LASER_HEX = Object.freeze({
-  amarelo: '#FFD23C',
-  azul: '#3C8CFF',
-  ciano: '#5CE1E6',
-  rosa: '#FF70B8',
-  verde: '#48D964',
-  vermelho: '#FF4F64',
-  laranja: '#FF882B',
-  coral: '#FF796F',
-  lima: '#C2FC39',
-  turquesa: '#00CDA9',
-  violeta: '#9955FF',
-  lilas: '#CDA4FF',
-  magenta: '#FC2DEA',
-  branco: '#FFFFFF',
-  ouro: '#FFA819',
-  menta: '#98FFCA',
-  celeste: '#8DCCFF',
-  pessego: '#FFC899',
-});
+export const resolveColor = resolveTacticalHex;
 
 export const LASER_TTL_MS = 1500;
 export const STROKE_SOLID_MS = 3000;
@@ -44,6 +44,7 @@ export const LASER_RATE_LIMIT_PER_SEC = 5;
 export const MAX_ACTIVE_STROKES = 40;
 export const TEXT_SOLID_MS = 11500;
 export const TEXT_TTL_MS = 13500;
+export const TEXT_DRAG_FLOOR_MS = 2500;
 export const MAX_ACTIVE_TEXTS = 24;
 export const MAX_TACTICAL_TEXT_LEN = 80;
 
@@ -57,6 +58,15 @@ const VALID_TOOLS = new Set(['none', 'laser', 'draw', 'text']);
 const STROKE_MIN_DELTA_NORM = 0.002;
 const MAX_POINTS_PER_STROKE = 240;
 
+const FINO_WIDTH = Object.freeze({ sm: 2.5, md: 4.2, lg: 7 });
+const MARCA_WIDTH = Object.freeze({ sm: 10, md: 16, lg: 24 });
+const NEON_WIDTH = Object.freeze({ sm: 3.5, md: 5.5, lg: 8.5 });
+const TEXT_SIZE_SPEC = Object.freeze({
+  sm: Object.freeze({ bodyPx: 12, tagPx: 10, lineH: 15, padX: 8, padY: 5, tagH: 13, barH: 2, maxLineW: 260 }),
+  md: Object.freeze({ bodyPx: 15, tagPx: 11, lineH: 18, padX: 10, padY: 7, tagH: 15, barH: 2, maxLineW: 320 }),
+  lg: Object.freeze({ bodyPx: 20, tagPx: 13, lineH: 24, padX: 13, padY: 9, tagH: 18, barH: 3, maxLineW: 420 }),
+});
+
 /**
  * Sanitiza texto efêmero tático: remove caracteres de controle, aplica trim e limita a 80 caracteres.
  */
@@ -69,13 +79,13 @@ export function sanitizeTacticalText(raw) {
 }
 
 /**
- * Sanitiza cor do apontador/traço contra whitelist estrita de 6 cores.
+ * Sanitiza cor do apontador/traço aceitando as 18 cores nomeadas, `'rainbow'` e qualquer `#RRGGBB`.
  * Se inválida e houver `seed` (ex: `peerId`), escolhe cor determinística pelo hash.
  */
 export function sanitizeLaserColor(raw, seed = '') {
   if (typeof raw === 'string') {
     const clean = raw.trim().toLowerCase();
-    if (LASER_COLORS.includes(clean)) {
+    if (clean === RAINBOW_COLOR || Object.hasOwn(LASER_HEX, clean) || isValidHexColor(clean)) {
       return clean;
     }
   }
@@ -214,6 +224,7 @@ export function createTacticalOverlay({
   getAuthor = null,
   drawTip = null,
   getTargetPeerId = null,
+  isHost = false,
   onSendLaser = null,
   onSendStroke = null,
   onSendText = null,
@@ -224,6 +235,7 @@ export function createTacticalOverlay({
   cancelRafFn = null,
 } = {}) {
   const getNow = typeof nowFn === 'function' ? nowFn : () => Date.now();
+  const resolveIsHost = () => (typeof isHost === 'function' ? Boolean(isHost()) : Boolean(isHost));
   const requestFrame =
     typeof rafFn === 'function'
       ? rafFn
@@ -245,6 +257,8 @@ export function createTacticalOverlay({
   let tool = 'none'; // 'none' | 'laser' | 'draw' | 'text'
   let localTip = 'colecao';
   let localColor = 'amarelo';
+  let localBrush = 'fino';
+  let localSize = 'md';
   const policy = {
     laserMuted: false,
     drawBlocked: false,
@@ -267,12 +281,16 @@ export function createTacticalOverlay({
   let strokeSeq = 0;
   let textSeq = 0;
   let activeTextPop = null;
+  let activeTextDrag = null;
   let lastHandledTextEvent = null;
   let destroyed = false;
 
   function applyPointerEventsInvariant() {
     if (!canvasEl || !canvasEl.style) return;
     canvasEl.style.pointerEvents = tool === 'none' ? 'none' : 'auto';
+    if (tool !== 'text' && (canvasEl.style.cursor === 'grab' || canvasEl.style.cursor === 'grabbing')) {
+      canvasEl.style.cursor = '';
+    }
   }
 
   applyPointerEventsInvariant();
@@ -439,9 +457,31 @@ export function createTacticalOverlay({
       }
     }
     for (let i = texts.length - 1; i >= 0; i -= 1) {
-      if (now - texts[i].updatedAt >= TEXT_TTL_MS) {
+      const exp = Number.isFinite(texts[i].expiresAt) ? texts[i].expiresAt : (texts[i].updatedAt + TEXT_TTL_MS);
+      if (now >= exp) {
         texts.splice(i, 1);
       }
+    }
+  }
+
+  function tracePolyline(mapped) {
+    ctx.beginPath();
+    ctx.moveTo(Math.round(mapped[0].x), Math.round(mapped[0].y));
+    for (let i = 1; i < mapped.length; i += 1) {
+      ctx.lineTo(Math.round(mapped[i].x), Math.round(mapped[i].y));
+    }
+  }
+
+  function drawRainbowSegments(mapped, now, width, alphaVal, cap = 'round') {
+    ctx.lineCap = cap;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = alphaVal;
+    for (let i = 0; i < mapped.length - 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(Math.round(mapped[i].x), Math.round(mapped[i].y));
+      ctx.lineTo(Math.round(mapped[i + 1].x), Math.round(mapped[i + 1].y));
+      ctx.strokeStyle = resolveTacticalHex(RAINBOW_COLOR, now, i * 14);
+      ctx.stroke();
     }
   }
 
@@ -454,10 +494,110 @@ export function createTacticalOverlay({
     }
     if (alpha <= 0.01) return;
 
-    const hex = LASER_HEX[stroke.color] || LASER_HEX.amarelo;
-    const mapped = stroke.points.map(pt => mapPoint(pt,rect,c));
+    const brush = normalizeTacticalBrush(stroke.brush);
+    const size = normalizeTacticalSize(stroke.size);
+    const isRainbow = stroke.color === RAINBOW_COLOR;
+    const hex = resolveTacticalHex(stroke.color, now, 0);
+    const mapped = stroke.points.map(pt => mapPoint(pt, rect, c));
 
     ctx.save();
+
+    if (brush === 'marca') {
+      const w = MARCA_WIDTH[size] || MARCA_WIDTH.md;
+      ctx.globalAlpha = alpha * 0.42;
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'bevel';
+      if (mapped.length === 1) {
+        const p = mapped[0];
+        const rx = Math.round(p.x);
+        const ry = Math.round(p.y);
+        const h = Math.max(6, Math.round(w * 0.85));
+        ctx.fillStyle = hex;
+        ctx.fillRect(rx - Math.round(w / 2), ry - Math.round(h / 2), w, h);
+        ctx.restore();
+        return;
+      }
+      if (isRainbow) {
+        drawRainbowSegments(mapped, now, w, alpha * 0.42, 'butt');
+      } else {
+        tracePolyline(mapped);
+        ctx.strokeStyle = hex;
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (brush === 'neon') {
+      const w = NEON_WIDTH[size] || NEON_WIDTH.md;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (mapped.length === 1) {
+        const p = mapped[0];
+        const rx = Math.round(p.x);
+        const ry = Math.round(p.y);
+        if (typeof ctx.createRadialGradient === 'function') {
+          const rad = Math.round(w * 2.4);
+          const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.28, hex + 'f2');
+          g.addColorStop(0.62, hex + '66');
+          g.addColorStop(1, hex + '00');
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = g;
+          ctx.fillRect(rx - rad, ry - rad, rad * 2, rad * 2);
+        } else {
+          const r = Math.max(2, Math.round(w / 2));
+          ctx.globalAlpha = alpha * 0.45;
+          ctx.fillStyle = hex;
+          ctx.fillRect(rx - r * 2, ry - r * 2, r * 4, r * 4);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = '#fffaf5';
+          ctx.fillRect(rx - r, ry - r, r * 2, r * 2);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (isRainbow) {
+        drawRainbowSegments(mapped, now, w * 2.8, alpha * 0.16, 'round');
+        drawRainbowSegments(mapped, now, w * 1.75, alpha * 0.36, 'round');
+        drawRainbowSegments(mapped, now, w, alpha * 0.95, 'round');
+      } else {
+        tracePolyline(mapped);
+        ctx.globalAlpha = alpha * 0.16;
+        ctx.strokeStyle = hex;
+        ctx.lineWidth = w * 3;
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha * 0.38;
+        ctx.strokeStyle = hex;
+        ctx.lineWidth = w * 1.85;
+        ctx.shadowColor = hex;
+        ctx.shadowBlur = Math.round(w * 1.4);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = hex;
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
+      // Núcleo interno claro brilhante (efeito giz neon)
+      tracePolyline(mapped);
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fffaf5';
+      ctx.lineWidth = Math.max(1.4, w * 0.42);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Pincel padrão: 'fino' (traço pixel/tinta 16-bit nítido com contorno escuro)
+    const w = FINO_WIDTH[size] || FINO_WIDTH.md;
+    const outlineW = w + Math.max(3, Math.round(w * 0.85));
     ctx.globalAlpha = alpha;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'round';
@@ -466,28 +606,30 @@ export function createTacticalOverlay({
       const p = mapped[0];
       const rx = Math.round(p.x);
       const ry = Math.round(p.y);
+      const outR = Math.max(3, Math.round(outlineW / 2));
+      const inR = Math.max(2, Math.round(w / 2));
       ctx.fillStyle = '#1a1020';
-      ctx.fillRect(rx - 4, ry - 4, 8, 8);
+      ctx.fillRect(rx - outR, ry - outR, outR * 2, outR * 2);
       ctx.fillStyle = hex;
-      ctx.fillRect(rx - 2, ry - 2, 4, 4);
+      ctx.fillRect(rx - inR, ry - inR, inR * 2, inR * 2);
       ctx.restore();
       return;
     }
 
     // Passada 1: contorno pixel escuro `#1a1020`
-    ctx.beginPath();
-    ctx.moveTo(Math.round(mapped[0].x), Math.round(mapped[0].y));
-    for (let i = 1; i < mapped.length; i += 1) {
-      ctx.lineTo(Math.round(mapped[i].x), Math.round(mapped[i].y));
-    }
+    tracePolyline(mapped);
     ctx.strokeStyle = '#1a1020';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = outlineW;
     ctx.stroke();
 
-    // Passada 2: traço vivo
-    ctx.strokeStyle = hex;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
+    // Passada 2: traço vivo (sólido ou arco-íris animado por segmento)
+    if (isRainbow) {
+      drawRainbowSegments(mapped, now, w, alpha, 'round');
+    } else {
+      ctx.strokeStyle = hex;
+      ctx.lineWidth = w;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -499,7 +641,11 @@ export function createTacticalOverlay({
     const pt = mapPoint(ping,rect,c);
     const px = Math.round(pt.x);
     const py = Math.round(pt.y);
-    const hex = LASER_HEX[ping.color] || LASER_HEX.amarelo;
+    const isRainbow = ping.color === RAINBOW_COLOR;
+    const hex = resolveTacticalHex(ping.color, now, 0);
+    const beamOuterHex = isRainbow ? resolveTacticalHex(RAINBOW_COLOR, now, -28) : hex;
+    const size = normalizeTacticalSize(ping.size);
+    const scale = size === 'sm' ? 0.78 : size === 'lg' ? 1.32 : 1;
     if (px<rect.x || py<rect.y || px>rect.x+rect.width || py>rect.y+rect.height) return;
 
     ctx.save();
@@ -516,22 +662,23 @@ export function createTacticalOverlay({
       ctx.stroke();
     };
     const start={x:Math.max(0,rect.x)+4,y:Math.min(canvasCssH,rect.y+rect.height)-3};
-    line(start,pt,4,0.12,hex);
-    line(start,pt,1.3,0.55+0.12*pulse,hex);
-    line(start,pt,0.6,0.25,'#ffffff');
+    line(start,pt,4*scale,0.12,beamOuterHex);
+    line(start,pt,1.3*scale,0.55+0.12*pulse,hex);
+    line(start,pt,0.6*scale,0.25,'#ffffff');
     const trail=ping.trail;
     for(let i=0;i<trail.length;i++) {
       const opacity=1-(now-trail[i].time)/LASER_TRAIL_MS;
       if(opacity<=0)continue;
       const from=mapPoint(trail[i],rect,c);
       const to=i+1<trail.length?mapPoint(trail[i+1],rect,c):pt;
-      line(from,to,2+opacity*6,.20*opacity,hex);
-      line(from,to,1+opacity*2,.95*opacity,hex);
-      line(from,to,.8,.85*opacity,'#fff');
+      const segHex = isRainbow ? resolveTacticalHex(RAINBOW_COLOR, now, (i - trail.length) * 18) : hex;
+      line(from,to,(2+opacity*6)*scale,.20*opacity,segHex);
+      line(from,to,(1+opacity*2)*scale,.95*opacity,segHex);
+      line(from,to,.8*scale,.85*opacity,'#fff');
     }
     ctx.globalAlpha=alpha;
     if(ctx.createRadialGradient) {
-      const radius=17+5*pulse;
+      const radius=(17+5*pulse)*scale;
       const halo=ctx.createRadialGradient(px,py,0,px,py,radius);
       halo.addColorStop(0,'#ffffff');
       halo.addColorStop(.2,hex+'f0');
@@ -541,13 +688,16 @@ export function createTacticalOverlay({
       ctx.fillRect(px-radius,py-radius,2*radius,2*radius);
     }
     // As pontas da coleção decoram o alvo sem cobrir seu centro.
-    if (!drawLaserArt(ctx,px,py,ping.tip,hex)) {
+    if (!drawLaserArt(ctx,px,py,ping.tip,hex,Math.round(30*scale))) {
       if (ping.tip === 'colecao') drawTip?.(ctx,px,py,ping.peerId);
+      const wA = Math.max(6, Math.round(8 * scale));
+      const hA = Math.max(4, Math.round(6 * scale));
+      const cA = Math.max(2, Math.round(4 * scale));
       ctx.fillStyle=hex;
-      ctx.fillRect(px-4,py-3,8,6);
-      ctx.fillRect(px-3,py-4,6,8);
+      ctx.fillRect(px - Math.round(wA / 2), py - Math.round(hA / 2), wA, hA);
+      ctx.fillRect(px - Math.round(hA / 2), py - Math.round(wA / 2), hA, wA);
       ctx.fillStyle='#ffffff';
-      ctx.fillRect(px-2,py-2,4,4);
+      ctx.fillRect(px - Math.round(cA / 2), py - Math.round(cA / 2), cA, cA);
     }
 
     // Etiqueta pixelada com nome do autor
@@ -571,9 +721,9 @@ export function createTacticalOverlay({
     ctx.restore();
   }
 
-  function wrapCanvasText(text, maxWidthPx) {
-    const measure = (str) =>
-      typeof ctx?.measureText === 'function' ? ctx.measureText(str).width : str.length * 8;
+  function wrapCanvasText(text, maxWidthPx, measureFn) {
+    const measure = measureFn || ((str) =>
+      typeof ctx?.measureText === 'function' ? ctx.measureText(str).width : str.length * 8);
     const words = text.split(/\s+/).filter(Boolean);
     if (!words.length) return [text];
     const lines = [];
@@ -604,43 +754,37 @@ export function createTacticalOverlay({
     return lines.slice(0, 4);
   }
 
-  function drawTacticalText(entry, rect, c, now) {
-    if (!ctx || !entry || !entry.text) return;
-    const age = Math.max(0, now - entry.updatedAt);
-    let alpha = 1;
-    if (age > TEXT_SOLID_MS) {
-      alpha = Math.max(0, 1 - (age - TEXT_SOLID_MS) / (TEXT_TTL_MS - TEXT_SOLID_MS));
-    }
-    if (alpha <= 0.01) return;
-
+  function computeTextLayout(entry, rect, c) {
+    const size = normalizeTacticalSize(entry.size);
+    const spec = TEXT_SIZE_SPEC[size] || TEXT_SIZE_SPEC.md;
     const pt = mapPoint(entry, rect, c);
-    const hex = LASER_HEX[entry.color] || LASER_HEX.amarelo;
-    const maxLineW = Math.max(120, Math.min(320, rect.width - 28));
+    const maxLineW = Math.max(110, Math.min(spec.maxLineW, Math.max(110, rect.width - 28)));
+    const charEst = Math.round(spec.bodyPx * 0.62);
+    const tagCharEst = Math.round(spec.tagPx * 0.62);
+    const bodyFont = `bold ${spec.bodyPx}px monospace`;
+    const tagFont = `bold ${spec.tagPx}px monospace`;
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.imageSmoothingEnabled = false;
-    ctx.font = 'bold 14px monospace';
-
-    const lines = wrapCanvasText(entry.text, maxLineW);
-    const measure = (str) =>
-      typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * 8;
+    if (ctx) ctx.font = bodyFont;
+    const measureBody = (str) =>
+      typeof ctx?.measureText === 'function' ? ctx.measureText(str).width : str.length * charEst;
+    const lines = wrapCanvasText(entry.text, maxLineW, measureBody);
     let maxTextW = 0;
     for (const line of lines) {
-      maxTextW = Math.max(maxTextW, measure(line));
+      maxTextW = Math.max(maxTextW, measureBody(line));
     }
 
-    const padX = 10;
-    const padY = 7;
-    const lineH = 17;
-    const barH = 2;
-    const boxW = Math.min(Math.max(44, Math.ceil(maxTextW + padX * 2 + 4)), Math.max(60, Math.floor(rect.width - 12)));
-    const boxH = Math.ceil(lines.length * lineH + padY * 2 + barH);
+    const boxW = Math.min(
+      Math.max(44, Math.ceil(maxTextW + spec.padX * 2 + 4)),
+      Math.max(60, Math.floor(rect.width - 12)),
+    );
+    const boxH = Math.ceil(lines.length * spec.lineH + spec.padY * 2 + spec.barH);
 
     const authorLabel = entry.author || 'Amigo';
-    ctx.font = 'bold 11px monospace';
-    const tagW = Math.min(boxW, Math.ceil(measure(authorLabel) + 12));
-    const tagH = 15;
+    if (ctx) ctx.font = tagFont;
+    const measureTag = (str) =>
+      typeof ctx?.measureText === 'function' ? ctx.measureText(str).width : str.length * tagCharEst;
+    const tagW = Math.min(boxW, Math.ceil(measureTag(authorLabel) + 12));
+    const tagH = spec.tagH;
 
     const minX = rect.x + 4;
     const maxX = Math.max(minX, rect.x + rect.width - boxW - 6);
@@ -648,6 +792,39 @@ export function createTacticalOverlay({
     const maxY = Math.max(minY, rect.y + rect.height - boxH - 6);
     const bx = Math.round(Math.max(minX, Math.min(maxX, pt.x - boxW / 2)));
     const by = Math.round(Math.max(minY, Math.min(maxY, pt.y - boxH / 2)));
+    const tagY = by - tagH;
+
+    const bounds = {
+      left: bx - 2,
+      top: tagY - 1,
+      right: bx + boxW + 2,
+      bottom: by + boxH + 2,
+    };
+
+    return { spec, bodyFont, tagFont, lines, authorLabel, bx, by, boxW, boxH, tagY, tagW, tagH, bounds };
+  }
+
+  function drawTacticalText(entry, rect, c, now) {
+    if (!ctx || !entry || !entry.text) return;
+    const exp = Number.isFinite(entry.expiresAt) ? entry.expiresAt : (entry.updatedAt + TEXT_TTL_MS);
+    const remain = Math.max(0, exp - now);
+    const fadeMs = Math.max(1, TEXT_TTL_MS - TEXT_SOLID_MS);
+    const alpha = remain >= fadeMs ? 1 : Math.max(0, remain / fadeMs);
+    if (alpha <= 0.01) return;
+
+    const isRainbow = entry.color === RAINBOW_COLOR;
+    const hexTop = resolveTacticalHex(entry.color, now, 0);
+    const hexLeft = isRainbow ? resolveTacticalHex(RAINBOW_COLOR, now, 45) : hexTop;
+    const hexRight = isRainbow ? resolveTacticalHex(RAINBOW_COLOR, now, 90) : hexTop;
+    const hexBar = isRainbow ? resolveTacticalHex(RAINBOW_COLOR, now, 135) : hexTop;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = false;
+
+    const layout = computeTextLayout(entry, rect, c);
+    entry.bounds = layout.bounds;
+    const { spec, bodyFont, tagFont, lines, authorLabel, bx, by, boxW, boxH, tagY, tagW, tagH } = layout;
 
     // Sombra sólida deslocada 16-bit
     ctx.fillStyle = '#070410';
@@ -661,40 +838,62 @@ export function createTacticalOverlay({
     ctx.fillStyle = '#121831';
     ctx.fillRect(bx, by, boxW, boxH);
 
-    // Contorno interno colorido (1px) + barra lateral esquerda em cor do laser
-    ctx.fillStyle = hex;
+    // Contorno interno colorido (topo, barra lateral esquerda e borda direita)
+    if (isRainbow && typeof ctx.createLinearGradient === 'function') {
+      const topGrad = ctx.createLinearGradient(bx, by, bx + boxW, by);
+      topGrad.addColorStop(0, hexTop);
+      topGrad.addColorStop(0.5, hexLeft);
+      topGrad.addColorStop(1, hexRight);
+      ctx.fillStyle = topGrad;
+    } else {
+      ctx.fillStyle = hexTop;
+    }
     ctx.fillRect(bx, by, boxW, 2);
+
+    ctx.fillStyle = hexLeft;
     ctx.fillRect(bx, by, 4, boxH);
+
+    ctx.fillStyle = hexRight;
     ctx.fillRect(bx + boxW - 1, by, 1, boxH);
 
     // Etiqueta do autor acoplada no topo esquerdo
-    const tagY = by - tagH;
     ctx.fillStyle = '#1a1020';
     ctx.fillRect(bx - 2, tagY - 1, tagW + 4, tagH + 2);
-    ctx.fillStyle = hex;
+    ctx.fillStyle = hexTop;
     ctx.fillRect(bx, tagY, 3, tagH);
     if (typeof ctx.fillText === 'function') {
-      ctx.font = 'bold 11px monospace';
-      ctx.fillStyle = hex;
-      ctx.fillText(authorLabel, bx + 6, tagY + 11);
+      ctx.font = tagFont;
+      ctx.fillStyle = hexTop;
+      ctx.fillText(authorLabel, bx + 6, tagY + Math.round(tagH * 0.74));
 
       // Texto principal com sombra pixelada 1px
-      ctx.font = 'bold 14px monospace';
+      ctx.font = bodyFont;
+      const baselineOffset = Math.round(spec.bodyPx * 0.85);
       for (let i = 0; i < lines.length; i += 1) {
-        const ty = by + padY + 12 + i * lineH;
+        const ty = by + spec.padY + baselineOffset + i * spec.lineH;
         ctx.fillStyle = '#090512';
-        ctx.fillText(lines[i], bx + padX + 3, ty + 1);
+        ctx.fillText(lines[i], bx + spec.padX + 3, ty + 1);
         ctx.fillStyle = '#fff8e8';
-        ctx.fillText(lines[i], bx + padX + 2, ty);
+        ctx.fillText(lines[i], bx + spec.padX + 2, ty);
       }
     }
 
     // Barra sutil de contagem regressiva no rodapé da pílula
-    const remainRatio = Math.max(0, Math.min(1, 1 - age / TEXT_TTL_MS));
+    const totalTtl = Math.max(1, exp - entry.createdAt);
+    const remainRatio = Math.max(0, Math.min(1, remain / totalTtl));
+    const barW = Math.round((boxW - 5) * remainRatio);
     ctx.fillStyle = '#080c1c';
-    ctx.fillRect(bx + 4, by + boxH - barH, boxW - 5, barH);
-    ctx.fillStyle = hex;
-    ctx.fillRect(bx + 4, by + boxH - barH, Math.round((boxW - 5) * remainRatio), barH);
+    ctx.fillRect(bx + 4, by + boxH - spec.barH, boxW - 5, spec.barH);
+    if (isRainbow && typeof ctx.createLinearGradient === 'function' && barW > 0) {
+      const barGrad = ctx.createLinearGradient(bx + 4, by + boxH - spec.barH, bx + 4 + boxW - 5, by + boxH - spec.barH);
+      barGrad.addColorStop(0, hexTop);
+      barGrad.addColorStop(0.5, hexRight);
+      barGrad.addColorStop(1, hexBar);
+      ctx.fillStyle = barGrad;
+    } else {
+      ctx.fillStyle = hexBar;
+    }
+    ctx.fillRect(bx + 4, by + boxH - spec.barH, barW, spec.barH);
 
     ctx.restore();
   }
@@ -788,6 +987,8 @@ export function createTacticalOverlay({
         type: 'draw-stroke',
         strokeId: activeLocalStroke.id,
         color: activeLocalStroke.color,
+        brush: activeLocalStroke.brush,
+        size: activeLocalStroke.size,
         author: activeLocalStroke.author,
         points: batch,
         done: Boolean(done),
@@ -875,7 +1076,7 @@ export function createTacticalOverlay({
     closeTextPrompt();
     ensureTextPopStyles(doc);
 
-    const hex = LASER_HEX[localColor] || LASER_HEX.amarelo;
+    const hex = resolveTacticalHex(localColor, getNow());
     const form = doc.createElement('form');
     form.className = 'kh-tact-text-pop';
     form.setAttribute('autocomplete', 'off');
@@ -967,9 +1168,232 @@ export function createTacticalOverlay({
     return { ok: true, form, pt };
   }
 
+  function findTextEntry(peerId, id) {
+    if (typeof id !== 'string' || !id) return null;
+    const pKey = peerId != null && peerId !== '' ? String(peerId) : '';
+    const composite = pKey ? JSON.stringify([pKey, id]) : '';
+    for (let i = texts.length - 1; i >= 0; i -= 1) {
+      const entry = texts[i];
+      if (pKey) {
+        if (entry.peerId === pKey && (entry.textId === id || entry.id === id || entry.id === composite)) {
+          return entry;
+        }
+      } else if (entry.textId === id || entry.id === id) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  function textMeta(entry) {
+    const exp = Number.isFinite(entry.expiresAt) ? entry.expiresAt : (entry.createdAt + TEXT_TTL_MS);
+    return {
+      peerId: entry.peerId,
+      id: entry.textId,
+      textId: entry.textId,
+      text: entry.text,
+      author: entry.author,
+      color: entry.color,
+      size: normalizeTacticalSize(entry.size),
+      x: entry.x,
+      y: entry.y,
+      createdAt: entry.createdAt,
+      expiresAt: exp,
+      ttlMs: Math.max(0, exp - entry.createdAt),
+      bounds: entry.bounds ? { ...entry.bounds } : null,
+    };
+  }
+
+  function applyTextReposition(entry, x, y, now) {
+    entry.x = Math.round(clampNorm(x) * 10000) / 10000;
+    entry.y = Math.round(clampNorm(y) * 10000) / 10000;
+    entry.bounds = null;
+    const origExpiresAt = entry.createdAt + TEXT_TTL_MS;
+    const maxExpiresAt = origExpiresAt + TEXT_DRAG_FLOOR_MS;
+    const currentExp = Number.isFinite(entry.expiresAt) ? entry.expiresAt : origExpiresAt;
+    const desiredExpiresAt = Math.min(maxExpiresAt, now + TEXT_DRAG_FLOOR_MS);
+    entry.expiresAt = desiredExpiresAt > currentExp ? desiredExpiresAt : currentExp;
+    entry.updatedAt = now;
+  }
+
+  function findTextAtClientPoint(clientX, clientY, { peerId, isHost: hostFlag } = {}) {
+    if (destroyed || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+    const now = getNow();
+    pruneExpired(now);
+    if (texts.length === 0) return null;
+
+    const { videoEl, fitMode } = resolveVideoAndFit();
+    let refBox = null;
+    if (canvasEl && typeof canvasEl.getBoundingClientRect === 'function') {
+      const b = canvasEl.getBoundingClientRect();
+      if (b && b.width > 0 && b.height > 0) refBox = b;
+    }
+    if (!refBox && videoEl && typeof videoEl.getBoundingClientRect === 'function') {
+      const b = videoEl.getBoundingClientRect();
+      if (b && b.width > 0 && b.height > 0) refBox = b;
+    }
+    if (!refBox) return null;
+
+    const cx = clientX - refBox.left;
+    const cy = clientY - refBox.top;
+    const cw = canvasCssW > 0 ? canvasCssW : refBox.width;
+    const ch = canvasCssH > 0 ? canvasCssH : refBox.height;
+    let rect = null;
+    let c = null;
+
+    for (let i = texts.length - 1; i >= 0; i -= 1) {
+      const entry = texts[i];
+      const allowed = Boolean(hostFlag) || (peerId !== undefined && peerId !== null && entry.peerId === String(peerId));
+      if (!allowed) continue;
+      let b = entry.bounds;
+      if (!b) {
+        if (!rect) {
+          rect = computeVideoContentRect(videoEl, cw, ch, fitMode);
+          c = crop();
+        }
+        b = computeTextLayout(entry, rect, c).bounds;
+        entry.bounds = b;
+      }
+      if (cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) {
+        return textMeta(entry);
+      }
+    }
+    return null;
+  }
+
+  function moveText({ peerId, id, x, y, now } = {}) {
+    if (destroyed || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const t = Number.isFinite(now) ? now : getNow();
+    pruneExpired(t);
+    const entry = findTextEntry(peerId, id);
+    if (!entry) return null;
+    applyTextReposition(entry, x, y, t);
+    ensureLoop();
+    return textMeta(entry);
+  }
+
+  function getText(peerId, id, now) {
+    if (destroyed) return null;
+    const t = Number.isFinite(now) ? now : getNow();
+    pruneExpired(t);
+    const entry = findTextEntry(peerId, id);
+    return entry ? textMeta(entry) : null;
+  }
+
+  function emitTextPayload(entry) {
+    if (typeof onSendText !== 'function' || !entry) return;
+    const targetPeerId =
+      entry.targetPeerId !== undefined
+        ? entry.targetPeerId
+        : typeof getTargetPeerId === 'function'
+          ? resolveTargetPeerId() || null
+          : null;
+    onSendText({
+      type: 'tactical-text',
+      textId: entry.textId,
+      x: entry.x,
+      y: entry.y,
+      xNorm: entry.x,
+      yNorm: entry.y,
+      color: entry.color,
+      size: normalizeTacticalSize(entry.size),
+      text: entry.text,
+      author: entry.author,
+      targetPeerId,
+    });
+  }
+
+  function flushTextDragSend() {
+    if (!activeTextDrag) return;
+    if (activeTextDrag.timer) {
+      clearTimeout(activeTextDrag.timer);
+      activeTextDrag.timer = null;
+    }
+    if (!activeTextDrag.dirty) return;
+    const entry = findTextEntry(activeTextDrag.peerId, activeTextDrag.id);
+    activeTextDrag.dirty = false;
+    activeTextDrag.lastSent = getNow();
+    if (entry) emitTextPayload(entry);
+  }
+
+  function scheduleTextDragSend() {
+    if (!activeTextDrag || activeTextDrag.timer) return;
+    const wait = Math.max(1, STROKE_BATCH_MS - (getNow() - activeTextDrag.lastSent));
+    activeTextDrag.timer = setTimeout(() => {
+      if (!activeTextDrag) return;
+      activeTextDrag.timer = null;
+      flushTextDragSend();
+    }, wait);
+  }
+
+  function startLocalTextDrag(clientX, clientY, pointerId = null, owner = 'external', sourceEvent = null) {
+    if (destroyed || policy.drawBlocked) return { ok: false, reason: 'blocked' };
+    if (sourceEvent && sourceEvent === lastHandledTextEvent) return { ok: false, reused: true };
+    const me = resolveLocalAuthor();
+    const hit = findTextAtClientPoint(clientX, clientY, { peerId: me.peerId, isHost: resolveIsHost() });
+    if (!hit) return { ok: false, reason: 'miss' };
+    const pt = fromClient(clientX, clientY);
+    if (!pt) return { ok: false, reason: 'outside_video' };
+    closeTextPrompt();
+    if (sourceEvent) lastHandledTextEvent = sourceEvent;
+    if (activeTextDrag) endLocalTextDrag();
+    activeTextDrag = {
+      pointerId,
+      owner,
+      peerId: hit.peerId,
+      id: hit.id,
+      offsetX: hit.x - pt.x,
+      offsetY: hit.y - pt.y,
+      lastSent: 0,
+      dirty: false,
+      timer: null,
+    };
+    if (canvasEl?.style) canvasEl.style.cursor = 'grabbing';
+    return { ok: true, hit };
+  }
+
+  function extendLocalTextDrag(clientX, clientY) {
+    if (destroyed || !activeTextDrag) return false;
+    if (policy.drawBlocked) {
+      endLocalTextDrag();
+      return false;
+    }
+    const pt = fromClient(clientX, clientY);
+    if (!pt) return false;
+    const nx = clampNorm(pt.x + activeTextDrag.offsetX);
+    const ny = clampNorm(pt.y + activeTextDrag.offsetY);
+    const moved = moveText({ peerId: activeTextDrag.peerId, id: activeTextDrag.id, x: nx, y: ny });
+    if (!moved) {
+      endLocalTextDrag();
+      return false;
+    }
+    activeTextDrag.dirty = true;
+    scheduleTextDragSend();
+    return true;
+  }
+
+  function endLocalTextDrag() {
+    if (!activeTextDrag) return false;
+    flushTextDragSend();
+    const prev = activeTextDrag;
+    activeTextDrag = null;
+    if (prev.timer) clearTimeout(prev.timer);
+    if (canvasEl?.style && canvasEl.style.cursor === 'grabbing') {
+      canvasEl.style.cursor = tool === 'text' ? 'grab' : '';
+    }
+    return true;
+  }
+
   function onCanvasPointerDown(ev) {
     if (destroyed || tool !== 'text' || ev.button !== 0 || ev.isPrimary === false) return;
     if (ev === lastHandledTextEvent) return;
+    const dragged = startLocalTextDrag(ev.clientX, ev.clientY, ev.pointerId, 'canvas', ev);
+    if (dragged.ok) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { canvasEl.setPointerCapture?.(ev.pointerId); } catch {}
+      return;
+    }
     const res = openTextPromptAt(ev.clientX, ev.clientY, ev);
     if (res.ok) {
       ev.preventDefault();
@@ -977,14 +1401,47 @@ export function createTacticalOverlay({
     }
   }
 
+  function onCanvasPointerMove(ev) {
+    if (destroyed) return;
+    if (activeTextDrag && activeTextDrag.owner === 'canvas' && activeTextDrag.pointerId === ev.pointerId) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      extendLocalTextDrag(ev.clientX, ev.clientY);
+      return;
+    }
+    if (tool === 'text' && !activeTextDrag && canvasEl?.style && texts.length > 0) {
+      const me = resolveLocalAuthor();
+      const hit = findTextAtClientPoint(ev.clientX, ev.clientY, { peerId: me.peerId, isHost: resolveIsHost() });
+      canvasEl.style.cursor = hit ? 'grab' : '';
+    }
+  }
+
+  function onCanvasPointerEnd(ev) {
+    if (!activeTextDrag || activeTextDrag.owner !== 'canvas') return;
+    if (ev.pointerId != null && ev.pointerId !== activeTextDrag.pointerId) return;
+    if (ev.type === 'pointerup') extendLocalTextDrag(ev.clientX, ev.clientY);
+    const pid = activeTextDrag.pointerId;
+    endLocalTextDrag();
+    if (pid != null && canvasEl?.hasPointerCapture?.(pid)) {
+      try { canvasEl.releasePointerCapture(pid); } catch {}
+    }
+  }
+
   if (canvasEl && typeof canvasEl.addEventListener === 'function') {
     canvasEl.addEventListener('pointerdown', onCanvasPointerDown);
+    canvasEl.addEventListener('pointermove', onCanvasPointerMove);
+    canvasEl.addEventListener('pointerup', onCanvasPointerEnd);
+    canvasEl.addEventListener('pointercancel', onCanvasPointerEnd);
+    canvasEl.addEventListener('lostpointercapture', onCanvasPointerEnd);
   }
 
   function setTool(nextTool) {
     const clean = VALID_TOOLS.has(nextTool) ? nextTool : 'none';
     if(clean !== 'laser')endLocalLaser();
-    if (clean !== 'text') closeTextPrompt();
+    if (clean !== 'text') {
+      closeTextPrompt();
+      endLocalTextDrag();
+    }
     if (clean === 'laser' && policy.laserMuted) {
       tool='none';
       applyPointerEventsInvariant();
@@ -1008,9 +1465,19 @@ export function createTacticalOverlay({
   function setColor(color) {
     localColor = sanitizeLaserColor(color);
     if (activeTextPop?.form?.style) {
-      activeTextPop.form.style.setProperty('--kh-tact-accent', LASER_HEX[localColor] || LASER_HEX.amarelo);
+      activeTextPop.form.style.setProperty('--kh-tact-accent', resolveTacticalHex(localColor, getNow()));
     }
     return localColor;
+  }
+
+  function setBrush(brush) {
+    localBrush = normalizeTacticalBrush(brush, localBrush);
+    return localBrush;
+  }
+
+  function setSize(size) {
+    localSize = normalizeTacticalSize(size, localSize);
+    return localSize;
   }
 
   function setPolicy(nextPolicy = {}) {
@@ -1026,6 +1493,7 @@ export function createTacticalOverlay({
       policy.drawBlocked = nextPolicy.drawBlocked;
       if (policy.drawBlocked) {
         closeTextPrompt();
+        endLocalTextDrag();
         if (activeLocalStroke) {
           clearBatchTimer();
           pendingBatchPoints = [];
@@ -1062,7 +1530,7 @@ export function createTacticalOverlay({
   }
 
   function emitLaser(ping,phase) {
-    onSendLaser?.({ type:'laser-ping', x:ping.x, y:ping.y, color:ping.color, author:ping.author,
+    onSendLaser?.({ type:'laser-ping', x:ping.x, y:ping.y, color:ping.color, size:ping.size, author:ping.author,
       ...(ping.tip === 'colecao' ? {} : {tip:ping.tip}),
       targetPeerId:ping.targetPeerId, phase });
   }
@@ -1095,7 +1563,7 @@ export function createTacticalOverlay({
     const me=resolveLocalAuthor();
     if(!allowLaserRate(me.peerId,now))return {ok:false,reason:'rate_limited'};
     if(continuous)endLocalLaser();
-    const ping={...norm,tip:localTip,color:localColor,author:me.name,peerId:me.peerId,
+    const ping={...norm,tip:localTip,color:localColor,size:localSize,author:me.name,peerId:me.peerId,
       targetPeerId:resolveTargetPeerId(),updatedAt:now,trail:[]};
     pings.push(ping);
     if(continuous) {
@@ -1154,6 +1622,8 @@ export function createTacticalOverlay({
     activeLocalStroke = {
       id: strokeId,
       color: sanitizeLaserColor(localColor, me.peerId),
+      brush: localBrush,
+      size: localSize,
       author: me.name,
       peerId: me.peerId,
       targetPeerId: typeof getTargetPeerId === 'function' ? resolveTargetPeerId() || null : undefined,
@@ -1223,6 +1693,8 @@ export function createTacticalOverlay({
     const ongoing=pings.find(p=>p.peerId===peerId && p.live);
     if (ongoing && (phase==='move'||phase==='end')) {
       move(ongoing,{x,y},now);
+      if (msg.color !== undefined) ongoing.color = sanitizeLaserColor(msg.color, peerId);
+      if (msg.size !== undefined) ongoing.size = normalizeTacticalSize(msg.size, ongoing.size);
       if(phase==='end') {
         ongoing.live=false;
         ongoing.endedAt=now;
@@ -1234,7 +1706,7 @@ export function createTacticalOverlay({
         ongoing.endedAt=now;
       }
       pings.push({x,y,trail:[],tip:validTip(msg.tip)?msg.tip:'colecao',color:sanitizeLaserColor(msg.color,peerId),
-        author:sanitizeAuthorLabel(msg.author),peerId,updatedAt:now,
+        size:normalizeTacticalSize(msg.size),author:sanitizeAuthorLabel(msg.author),peerId,updatedAt:now,
         live:phase==='start'||phase==='move',endedAt:phase==='end'?now:null});
     }
     if(pings.length>48)pings.splice(0,pings.length-48);
@@ -1256,6 +1728,8 @@ export function createTacticalOverlay({
       stroke = {
         id: strokeId,
         color: sanitizeLaserColor(msg.color, peerId),
+        brush: normalizeTacticalBrush(msg.brush),
+        size: normalizeTacticalSize(msg.size),
         author: sanitizeAuthorLabel(msg.author),
         peerId: String(peerId || 'remote'),
         points: [],
@@ -1281,7 +1755,7 @@ export function createTacticalOverlay({
     return true;
   }
 
-  function placeLocalText(xNorm, yNorm, text) {
+  function placeLocalText(xNorm, yNorm, text, opts = null) {
     if (destroyed) return { ok: false, reason: 'destroyed' };
     if (policy.drawBlocked) {
       onBlockedNotice?.('Anotações temporariamente bloqueadas pelo anfitrião.');
@@ -1301,7 +1775,8 @@ export function createTacticalOverlay({
     const textId = `${safePeer}-t-${now.toString(36)}-${textSeq}`;
     const x = Math.round(clampNorm(xNorm) * 10000) / 10000;
     const y = Math.round(clampNorm(yNorm) * 10000) / 10000;
-    const color = sanitizeLaserColor(localColor, me.peerId);
+    const color = sanitizeLaserColor(opts?.color ?? localColor, me.peerId);
+    const size = normalizeTacticalSize(opts?.size ?? localSize);
     const targetPeerId = typeof getTargetPeerId === 'function' ? resolveTargetPeerId() || null : null;
 
     const entry = {
@@ -1310,69 +1785,89 @@ export function createTacticalOverlay({
       x,
       y,
       color,
+      size,
       text: clean,
       author: me.name,
       peerId: me.peerId,
       targetPeerId,
       createdAt: now,
       updatedAt: now,
+      expiresAt: now + TEXT_TTL_MS,
+      bounds: null,
     };
     texts.push(entry);
     enforceTextCap();
-
-    onSendText?.({
-      type: 'tactical-text',
-      textId,
-      x,
-      y,
-      xNorm: x,
-      yNorm: y,
-      color,
-      text: clean,
-      author: me.name,
-      targetPeerId,
-    });
+    emitTextPayload(entry);
 
     ensureLoop();
     return { ok: true, textId, entry };
   }
 
-  function applyRemoteText(payload, authorId = 'remote', authorName) {
+  function applyRemoteText(payload, authorId, authorName) {
     if (destroyed || policy.drawBlocked || !payload || typeof payload !== 'object') return false;
     if (shouldIgnoreForTargetMismatch(payload)) return false;
     const x = payload.xNorm ?? payload.x;
     const y = payload.yNorm ?? payload.y;
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return false;
-    if (typeof payload.textId !== 'string' || !payload.textId || payload.textId.length > 96) return false;
+    const resolvedTextId =
+      typeof payload.textId === 'string' && payload.textId
+        ? payload.textId
+        : typeof payload.id === 'string' && payload.id
+          ? payload.id
+          : '';
+    if (!resolvedTextId || resolvedTextId.length > 96) return false;
     const clean = sanitizeTacticalText(payload.text);
     if (!clean) return false;
 
-    const now = getNow();
-    const peerKey = String(authorId || 'remote');
-    const key = JSON.stringify([peerKey, payload.textId]);
+    const now = Number.isFinite(payload.now) ? payload.now : getNow();
+    pruneExpired(now);
+    const peerKey = String(
+      authorId !== undefined && authorId !== null && authorId !== ''
+        ? authorId
+        : payload.peerId || 'remote',
+    );
+    const key = JSON.stringify([peerKey, resolvedTextId]);
     const color = sanitizeLaserColor(payload.color, peerKey);
+    const size = normalizeTacticalSize(payload.size);
     const author = sanitizeAuthorLabel(authorName ?? payload.author);
 
     const existing = texts.find((item) => item.id === key);
     if (existing) {
-      existing.x = x;
-      existing.y = y;
-      existing.color = color;
-      existing.text = clean;
-      existing.author = author;
-      existing.updatedAt = now;
+      const sameContent =
+        existing.text === clean &&
+        existing.author === author &&
+        existing.color === color &&
+        normalizeTacticalSize(existing.size) === size;
+      if (sameContent) {
+        // Reposicionamento ao vivo: atualiza x/y preservando createdAt original com piso de 2,5s no arraste.
+        applyTextReposition(existing, x, y, now);
+      } else {
+        existing.x = x;
+        existing.y = y;
+        existing.color = color;
+        existing.size = size;
+        existing.text = clean;
+        existing.author = author;
+        existing.createdAt = now;
+        existing.updatedAt = now;
+        existing.expiresAt = now + TEXT_TTL_MS;
+        existing.bounds = null;
+      }
     } else {
       texts.push({
         id: key,
-        textId: payload.textId,
+        textId: resolvedTextId,
         x,
         y,
         color,
+        size,
         text: clean,
         author,
         peerId: peerKey,
         createdAt: now,
         updatedAt: now,
+        expiresAt: now + TEXT_TTL_MS,
+        bounds: null,
       });
       enforceTextCap();
     }
@@ -1390,6 +1885,7 @@ export function createTacticalOverlay({
   function clearAll(broadcast = false) {
     resetLaser();
     closeTextPrompt();
+    endLocalTextDrag();
     clearBatchTimer();
     pendingBatchPoints = [];
     activeLocalStroke = null;
@@ -1411,6 +1907,8 @@ export function createTacticalOverlay({
       textCount: texts.length,
       tool,
       color: localColor,
+      brush: localBrush,
+      size: localSize,
       policy: { ...policy },
       pointerEvents: canvasEl?.style?.pointerEvents || 'none',
     };
@@ -1426,6 +1924,10 @@ export function createTacticalOverlay({
     destroyed = true;
     if (canvasEl && typeof canvasEl.removeEventListener === 'function') {
       canvasEl.removeEventListener('pointerdown', onCanvasPointerDown);
+      canvasEl.removeEventListener('pointermove', onCanvasPointerMove);
+      canvasEl.removeEventListener('pointerup', onCanvasPointerEnd);
+      canvasEl.removeEventListener('pointercancel', onCanvasPointerEnd);
+      canvasEl.removeEventListener('lostpointercapture', onCanvasPointerEnd);
     }
     clearAll(false);
     laserRateByPeer.clear();
@@ -1437,6 +1939,12 @@ export function createTacticalOverlay({
   return {
     setTool,
     setColor,
+    setBrush,
+    setSize,
+    getColor: () => localColor,
+    getBrush: () => localBrush,
+    getSize: () => localSize,
+    getTip: () => localTip,
     setTip(tip) { if (validTip(tip)) localTip = tip; },
     setPolicy,
     triggerLocalLaser,
@@ -1448,10 +1956,17 @@ export function createTacticalOverlay({
     placeLocalText,
     openTextPromptAt,
     closeTextPrompt,
+    findTextAtClientPoint,
+    moveText,
+    getText,
+    startLocalTextDrag,
+    extendLocalTextDrag,
+    endLocalTextDrag,
     handleRemoteLaser,
     handleRemoteStroke,
     applyRemoteText,
     handleRemoteText: applyRemoteText,
+    addText: applyRemoteText,
     applyRemoteClear,
     clearAll,
     resize,
@@ -1470,6 +1985,7 @@ export function bindTacticalPointer(surface, overlay, chooseTool, capture=false)
     e.preventDefault();
     e.stopPropagation();
     if (active.tool === 'laser') overlay.extendLocalLaser(e.clientX, e.clientY);
+    else if (active.tool === 'text-drag') overlay.extendLocalTextDrag?.(e.clientX, e.clientY);
     else overlay.extendLocalStroke(e.clientX, e.clientY);
   }
   function finish(e) {
@@ -1478,6 +1994,7 @@ export function bindTacticalPointer(surface, overlay, chooseTool, capture=false)
     const {tool,id} = active;
     active = null;
     if (tool === 'laser') overlay.endLocalLaser();
+    else if (tool === 'text-drag') overlay.endLocalTextDrag?.();
     else overlay.endLocalStroke();
     if (surface.hasPointerCapture?.(id)) surface.releasePointerCapture(id);
   }
@@ -1485,6 +2002,15 @@ export function bindTacticalPointer(surface, overlay, chooseTool, capture=false)
     if (active || e.button !== 0 || e.isPrimary === false) return;
     const tool = chooseTool(e);
     if (tool === 'text') {
+      const dragged = overlay.startLocalTextDrag?.(e.clientX, e.clientY, e.pointerId, 'pointer', e);
+      if (dragged?.ok) {
+        e.preventDefault();
+        e.stopPropagation();
+        active = { id: e.pointerId, tool: 'text-drag' };
+        try { surface.setPointerCapture?.(e.pointerId); } catch { finish(e); }
+        return;
+      }
+      if (dragged?.reused) return;
       const opened = overlay.openTextPromptAt?.(e.clientX, e.clientY, e);
       if (opened?.ok) {
         e.preventDefault();

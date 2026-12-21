@@ -1,13 +1,13 @@
-import { mountStageMedia } from './stage-media-session.js?v=171';
-import { createStageMediaTray } from './stage-media-tray.js?v=171';
-import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=171';
-import { sendTactical } from './tactical-control.js?v=171';
-import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=171';
-import { localRenderDelay } from './video-receiver.js?v=171';
-import { createNativeStatsPanel } from './native-stats.js?v=171';
-import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=171';
-import { blake3Hex } from './blake3-lite.js?v=171';
-import { drawTip } from './gacha-cosmetics.js?v=171';
+import { mountStageMedia } from './stage-media-session.js?v=180';
+import { createStageMediaTray } from './stage-media-tray.js?v=180';
+import { createTacticalOverlay, bindTacticalPointer, LASER_HEX, mountLaserPalette } from './tactical-overlay.js?v=180';
+import { sendTactical } from './tactical-control.js?v=180';
+import { createAvatarElement, AVATAR_CATALOG, normalizeAvatarId, resolveChatAvatar } from './profile-avatar.js?v=180';
+import { localRenderDelay } from './video-receiver.js?v=180';
+import { createNativeStatsPanel } from './native-stats.js?v=180';
+import { createKamiPortrait, renderKamiTyping } from './kami-portrait.js?v=180';
+import { blake3Hex } from './blake3-lite.js?v=180';
+import { drawTip } from './gacha-cosmetics.js?v=180';
 // KamiHub Desktop v0.7.5 — Controlador do Cliente Estático Web/Mobile (`web-guest/`)
 // Segurança: código de sala lido EXCLUSIVAMENTE de `window.location.hash` (`#CODIGO`),
 // renderização DOM segura usando estritamente `textContent` e `document.createElement`.
@@ -17,36 +17,46 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   parseGuestRoomCodeFromHash,
-} from './kh02-protocol.js?v=171';
+} from './kh02-protocol.js?v=180';
 import {
   DEFAULT_WSS_BROKERS,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=171';
+} from './mqtt-wss.js?v=180';
 import {
   GuestWebRtcClient,
   computeVideoContentRect,
   detectGuestCapabilities,
   stripSubtitleHtml,
   validateWatchPartyUrl,
-} from './guest-webrtc.js?v=171';
-import { mountSocialRoom } from './social-room.js?v=171';
-import { bindGuestPad } from './guest-pad.js?v=171';
-import { createRemoteDesk } from './remote-desk.js?v=171';
-import { mountMobileContacts } from './mobile-contacts.js?v=171';
-import { createWasdTouch } from './wasd-touch.js?v=171';
-import { createSplitCropController } from './split-crop.js?v=171';
-import { createViewerEnhancer } from './viewer-enhancer.js?v=171';
-import { createPerfHud } from './perf-hud.js?v=171';
-import { createWakeOledGuard } from './wake-oled.js?v=171';
-import { createHudLoupe } from './hud-loupe.js?v=171';
-import { createNetworkProfileController } from './network-profile.js?v=171';
-import { recoverAndroidRoom } from './android-recovery.js?v=171';
-import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=171';
-import { mountGuestCinema } from './guest-cinema.js?v=171';
+} from './guest-webrtc.js?v=180';
+import { mountSocialRoom } from './social-room.js?v=180';
+import { bindGuestPad } from './guest-pad.js?v=180';
+import { createRemoteDesk } from './remote-desk.js?v=180';
+import { mountMobileContacts } from './mobile-contacts.js?v=180';
+import { createWasdTouch } from './wasd-touch.js?v=180';
+import { createSplitCropController } from './split-crop.js?v=180';
+import { createViewerEnhancer } from './viewer-enhancer.js?v=180';
+import { createPerfHud } from './perf-hud.js?v=180';
+import { createWakeOledGuard } from './wake-oled.js?v=180';
+import { createHudLoupe } from './hud-loupe.js?v=180';
+import { createNetworkProfileController } from './network-profile.js?v=180';
+import { recoverAndroidRoom } from './android-recovery.js?v=180';
+import { mountGuestProfile, saveCanvas } from './guest-profile.js?v=180';
+import { mountGuestCinema } from './guest-cinema.js?v=180';
+import { createGameAutoProfile } from './game-auto-profile.js?v=180';
+import { createPocketLock } from './pocket-lock.js?v=180';
+import { createNatDoctor } from './nat-doctor.js?v=180';
+import {
+  createFriendsPresence,
+  getOrCreateGuestFriendCode,
+  readAppearOffline,
+  writeAppearOffline,
+  showIncomingInviteToast,
+} from './friends-presence.js?v=180';
 
-import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=171';
-import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=171';
-import { createClimateGallery } from './climate-gallery.js?v=171';
+import { climateById, climateSettings, decodeClimate, encodeClimate } from './climates.js?v=180';
+import { createClimateStage, weeklyClock, watchGames, watchVideo } from './climate-stage.js?v=180';
+import { createClimateGallery } from './climate-gallery.js?v=180';
 
 const THEME_STORAGE_KEY = 'kamihub-guest-theme';
 const INSTALLER_DISMISS_KEY = 'kamihub-guest-installer-dismissed';
@@ -210,7 +220,7 @@ if (location.origin === 'https://appassets.androidplatform.net' && window === wi
   };
   window.addEventListener('message', early);
   try {
-    const { bindAndroidRoom } = await import('./android-room.js?v=171');
+    const { bindAndroidRoom } = await import('./android-room.js?v=180');
     androidRoom = bindAndroidRoom({
       stage: dom.stage,
       flags: () => ({
@@ -269,6 +279,12 @@ const viewerEnhancer = createViewerEnhancer({
 const perfHud = createPerfHud({ stage: dom.stage });
 let webNetCtrl = null;
 let hudLoupe = null;
+let guestGameAutoProfile = null;
+let pocketLock = null;
+let guestNatDoctor = null;
+let guestFriendsPresence = null;
+let guestPendingRequests = [];
+const myGuestFriendCode = getOrCreateGuestFriendCode();
 try {
   hudLoupe = createHudLoupe({
     stageEl: dom.stage,
@@ -1426,6 +1442,9 @@ function enterRoom(rawCode, rawName) {
       tactical.setPolicy(policy);
       setLaserActive(tactical.getDebugStats().tool);
     },
+    onRemoteActiveGame(_peerId, game) {
+      try { guestGameAutoProfile?.setHostGame?.(game || { exe: null, label: null }); } catch {}
+    },
   });
 
   applyAudioMix();
@@ -1528,6 +1547,7 @@ function enterRoom(rawCode, rawName) {
   renderMicButton();
   renderStageOverlays();
   resizeLaserCanvas();
+  try { guestFriendsPresence?.updateLocalActivity?.({ activeRoom: code, roomProfile: 'coop' }); } catch {}
   return true;
 }
 
@@ -1552,6 +1572,11 @@ function leaveRoom() {
     wasdBtn.classList.remove('is-active');
   }
   mobileContacts?.setCurrentRoom('');
+  try {
+    pocketLock?.unlock?.(true);
+    guestGameAutoProfile?.setHostGame?.({ exe: null, label: null });
+    guestFriendsPresence?.updateLocalActivity?.({ activeRoom: '', gameLabel: '' });
+  } catch {}
   if (client) {
     client.leave();
     client = null;
@@ -1732,6 +1757,16 @@ function bindEvents() {
   dom.viewerFxBtn?.addEventListener('click', () => {
     guestPad.pause();
     viewerEnhancer.openDialog({ splitCrop, perfHud, wakeOled, hudLoupe });
+  });
+
+  document.getElementById('guest-nat-doctor-btn')?.addEventListener('click', () => {
+    guestNatDoctor?.open?.();
+  });
+  document.getElementById('guest-pocket-lock-btn')?.addEventListener('click', () => {
+    pocketLock?.toggle?.();
+  });
+  document.getElementById('guest-friends-btn')?.addEventListener('click', () => {
+    mobileContacts?.openInRoomDrawer?.();
   });
 
   if (dom.videoStats) {
@@ -2008,12 +2043,131 @@ mobileContacts = mountMobileContacts({
   sidePanel: dom.sidePanel,
   topbarRight: document.querySelector('.guest-topbar-right'),
   getAvatarElement: (id) => createAvatarElement(id, 26),
+  myFriendCode: myGuestFriendCode,
+  appearOffline: readAppearOffline(),
+  onToggleAppearOffline: (nextVal) => {
+    writeAppearOffline(nextVal);
+    guestFriendsPresence?.setAppearOffline?.(nextVal);
+    mobileContacts?.setAppearOffline?.(nextVal);
+    showToast(nextVal ? '👻 Modo Invisível ativado — você aparece offline.' : '🟢 Status Online visível para amigos.');
+  },
+  getPresence: (code) => guestFriendsPresence?.getPresence?.(code) || { online: false, status: 'offline' },
+  onFriendAdded: (code) => {
+    try {
+      guestFriendsPresence?.setFriendsCodes?.((mobileContacts?.getSavedRooms?.() || []).map((r) => r.code));
+      guestFriendsPresence?.sendFriendAdd?.(code);
+    } catch {}
+  },
+  onInviteFriend: (entry) => {
+    const roomCode = state.view === 'room' && state.roomCode ? state.roomCode : entry?.code;
+    if (!roomCode) return showToast('Entre em uma sala para chamar amigos.', true);
+    const res = guestFriendsPresence?.sendRoomInvite?.(entry.code, {
+      roomCode,
+      roomProfile: 'coop',
+      gameLabel: guestGameAutoProfile?.currentGame?.()?.label || '',
+    });
+    if (res?.ok) showToast(`📣 Convite enviado para ${entry.label || entry.hostName || entry.code}!`);
+    else showToast(res?.reason || 'Aguarde alguns segundos antes de chamar novamente.', true);
+  },
+  onAcceptRequest: (req) => {
+    guestPendingRequests = guestPendingRequests.filter((r) => r.fromCode !== req.fromCode);
+    mobileContacts?.setPendingRequests?.(guestPendingRequests);
+    mobileContacts?.recordVisit?.({ code: req.fromCode, hostName: req.fromName, avatarId: req.avatarId, star: true });
+    guestFriendsPresence?.setFriendsCodes?.((mobileContacts?.getSavedRooms?.() || []).map((r) => r.code));
+    showToast(`👋 ${req.fromName || req.fromCode} adicionado!`);
+  },
+  onDismissRequest: (req) => {
+    guestPendingRequests = guestPendingRequests.filter((r) => r.fromCode !== req.fromCode);
+    mobileContacts?.setPendingRequests?.(guestPendingRequests);
+  },
+  onCopyMyCode: async (code) => {
+    try { await navigator.clipboard.writeText(code); showToast(`Código ${code} copiado!`); } catch { showToast(`Seu código: ${code}`); }
+  },
   onEnterRoom: (code) => {
     if (dom.codeInput) dom.codeInput.value = code;
     enterRoom(code, dom.nameInput?.value || 'Convidado');
   },
   showToast,
 });
+try {
+  guestGameAutoProfile = createGameAutoProfile({
+    onCapture: () => ({
+      pad: guestPad.getProfileSnapshot?.() || null,
+      wasd: wasdTouch.getProfileSnapshot?.() || null,
+      viewer: viewerEnhancer.getProfileSnapshot?.(splitCrop) || null,
+    }),
+    onApply: (prof) => {
+      if (prof?.pad) guestPad.applyProfileSnapshot?.(prof.pad);
+      if (prof?.wasd) wasdTouch.applyProfileSnapshot?.(prof.wasd);
+      if (prof?.viewer) viewerEnhancer.applyProfileSnapshot?.(prof.viewer, splitCrop);
+    },
+    onNotify: showToast,
+  });
+  if (dom.sidePanel) {
+    const slot = document.createElement('div');
+    slot.id = 'guest-game-auto-profile-slot';
+    guestGameAutoProfile.mountControl(slot);
+    dom.sidePanel.append(slot);
+  }
+} catch {}
+try {
+  const lockBtn = document.getElementById('guest-pocket-lock-btn');
+  pocketLock = createPocketLock({
+    hostEl: dom.stage,
+    onChange(locked) {
+      if (lockBtn) {
+        lockBtn.setAttribute('aria-pressed', String(locked));
+        lockBtn.classList.toggle('is-active', locked);
+      }
+      androidUi?.frame?.setPocketLocked?.(locked);
+    },
+    notify: showToast,
+  });
+} catch {}
+try {
+  guestNatDoctor = createNatDoctor({
+    mode: 'guest',
+    getRouteSnapshot: () => ({
+      route: state.route,
+      rttMs: state.rttMs,
+      wssConnected: state.wssConnected,
+    }),
+  });
+} catch {}
+try {
+  guestFriendsPresence = createFriendsPresence({
+    myCode: myGuestFriendCode,
+    getIdentity: () => ({
+      name: dom.nameInput?.value?.trim() || state.displayName || 'Convidado',
+      avatarId: normalizeAvatarId(dom.avatarInput?.value),
+      activeRoom: state.view === 'room' ? state.roomCode : '',
+      roomProfile: 'coop',
+      gameLabel: guestGameAutoProfile?.currentGame?.()?.label || '',
+    }),
+    getFriendsCodes: () => (mobileContacts?.getSavedRooms?.() || []).map((r) => r.code),
+    initialAppearOffline: readAppearOffline(),
+    onPresenceChange: (map) => mobileContacts?.setPresenceMap?.(map),
+    onFriendRequest: (req) => {
+      const saved = mobileContacts?.getSavedRooms?.() || [];
+      if (saved.some((r) => r.code === req.fromCode) || guestPendingRequests.some((r) => r.fromCode === req.fromCode)) return;
+      guestPendingRequests = [req, ...guestPendingRequests].slice(0, 10);
+      mobileContacts?.setPendingRequests?.(guestPendingRequests);
+      showToast(`👋 ${req.fromName || req.fromCode} adicionou você em Amigos!`);
+    },
+    onRoomInvite: (invite) => {
+      showIncomingInviteToast({
+        invite,
+        onJoin: () => {
+          if (dom.codeInput) dom.codeInput.value = invite.roomCode;
+          enterRoom(invite.roomCode, dom.nameInput?.value || 'Convidado');
+        },
+      });
+    },
+    onInviteAck: () => showToast('✓ Convite entregue ao amigo!'),
+  });
+  guestFriendsPresence.start();
+  window.addEventListener('pagehide', () => guestFriendsPresence?.stop?.());
+} catch {}
 cinema = mountGuestCinema({
   dom, state, android:androidRoom, pause:syncAmbientFx, applySync:handleWatchPartyMessage,
   ready:()=>client?.sendWatchPartyReady({mode:'local',title:state.wpTitle}),
@@ -2025,7 +2179,7 @@ cinema = mountGuestCinema({
 inspectInitialUrl();
 bindEvents();
 if (androidRoom) {
-  const {mountAndroidFeatures} = await import('./android-features.js?v=171');
+  const {mountAndroidFeatures} = await import('./android-features.js?v=180');
   androidUi = mountAndroidFeatures({
     bridge:androidRoom, dom, state, enterRoom, leaveRoom, setJoinNotice, setDrawerOpen,
     frameChanged: () => { resizeLaserCanvas(); socialRoom?.refresh(); clipboardStage?.sync(); },
@@ -2041,6 +2195,7 @@ if (androidRoom) {
     stopDrawing: () => setLaserActive(false),
     box:()=>kamiBoxOpen && !boxVideo, getClient:()=>client, toast:showToast, pause:syncAmbientFx,
   });
+  androidUi?.frame?.setPocketLockHandler?.(() => pocketLock?.toggle?.());
 } else {
   try {
     webNetCtrl = createNetworkProfileController({

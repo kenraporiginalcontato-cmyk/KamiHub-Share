@@ -1,8 +1,9 @@
-import { createStageMediaStage } from './stage-media-stage.js?v=171';
-import { bindStageMediaInput } from './stage-media-input.js?v=171';
-import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=171';
-import { saveStageMedia } from './stage-media-library.js?v=171';
-import { createDigitalBoardPane, getBoardSpec, rememberBoardSpec } from './stage-digital-board.js?v=171';
+import { createStageMediaStage } from './stage-media-stage.js?v=180';
+import { bindStageMediaInput } from './stage-media-input.js?v=180';
+import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=180';
+import { saveStageMedia } from './stage-media-library.js?v=180';
+import { createDigitalBoardPane, getBoardSpec, rememberBoardSpec } from './stage-digital-board.js?v=180';
+import { normalizeStageFrame } from './stage-media-frames.js?v=180';
 
 // Uma sessão por malha. A autoridade, o cache e o transporte vivem no
 // controlador; nenhuma URL do navegador é usada como identidade no protocolo.
@@ -32,14 +33,23 @@ export function mountStageMedia({
     const pane = createDigitalBoardPane({
       initialSpec: spec,
       onCancelEdit: closeEditDialog,
-      onPlace: async ({ blob, spec: nextSpec }) => {
+      onPlace: async ({ blob, spec: nextSpec, widget: nextWidget = null }) => {
         closeEditDialog();
-        const ok = await send({ blob, boardSpec: nextSpec }, {
+        const ok = await send({
+          blob,
+          boardSpec: nextSpec,
+          widget: nextWidget,
+          frame: item.frame ?? 'none',
+          physics: item.physics ?? null,
+        }, {
           xNorm: item.xNorm,
           yNorm: item.yNorm,
           wNorm: item.wNorm,
           rot: item.rot ?? 0,
           flipX: Boolean(item.flipX),
+          frame: item.frame ?? 'none',
+          physics: item.physics ?? null,
+          widget: nextWidget,
           ttlMs: item.pinned ? 0 : (item.ttlMs || 10000),
         });
         if (ok) control.remove(item.id);
@@ -99,6 +109,7 @@ export function mountStageMedia({
     const job = preparing = new AbortController();
     busyChanged();
     const room = mesh.roomCode;
+    const baseSettings = tray?.settings?.() ?? {ttlMs:10000,wNorm:.22,frame:'none'};
     tray.close();
     beforePick?.();
     try {
@@ -106,13 +117,20 @@ export function mountStageMedia({
         ? await prepareStageMedia(source.blob,{maxBytes:control.policy.maxBytes,signal:job.signal})
         : source;
       if (!job.signal.aborted && room === mesh.roomCode && getSurface() && canSend()) {
-        const nextSource = source.boardSpec ? { ...prepared, boardSpec: source.boardSpec } : prepared;
-        const baseSettings = tray.settings();
+        const frame = normalizeStageFrame(source.frame ?? baseSettings.frame);
+        const nextSource = {
+          ...prepared,
+          ...(source.boardSpec ? { boardSpec: source.boardSpec } : {}),
+          ...(frame !== 'none' ? { frame } : {}),
+          ...(source.physics ? { physics: source.physics } : {}),
+          ...(source.widget ? { widget: source.widget } : {}),
+        };
         stage.aim(nextSource, {
           ...baseSettings,
           ...(source.ttlMs !== undefined ? { ttlMs: source.ttlMs } : {}),
           rot: source.rot ?? 0,
           flipX: Boolean(source.flipX),
+          frame,
         });
       }
     } catch (error) {
@@ -131,6 +149,9 @@ export function mountStageMedia({
     tray?.close();
     stage.cancel();
     try {
+      const frame = normalizeStageFrame(point?.frame ?? source.frame);
+      const physics = point?.physics !== undefined ? point.physics : (source.physics ?? null);
+      const widget = point?.widget !== undefined ? point.widget : (source.widget ?? null);
       const id = source.boardSpec ? `board_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}` : undefined;
       if (source.boardSpec && id) rememberBoardSpec(id, source.boardSpec);
       const ok = await control.place({
@@ -139,6 +160,9 @@ export function mountStageMedia({
         targetPeerId:current.targetPeerId, xNorm,yNorm,
         rot:point?.rot ?? source.rot ?? 0,
         flipX:Boolean(point?.flipX ?? source.flipX),
+        ...(frame !== 'none' ? { frame } : {}),
+        ...(physics ? { physics } : {}),
+        ...(widget ? { widget } : {}),
         ttlMs:point?.ttlMs ?? source.ttlMs ?? ttlMs, wNorm:point?.wNorm ?? wNorm,
       });
       if (ok && source.boardSpec && id) {

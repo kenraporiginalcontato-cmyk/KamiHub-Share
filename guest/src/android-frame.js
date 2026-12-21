@@ -16,8 +16,13 @@ export function phoneFrame(value) {
   return {id,label,fit,ratio,note:note || 'Recorte central em '+id+', sem deformar. Pode deixar faixas.'};
 }
 
-export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawing, openMedia) {
+export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawing, openMedia, options) {
   const {stage, stageWrap, video, wpVideo} = dom;
+  let pocketLockHandler = typeof options === 'function'
+    ? options
+    : typeof options?.onPocketLock === 'function'
+      ? options.onPocketLock
+      : null;
   const mode = () => stageWrap.dataset.phoneFull;
   const hint = 'Toque no olho no canto para mostrar ou ocultar o HUD.';
   let hinted = false;
@@ -180,7 +185,20 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
     }
     setPhoneFull('clean');
   });
-  leftTools.append(hide, cleanTools);
+  const pocketBtn = makeCleanBtn('phone-pocket-lock', '🔒', 'Cinema de Bolso (Trava-Toque)', 'phone-pocket-btn');
+  pocketBtn.hidden = !pocketLockHandler;
+  pocketBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismissHint();
+    if (typeof pocketLockHandler === 'function') {
+      const nextLocked = pocketLockHandler();
+      if (typeof nextLocked === 'boolean') {
+        pocketBtn.setAttribute('aria-pressed', String(nextLocked));
+        pocketBtn.classList.toggle('is-active', nextLocked);
+      }
+    }
+  });
+  leftTools.append(hide, pocketBtn, cleanTools);
   tools.append(leftTools);
   picker(tools, 'phone-frame-quick');
   stageWrap.append(tools);
@@ -223,5 +241,22 @@ export function mountPhoneFrame(dom, state, settings, changed, toast, stopDrawin
     }
     return true;
   }
-  return { sync, toggle, fit: () => current.fit, setClean: () => { if (mode()) setPhoneFull('clean'); } };
+  function setPocketLockHandler(fn) {
+    pocketLockHandler = typeof fn === 'function' ? fn : null;
+    pocketBtn.hidden = !pocketLockHandler;
+  }
+  function setPocketLocked(locked) {
+    const on = Boolean(locked);
+    pocketBtn.setAttribute('aria-pressed', String(on));
+    pocketBtn.classList.toggle('is-active', on);
+  }
+  return {
+    sync,
+    toggle,
+    fit: () => current.fit,
+    setClean: () => { if (mode()) setPhoneFull('clean'); },
+    setPocketLockHandler,
+    setPocketLocked,
+    pocketLockBtn: pocketBtn,
+  };
 }
