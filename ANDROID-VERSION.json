@@ -1,16 +1,18 @@
 {
-    "version":  "1.1.3",
-    "versionCode":  10103,
+    "version":  "1.2.0",
+    "versionCode":  10200,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-20T22:02:54Z",
-    "sourceCommit":  "97719d64c35f34dc4a169fb1651fd45dd87a0754",
+    "updatedUtc":  "2026-12-21T01:38:59Z",
+    "sourceCommit":  "e0b06057ebfd57789c39b0ccb8d0c7cc91278b25",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3056746,
-                "sha256":  "D71956E6E3E026402A67B7A91263B4F9248FE78828C89743EB92192993217DB7"
+                "bytes":  3151737,
+                "sha256":  "3128640C92276A42A3077D5DA58A1B3103665BFB8E11D38E3C4AC073410DB156"
             },
     "changelog":  [
-                      "Editor do Controle Touch agora traz opção \"1 por 1\" ou \"Grupo\" para mover, redimensionar, mostrar/ocultar e alinhar automaticamente conjuntos inteiros (A/B/X/Y, L2+R2, L1+R1, Select+Start, L3+R3 e Analógicos E+D).",
-                      "Editor do Controle WASD + Mouse também ganhou alternância \"1 por 1\" vs \"Grupo\" e botão \"Alinhar\" para organizar Mouse (Esq+Dir), Ações (E+Q+R+F), Movimento (Pulo+Shift+Ctrl), Sistema (Esc+Tab) e Itens (Hotbar+Roda)."
+                      "Split-Screen em Tela Cheia Individual (RE5 J1/J2, 2P, 4P e livre + Ver Tela Toda), Filtro de Nitidez SVG, Mini-HUD 1 linha e Economia OLED. Como chegar: na sala durante transmissão → barra inferior → Tela (ou clique no selo P2P/Rota p/ Mini-HUD).",
+                      "Mini-Arcade P2P 60 FPS (Xadrez, Damas, Ligue 4, Pong e Velha) com opção Jogar com a Kami AI ou Sala P2P, além de 11 efeitos 16-bit na Webcam KamiCam. Como chegar: Sala ativa → botão Sala → Jogos da Kami → Mini-Arcade, e Sala → Mic e Cam → Câmera.",
+                      "Mascotes dos amigos no Palco Vivo com interações entre eles e arraste para fixar no canto. Como chegar: Sala ativa → clique no Mascote ou Palco na Sala → segure e arraste para o canto ou toque no mascote amigo.",
+                      "Controle Touch \u0026 WASD Pro: Editores Offline antes de entrar (Tela inicial → Editar Controle Touch / Editar WASD), Teclas customizáveis A-Z (+8 extras), Camada FN, Galeria por gênero, Canhoto 1-toque, Stick Flutuante + Auto-Walk, Turbo Contínuo, botão QTE 20 Hz/360°, Modo Fantasma, Inv. X/Y, Editor Transparente (Ver Jogo), Reconexão Transparente, Trava 3D (Pointer Lock), Assistente 15s e Calibrador Anti-Drift X/Y + Booster (Controle → Físico)."
                   ]
 }
