@@ -1,8 +1,8 @@
 // O apontador é social. Só usa o control original da sala, nunca o HID ou
 // o canal homônimo de soltura do transporte de vídeo nativo.
-import { LASER_COLORS } from './tactical-overlay.js?v=160';
+import { LASER_COLORS } from './tactical-overlay.js?v=161';
 
-import { validTip } from './laser-art.js?v=160';
+import { validTip } from './laser-art.js?v=161';
 
 // Os clientes antigos reconhecem seis cores. Mantemos uma cor próxima
 // no campo original e restauramos a tinta exata entre versões novas.

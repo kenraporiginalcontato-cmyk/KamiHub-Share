@@ -1,8 +1,8 @@
 // Relógio do palco em milissegundos ativos. Sem data de parede, DOM ou rede.
-import { companions, validLook, species as SPECIES_LABELS } from './wardrobe-view.js?v=160';
-import { stageRoster } from './wardrobe-store.js?v=160';
-import { WEARABLES } from './wardrobe-art.js?v=160';
-import { petLook } from './room-pet.js?v=160';
+import { companions, validLook, species as SPECIES_LABELS } from './wardrobe-view.js?v=161';
+import { stageRoster } from './wardrobe-store.js?v=161';
+import { WEARABLES } from './wardrobe-art.js?v=161';
+import { petLook } from './room-pet.js?v=161';
 
 const extras = new Map(WEARABLES.map(item=>[item.id,item.label]));
 export const MENU = ['ramen','popcorn','cake','cookie'];

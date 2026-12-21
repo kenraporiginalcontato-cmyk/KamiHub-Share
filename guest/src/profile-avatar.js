@@ -1,4 +1,4 @@
-import { readSprite, spriteId, spriteCanvas } from './kami-sprite.js?v=160';
+import { readSprite, spriteId, spriteCanvas } from './kami-sprite.js?v=161';
 
 export const DEFAULT_AVATAR_ID = 'pinguim-gorro';
 export const AVATAR_CATEGORIES = ['fofos', 'pessoas', 'natal', 'terror'];

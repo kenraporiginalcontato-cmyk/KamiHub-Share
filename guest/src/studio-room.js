@@ -1,18 +1,18 @@
-import { mountLiveStage } from './live-stage.js?v=160';
-import { studioStore } from './social-profile.js?v=160';
-import { mountShelf } from './memory-shelf.js?v=160';
-import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=160';
-import { blake3Hex } from './blake3-lite.js?v=160';
-import { mountPet, petStage } from './room-pet.js?v=160';
-import { wardrobe } from './wardrobe-store.js?v=160';
-import { mountCapsule } from './time-capsule.js?v=160';
-import { mountWallet } from './kami-wallet.js?v=160';
-import { ITEMS } from './gacha-catalog.js?v=160';
-import { mountGacha } from './gacha.js?v=160';
-import { mountGifts } from './gacha-gifts.js?v=160';
-import { mountCosmetics } from './gacha-cosmetics.js?v=160';
+import { mountLiveStage } from './live-stage.js?v=161';
+import { studioStore } from './social-profile.js?v=161';
+import { mountShelf } from './memory-shelf.js?v=161';
+import { paintProp, boxWorkCanvas, validBoxGrid } from './kamibox-art.js?v=161';
+import { blake3Hex } from './blake3-lite.js?v=161';
+import { mountPet, petStage } from './room-pet.js?v=161';
+import { wardrobe } from './wardrobe-store.js?v=161';
+import { mountCapsule } from './time-capsule.js?v=161';
+import { mountWallet } from './kami-wallet.js?v=161';
+import { ITEMS } from './gacha-catalog.js?v=161';
+import { mountGacha } from './gacha.js?v=161';
+import { mountGifts } from './gacha-gifts.js?v=161';
+import { mountCosmetics } from './gacha-cosmetics.js?v=161';
 
-import { mountShop } from './kami-shop.js?v=160';
+import { mountShop } from './kami-shop.js?v=161';
 
 const modules={
   shelf:['Pelúcias',ctx=>mountShelf({...ctx,boxArt:{paintProp,boxWorkCanvas,validBoxGrid,blake3Hex}})],
@@ -33,6 +33,8 @@ function add(parent,tag,id,label){
 }
 export function mountStudio(ctx){
   const {desktop,signal}=ctx;
+  document.getElementById('studio-dock')?.remove();
+  document.getElementById('studio-dialog')?.remove();
   const profile=studioStore(ctx);
   const views=new Map(),tabs=new Map(),panels=new Map(),badges=new Map();
   const dock=add(desktop?document.querySelector('.room-watchlist-bar').parentElement:document.querySelector('#guest-side-panel'),'div','studio-dock');
@@ -233,10 +235,14 @@ export function mountStudio(ctx){
   modal.addEventListener('keydown',e=>e.stopPropagation());
   document.addEventListener('fullscreenchange',refresh,options);
   function getLocalPetLook() {
-    const pet = profile.get('pet');
-    const wd = wardrobe(profile.get('wardrobe'));
-    const look = wd?.looks?.['pet:' + pet.species] || {};
-    return { species: pet.species, stage: petStage(pet).level, look: { ...look } };
+    try {
+      const pet = profile.get('pet');
+      const wd = wardrobe(profile);
+      const look = wd?.looks?.['pet:' + pet.species] || {};
+      return { species: pet.species, stage: petStage(pet).level, look: { ...look } };
+    } catch {
+      return { species: 'bunny', stage: 1, look: {} };
+    }
   }
   function syncLive() {
     shared.living?.rosterChanged?.();

@@ -1,7 +1,7 @@
-import { liveCast, fourthWall } from './live-cast.js?v=160';
-import { floorPlan, createRoom, advanceRoom, callPet, greet, pairInteract, pinActor, unpinActor, perspective, poseAt, speech } from './live-motion.js?v=160';
-import { drawLook } from './wardrobe-art.js?v=160';
-import { climateById } from './climates.js?v=160';
+import { liveCast, fourthWall } from './live-cast.js?v=161';
+import { floorPlan, createRoom, advanceRoom, callPet, greet, pairInteract, pinActor, unpinActor, perspective, poseAt, speech } from './live-motion.js?v=161';
+import { drawLook } from './wardrobe-art.js?v=161';
+import { climateById } from './climates.js?v=161';
 
 const pref='kamihub.live.enabled';
 const pinPref='kamihub.live.pinned';
@@ -84,6 +84,9 @@ function player(actor) {
 // Um relógio por sala. O conteúdo do vídeo nunca é lido nem redesenhado.
 export function mountLiveStage(ctx) {
   const {signal,profile,stage,modal}=ctx;
+  stage.querySelector('#live-room')?.remove();
+  stage.querySelector('#live-view')?.remove();
+  stage.classList.remove('live-active','live-open');
   const html=document.documentElement;
   const idle=document.getElementById(ctx.desktop?'stage-idle-card':'guest-waiting-overlay');
   const preview=document.getElementById('source-dialog');
@@ -218,7 +221,8 @@ export function mountLiveStage(ctx) {
       idleHidden()||ctx.stageUnavailable?.();
   }
   function roster(){
-    const remotePets=ctx.getRoomPets?.()||[];
+    let remotePets=[];
+    try{remotePets=ctx.getRoomPets?.()||[];}catch{remotePets=[];}
     const cast=liveCast(profile,ctx.petItems(),remotePets);
     dirty=false;
     if(JSON.stringify(cast)===JSON.stringify(crew.map(c=>c.actor)))return;
@@ -233,7 +237,10 @@ export function mountLiveStage(ctx) {
     width=stage.clientWidth;
     height=stage.clientHeight;
     const panel=ctx.desktop?idle:idle?.firstElementChild;
-    const free=!expanded&&panel?bounds.bottom-panel.getBoundingClientRect().bottom-6:height;
+    const pRect=!expanded&&panel&&!idleHidden()?panel.getBoundingClientRect():null;
+    const free=!expanded
+      ?(pRect&&pRect.height>10?Math.max(0,bounds.bottom-pRect.bottom-6):Math.round(height*.28))
+      :height;
     const floor=floorPlan(width,height,crew.length,expanded,free);
     ensemble.hidden=!floor||(!expanded&&html.dataset.decoration==='clean');
     if(!ensemble.hidden&&(!world||JSON.stringify(world.floor)!==JSON.stringify(floor))){
@@ -537,7 +544,7 @@ export function mountLiveStage(ctx) {
     const controller=request=new AbortController();
     ask.disabled=true;ask.textContent='Kami está pensando…';
     try{
-      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=160');
+      const {requestStageLines,isLocalStageLines}=await import('./stage-assistant.js?v=161');
       if(controller.signal.aborted)return;
       const result=await requestStageLines({climate:scene.id,signal:controller.signal});
       if(controller.signal.aborted)return;

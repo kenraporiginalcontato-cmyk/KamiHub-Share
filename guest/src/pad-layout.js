@@ -1,6 +1,6 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=160';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=161';
 
 export const PRESETS = {
   full: 'Completo',
