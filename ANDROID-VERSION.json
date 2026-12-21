@@ -1,18 +1,18 @@
 {
-    "version":  "1.2.0",
-    "versionCode":  10200,
+    "version":  "1.2.1",
+    "versionCode":  10201,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-21T01:38:59Z",
-    "sourceCommit":  "e0b06057ebfd57789c39b0ccb8d0c7cc91278b25",
+    "updatedUtc":  "2026-12-21T02:14:27Z",
+    "sourceCommit":  "c9ca9b382babb36b239541f3917030e9e6cc0a23",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
                 "bytes":  3151737,
-                "sha256":  "3128640C92276A42A3077D5DA58A1B3103665BFB8E11D38E3C4AC073410DB156"
+                "sha256":  "CB1581C7AC6F57DFF15753DBA4C865359FF0D20C3F83B4F618EA93DE080FFBC4"
             },
     "changelog":  [
+                      "Correção crítica da inicialização de sala e Palco Vivo: corrigido o erro no guarda-roupa do mascote que impedia abrir menus sociais/Novidades e congelava os mascotes andando no palco. Como chegar: Sala ativa → Palco na Sala / Estúdio.",
                       "Split-Screen em Tela Cheia Individual (RE5 J1/J2, 2P, 4P e livre + Ver Tela Toda), Filtro de Nitidez SVG, Mini-HUD 1 linha e Economia OLED. Como chegar: na sala durante transmissão → barra inferior → Tela (ou clique no selo P2P/Rota p/ Mini-HUD).",
                       "Mini-Arcade P2P 60 FPS (Xadrez, Damas, Ligue 4, Pong e Velha) com opção Jogar com a Kami AI ou Sala P2P, além de 11 efeitos 16-bit na Webcam KamiCam. Como chegar: Sala ativa → botão Sala → Jogos da Kami → Mini-Arcade, e Sala → Mic e Cam → Câmera.",
-                      "Mascotes dos amigos no Palco Vivo com interações entre eles e arraste para fixar no canto. Como chegar: Sala ativa → clique no Mascote ou Palco na Sala → segure e arraste para o canto ou toque no mascote amigo.",
                       "Controle Touch \u0026 WASD Pro: Editores Offline antes de entrar (Tela inicial → Editar Controle Touch / Editar WASD), Teclas customizáveis A-Z (+8 extras), Camada FN, Galeria por gênero, Canhoto 1-toque, Stick Flutuante + Auto-Walk, Turbo Contínuo, botão QTE 20 Hz/360°, Modo Fantasma, Inv. X/Y, Editor Transparente (Ver Jogo), Reconexão Transparente, Trava 3D (Pointer Lock), Assistente 15s e Calibrador Anti-Drift X/Y + Booster (Controle → Físico)."
                   ]
 }
