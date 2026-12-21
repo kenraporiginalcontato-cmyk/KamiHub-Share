@@ -1,15 +1,19 @@
 {
-    "version":  "1.3.1",
-    "versionCode":  10301,
+    "version":  "1.4.0",
+    "versionCode":  10400,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-21T16:55:34Z",
-    "sourceCommit":  "59abcf4ac4711c2c32fec3f6ebc336cf43eac3fa",
+    "updatedUtc":  "2026-12-21T19:17:56Z",
+    "sourceCommit":  "579b5d2d347952931d72f532685ba6bc4374dd8e",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3218169,
-                "sha256":  "CBD75E1B2ED2F61FE87D39DFFB9905DACBB61D7699553F37CC19A9B2D0B8758D"
+                "bytes":  3321628,
+                "sha256":  "181A906880463B9CCB6DCF57357843EE98B386909F00FC0EC91BC3851B85381B"
             },
     "changelog":  [
+                      "Aba Amigos 2.0 (Status Online/Jogando, adicionar por código ou link, Chamar pra sala em 1 toque e Ocultar Online / Modo Invisível) + Assistente de Rede 5s (NAT/CGNAT/TURN). Como chegar: Tela inicial → ★ Amigos \u0026 Salas Salvas ou Sala ativa → 👥 Amigos e botão 🩺 Rede / Radar.",
+                      "Pincéis (Fino, Marca-Texto e Neon), tamanhos P/M/G, paleta livre + cor Neon Arco-Íris dinâmica no Laser, Desenho e Texto, e arraste do Texto Tático ao vivo (com projeção em Ver no jogo). Como chegar: na transmissão → ícone de Cor/Pincel ou botão Aa Texto.",
+                      "Palco Criativo completo: Cronômetro/Contagem 3-2-1-VAI, Dado D6/D20/Moeda e Roleta 16-bit, Letreiro LED Rolante no Painel, Molduras 16-bit em 1 clique, Fusão 2× de Figurinhas e Física Logo do DVD/Gravidade (com Ver no jogo). Como chegar: Mídias → abas Extras, Painel (Marquee) e Upload, ou botões Moldura/DVD no item.",
+                      "Perfis Automáticos por Jogo (.exe do Host), Temas de Rótulos Xbox/PlayStation/Nintendo/Pixel no Controle Touch sem desplugar o pad, e Modo Cadeado / Cinema de Bolso (destrava com 2× toque ou deslize). Como chegar: Sala ativa → barra 🔒 (Cadeado), Controle Touch → Editar (Tema) e painel lateral (Auto-Switch).",
                       "Projeção ao vivo no Host (Ver no jogo): Texto Tático (Aa) enviado pelo celular agora aparece direto na tela/jogo do Host igual Laser e Desenho, e fotos, GIFs, figurinhas e vídeos giram e espelham em tempo real sobre a transmissão do Host. Como chegar: Celular → Aa Texto ou Mídias (girar/espelhar) com o Host em Ver no jogo.",
                       "Texto Tático na tela (10–15s), Painel Digital flutuante editável/girável e Criador de Figurinhas 16-bit a partir de qualquer foto ou print. Como chegar: na transmissão → botão Aa Texto (ou olho do HUD oculto) e Mídias → abas Painel ou Criar 16-bit.",
                       "Celular como 2º Monitor Virtual + Meu PC Pro (Digitação Simulada caractere a caractere, Top 5 Processos CPU/RAM com encerrar em 2 cliques e Reiniciar Driver de Vídeo Win+Ctrl+Shift+B). Como chegar: destrave Meu PC com PIN → Kami-Control → barra superior → ⚡ Meu PC.",
