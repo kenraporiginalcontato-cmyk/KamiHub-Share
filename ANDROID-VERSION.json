@@ -1,15 +1,16 @@
 {
-    "version":  "1.2.1",
-    "versionCode":  10201,
+    "version":  "1.2.2",
+    "versionCode":  10202,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-21T02:14:27Z",
-    "sourceCommit":  "c9ca9b382babb36b239541f3917030e9e6cc0a23",
+    "updatedUtc":  "2026-12-21T03:49:39Z",
+    "sourceCommit":  "969a81edfd701f5943395d46f3e78469537f1637",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
-                "bytes":  3151737,
-                "sha256":  "CB1581C7AC6F57DFF15753DBA4C865359FF0D20C3F83B4F618EA93DE080FFBC4"
+                "bytes":  3155833,
+                "sha256":  "F5857B36ACE3F87259625180538B437B107B46462752295731D12728D15FFF86"
             },
     "changelog":  [
+                      "Rotação e espelhamento nas Mídias do Palco (fotos, vídeos, GIFs e figurinhas): gire 90° em 1 toque, arraste a alça livre (0°–359° com imã em 90°), use 2 dedos (pinch + giro), pré-gire antes de soltar e salve a orientação em Minhas com progresso de envio em vídeos grandes. Como chegar: Sala ativa durante transmissão → botão Mídias → toque na mídia → botões ↻ / ⇄ ou alça ⟳ (também na mira antes de soltar).",
                       "Correção crítica da inicialização de sala e Palco Vivo: corrigido o erro no guarda-roupa do mascote que impedia abrir menus sociais/Novidades e congelava os mascotes andando no palco. Como chegar: Sala ativa → Palco na Sala / Estúdio.",
                       "Split-Screen em Tela Cheia Individual (RE5 J1/J2, 2P, 4P e livre + Ver Tela Toda), Filtro de Nitidez SVG, Mini-HUD 1 linha e Economia OLED. Como chegar: na sala durante transmissão → barra inferior → Tela (ou clique no selo P2P/Rota p/ Mini-HUD).",
                       "Mini-Arcade P2P 60 FPS (Xadrez, Damas, Ligue 4, Pong e Velha) com opção Jogar com a Kami AI ou Sala P2P, além de 11 efeitos 16-bit na Webcam KamiCam. Como chegar: Sala ativa → botão Sala → Jogos da Kami → Mini-Arcade, e Sala → Mic e Cam → Câmera.",
