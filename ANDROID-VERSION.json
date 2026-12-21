@@ -1,19 +1,19 @@
 {
-    "version":  "1.3.0",
-    "versionCode":  10300,
+    "version":  "1.3.1",
+    "versionCode":  10301,
     "minAndroidSdk":  26,
-    "updatedUtc":  "2026-12-21T05:50:47Z",
-    "sourceCommit":  "a57d2f0093d117161fbf01ee7651f76811022ffb",
+    "updatedUtc":  "2026-12-21T16:55:34Z",
+    "sourceCommit":  "59abcf4ac4711c2c32fec3f6ebc336cf43eac3fa",
     "apk":  {
                 "name":  "KamiHub-Android.apk",
                 "bytes":  3218169,
-                "sha256":  "DBEFEB1846D5FD5BE356F5EB6FA75BD925BADC6811128F7B9EF3884FB81CD6DD"
+                "sha256":  "CBD75E1B2ED2F61FE87D39DFFB9905DACBB61D7699553F37CC19A9B2D0B8758D"
             },
     "changelog":  [
+                      "Projeção ao vivo no Host (Ver no jogo): Texto Tático (Aa) enviado pelo celular agora aparece direto na tela/jogo do Host igual Laser e Desenho, e fotos, GIFs, figurinhas e vídeos giram e espelham em tempo real sobre a transmissão do Host. Como chegar: Celular → Aa Texto ou Mídias (girar/espelhar) com o Host em Ver no jogo.",
                       "Texto Tático na tela (10–15s), Painel Digital flutuante editável/girável e Criador de Figurinhas 16-bit a partir de qualquer foto ou print. Como chegar: na transmissão → botão Aa Texto (ou olho do HUD oculto) e Mídias → abas Painel ou Criar 16-bit.",
                       "Celular como 2º Monitor Virtual + Meu PC Pro (Digitação Simulada caractere a caractere, Top 5 Processos CPU/RAM com encerrar em 2 cliques e Reiniciar Driver de Vídeo Win+Ctrl+Shift+B). Como chegar: destrave Meu PC com PIN → Kami-Control → barra superior → ⚡ Meu PC.",
                       "Saúde do Controle Físico (Hz, jitter, ruído e duplo clique \u003c28ms), Simulador de Mouse pelo Controle (Select+L1 por 350ms), Espelho de Mini-Mapa (HUD Loupe) e Auto-Crop 21:9 sem tarjas. Como chegar: Controle → Físico (Saúde e Modo Mouse) e barra → Tela → Espelho HUD / Auto-Cortar 21:9.",
-                      "Troca Suave Wi-Fi ↔ 4G/5G sem fechar a sala (Network Handover), Perfil Automático de Rede (Wi-Fi 60 FPS / 4G-5G 30 FPS) e suporte completo à Tela Dividida nativa do Android (Multi-Window). Como chegar: automático ao trocar rede ou dividir tela; ajuste o perfil em Sala → Meu celular.",
-                      "Rotação e espelhamento nas Mídias do Palco (90°, livre e 2 dedos), Split-Screen (RE5 J1/J2), Nitidez GPU, Mini-Arcade IA/P2P e Controles Touch/WASD Pro."
+                      "Troca Suave Wi-Fi ↔ 4G/5G sem fechar a sala (Network Handover), Perfil Automático de Rede (Wi-Fi 60 FPS / 4G-5G 30 FPS) e suporte completo à Tela Dividida nativa do Android (Multi-Window). Como chegar: automático ao trocar rede ou dividir tela; ajuste o perfil em Sala → Meu celular."
                   ]
 }
