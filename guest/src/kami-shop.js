@@ -1,7 +1,7 @@
-import { WEARABLES, PLUSHIES, drawLook } from './wardrobe-art.js?v=190';
-import { wardrobe, buy, buyPack, wear, PACK_SIZE, PACK_COST, SPIN_COST } from './wardrobe-store.js?v=190';
-import { createKamiPortrait } from './kami-portrait.js?v=190';
-import { slots, rarity, add, filters, itemGrid, climate, companions, chooseCompanion } from './wardrobe-view.js?v=190';
+import { WEARABLES, PLUSHIES, drawLook } from './wardrobe-art.js?v=191';
+import { wardrobe, buy, buyPack, wear, PACK_SIZE, PACK_COST, SPIN_COST } from './wardrobe-store.js?v=191';
+import { createKamiPortrait } from './kami-portrait.js?v=191';
+import { slots, rarity, add, filters, itemGrid, climate, companions, chooseCompanion } from './wardrobe-view.js?v=191';
 
 const pack={id:'pack',slot:'tickets',label:PACK_SIZE+' giros',price:PACK_COST,quantity:PACK_SIZE};
 const stock=[...WEARABLES,...PLUSHIES,pack];

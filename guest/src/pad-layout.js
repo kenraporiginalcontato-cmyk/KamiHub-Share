@@ -1,13 +1,13 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=190';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=191';
 import {
   PAD_LABEL_THEMES,
   PAD_LABEL_THEME_META,
   normalizeLabelTheme,
   resolveLabelTheme,
   themeButtonLabel,
-} from './pad-art.js?v=190';
+} from './pad-art.js?v=191';
 
 export {
   PAD_LABEL_THEMES,
@@ -21,6 +21,11 @@ export const PRESETS = {
   full: 'Completo',
   gba: 'GBA',
   ps2: 'PS2',
+  gc: 'GameCube',
+  wii: 'Wii Clássico',
+  wiimote: 'Wii Horizontal',
+  nunchuk: 'Wii Nunchuk',
+  nds: 'Nintendo DS',
   fight: 'Luta',
   'tps-re5': 'TPS / RE5',
   fight6: 'Luta 6 Botões',
@@ -33,6 +38,11 @@ export const PRESET_GALLERY = Object.freeze([
   Object.freeze({ id: 'full', label: 'Completo', icon: '🎮', hint: 'Todos os botões Xbox' }),
   Object.freeze({ id: 'ps2', label: 'PS2', icon: '△', hint: 'Estilo DualShock' }),
   Object.freeze({ id: 'gba', label: 'GBA', icon: '👾', hint: 'D-Pad + A/B + L/R' }),
+  Object.freeze({ id: 'gc', label: 'GameCube', icon: '🟣', hint: 'A, B, X, Y, Z e analógico C' }),
+  Object.freeze({ id: 'wii', label: 'Wii Clássico', icon: '🎮', hint: 'Dois analógicos e ZL/ZR' }),
+  Object.freeze({ id: 'wiimote', label: 'Wii Horizontal', icon: '↔', hint: 'Direcional, 1, 2 e agitar' }),
+  Object.freeze({ id: 'nunchuk', label: 'Wii Nunchuk', icon: '🕹', hint: 'Analógico, C, Z e Wii Remote' }),
+  Object.freeze({ id: 'nds', label: 'Nintendo DS', icon: '▣', hint: 'Direcional, A, B, X, Y e L/R' }),
   Object.freeze({ id: 'fight', label: 'Luta', icon: '🥊', hint: 'Clássico 4+2 botões' }),
   Object.freeze({ id: 'tps-re5', label: 'TPS / RE5', icon: '🧟', hint: '2 sticks + L2/R2 grandes' }),
   Object.freeze({ id: 'fight6', label: 'Luta 6 Botões', icon: '🥋', hint: 'Arcade 2×3 + D-Pad amplo' }),
@@ -193,6 +203,16 @@ export const BUTTONS = {
 export const STICKS = { ls: 'Analógico esquerdo', rs: 'Analógico direito', dpad: 'Direcional' };
 const ps2 = { a: '×', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' };
 const gba = { lb: 'L', rb: 'R' };
+// Labels describe the host's libretro destinations. The on-wire XInput bits
+// never change when the player selects a different drawing.
+const nintendo = { a:'B', b:'A', x:'Y', y:'X', lb:'L', rb:'R' };
+export const CONSOLE_LABELS = Object.freeze({
+  gc: { ...nintendo, lt:'L',rt:'R',rb:'Z',rs:'C' },
+  wii: { ...nintendo, lt:'L',rt:'R',lb:'ZL',rb:'ZR',back:'-',start:'+',r3:'Home' },
+  wiimote: { a:'1',b:'2',x:'B',y:'A',rt:'Agitar',back:'-',start:'+',r3:'Home' },
+  nunchuk: { a:'B',b:'A',x:'Z',y:'C',lb:'-',rb:'+',back:'2',start:'1',lt:'Agitar N',rt:'Agitar Wii',r3:'Home' },
+  nds: nintendo,
+});
 const controlLabels = { ls: 'E', rs: 'D', dpad: 'D-pad', fn: 'FN' };
 
 export function faceLabel(preset, action, labelTheme = 'auto', grantKind = 'xbox360') {
@@ -203,7 +223,7 @@ export function faceLabel(preset, action, labelTheme = 'auto', grantKind = 'xbox
     const themed = themeButtonLabel(normTheme, action, grantKind);
     if (themed) return themed;
   }
-  const custom = preset === 'ps2' ? ps2 : preset === 'gba' ? gba : {};
+  const custom = preset === 'ps2' ? ps2 : preset === 'gba' ? gba : CONSOLE_LABELS[preset] || {};
   return custom[action] || BUTTONS[action] || controlLabels[action];
 }
 
@@ -288,6 +308,20 @@ const rpgLayout = {
 };
 
 const PRESET_SPECS = {
+  gc: {
+    extra: { b:[87,51,79,38], a:[79,62,63,49], x:[82,33,66,23], y:[95,38,93,27], rs:[66,71,79,72], start:[49,85,62,91] },
+    hidden: id => ['lb','back','l3','r3','fn'].includes(id),
+    scale: id => id==='b'?117:100,
+  },
+  wii: { extra:{}, hidden:id=>['l3','fn'].includes(id), scale:()=>100 },
+  wiimote: {
+    extra:{ dpad:[12,55,20,36], ls:[29,63,20,70], a:[76,58,65,51], b:[90,58,88,51],
+      x:[75,31,65,29], y:[89,31,88,29], r3:[50,52,50,72] },
+    hidden:id=>['lt','lb','rb','l3','fn','rs'].includes(id),
+    scale:()=>100,
+  },
+  nunchuk: { extra:{}, hidden:id=>['l3','fn'].includes(id), scale:()=>100 },
+  nds: { extra:rpgLayout, hidden:id=>['ls','rs','lt','rt','l3','r3','fn'].includes(id), scale:()=>100 },
   gba: {
     extra: gbaLayout,
     hidden: id => !(id in gbaLayout) && !['start', 'back'].includes(id),

@@ -1,14 +1,14 @@
-import { statesEqual } from './pad-mapping.js?v=190';
+import { statesEqual } from './pad-mapping.js?v=191';
 import {
   padArt, PAD_LABEL_THEMES, PAD_LABEL_THEME_META,
   normalizeLabelTheme, resolveLabelTheme, themeButtonLabel,
-} from './pad-art.js?v=190';
+} from './pad-art.js?v=191';
 import {
   ACTIONS, STICKS, PRESETS, PRESET_GALLERY, PROFILE_STORE, GHOST_SECONDARY_IDS,
-  createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
+  CONSOLE_LABELS, createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
   clamp, stickMotion, touchesToState, mirrorTouchLayout, resolveFnAction,
   padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
-} from './pad-layout.js?v=190';
+} from './pad-layout.js?v=191';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -64,7 +64,7 @@ function checkbox(title, callback) {
   input.onchange = () => callback(input.checked);
   return element('label', 'pad-check', input, title);
 }
-function renderArt(action, kind, labelTheme = 'auto') {
+function renderArt(action, kind, labelTheme = 'auto', custom) {
   if (action === 'fn') {
     const badge = element('span', 'pad-fn-badge',
       element('span', 'pad-fn-key', 'FN'),
@@ -76,14 +76,15 @@ function renderArt(action, kind, labelTheme = 'auto') {
   }
   const directional = action.startsWith('ls_') || action.startsWith('rs_');
   const resolvedTheme = resolveLabelTheme(labelTheme, kind);
-  const cap = padArt(directional ? action.slice(0, 2) : action, kind, labelTheme);
+  const caption = custom?.[action];
+  const cap = padArt(directional ? action.slice(0, 2) : action, kind, labelTheme, caption);
   const face = group('pad-face', cap);
   if (action === 'ls' || action === 'rs') {
     face.classList.add('pad-stick');
     face.prepend(padArt(action + '_base', kind, labelTheme));
   } else if (directional || ['back', 'start', 'l3', 'r3'].includes(action)) {
     const themed = themeButtonLabel(resolvedTheme, action, kind);
-    const name = themed || (action === 'back' && resolvedTheme === 'ps' ? 'Share'
+    const name = caption || themed || (action === 'back' && resolvedTheme === 'ps' ? 'Share'
       : action === 'start' && resolvedTheme === 'ps' ? 'Options'
       : faceLabel(resolvedTheme === 'ps' ? 'ps2' : 'full', action, labelTheme, kind));
     face.classList.add('pad-captioned');
@@ -686,6 +687,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     return next;
   }
   function labels() {
+    if (activeLabelTheme()==='auto' && Object.hasOwn(CONSOLE_LABELS,current().preset)) return current().preset;
     const resolved = resolveLabelTheme(activeLabelTheme(), effectiveGrantKind());
     if (resolved === 'ps') return 'ps2';
     return current().preset === 'gba' && activeLabelTheme() === 'auto' ? 'gba' : 'full';
@@ -700,6 +702,9 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     profile.replaceChildren(...Object.entries(store.profiles).map(([id, p]) => new Option(p.name, id)));
     profile.value = store.active;
     add.disabled = Object.keys(store.profiles).length >= Object.keys(PRESETS).length + 12;
+    // The theme pills also offer Xbox and PlayStation. Keep the automatic
+    // console drawing unambiguous on the compact mobile toolbar.
+    skin.hidden = Object.hasOwn(CONSOLE_LABELS,current().preset);
     skin.value = current().kind;
     devices.setKind?.(skin.value);
     syncThemeControls();
@@ -751,7 +756,8 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     keys.clear();
     const theme = activeLabelTheme();
     const baseKind = effectiveGrantKind();
-    const resolvedTheme = resolveLabelTheme(theme, baseKind);
+    const custom = theme==='auto' && CONSOLE_LABELS[current().preset];
+    const resolvedTheme = custom?'nintendo':resolveLabelTheme(theme, baseKind);
     for (const [id, item] of Object.entries(current().items)) {
       const node = element('button', 'pad-key');
       node.type = 'button';
@@ -763,7 +769,11 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
       node.hidden = !item.shown;
       const name = controlName(labels(), item.action, theme, baseKind);
       node.setAttribute('aria-label', name);
-      const { face, cap } = renderArt(item.action, baseKind, theme);
+      const { face, cap } = renderArt(item.action, baseKind, custom?'nintendo':theme, custom);
+      if(custom && item.action==='rs' && current().preset==='gc') {
+        face.classList.add('pad-captioned');
+        face.append(element('span','pad-caption','C'));
+      }
       node.append(face);
       let fnSub = null;
       if (id !== 'fn' && !STICKS[id]) {

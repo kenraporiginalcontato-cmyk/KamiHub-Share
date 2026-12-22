@@ -1,6 +1,6 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=190';
-import { mountPhoneFrame } from './android-frame.js?v=190';
-import { createNetworkProfileController } from './network-profile.js?v=190';
+import { recoverAndroidRoom } from './android-recovery.js?v=191';
+import { mountPhoneFrame } from './android-frame.js?v=191';
+import { createNetworkProfileController } from './network-profile.js?v=191';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -60,11 +60,11 @@ function button(parent,text,fn,id) {
 }
 
 export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJoinNotice,setDrawerOpen,
-    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia,openMedia}) {
+    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia,openMedia,editControls}) {
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=190',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=191',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -82,6 +82,13 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const settings=node(document.body,'dialog',null,'android-phone');
   settings.setAttribute('aria-label','Preferências do celular');
   node(settings,'h2','Meu celular');
+  if (editControls) {
+    button(settings,'Editar meus controles',()=>{
+      settings.close();
+      editControls();
+    },'android-edit-controls');
+    node(settings,'p','Escolha o perfil do console. Arraste os botões ou toque para remapear. Os ajustes ficam neste celular.');
+  }
   const prefs=phonePrefs(read(PREFS));
   let rooms=roomHistory(read(HISTORY)), pipButton, lastPlaying, lastTurn='', lastPress, lastTouch=-Infinity;
   const inRoom=()=>state.view==='room';

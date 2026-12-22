@@ -1,6 +1,6 @@
-import { worldCanvas } from './kami_world_assets.js?v=190';
-import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=190';
-import { keysForRoom, negotiate, randomId, seal, unseal, validPacket, hexSize, ciphertext, exact } from './room-identity.js?v=190';
+import { worldCanvas } from './kami_world_assets.js?v=191';
+import { renderPlushie, validatePlushie } from './kami_plushie_forge.js?v=191';
+import { keysForRoom, negotiate, randomId, seal, unseal, validPacket, hexSize, ciphertext, exact } from './room-identity.js?v=191';
 
 const RULES = {
   next:'Próxima vez juntos na sala',

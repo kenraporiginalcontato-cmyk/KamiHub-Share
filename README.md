@@ -9,16 +9,16 @@
 Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHub. Abra **Sistema → Verificar atualização → Atualizar em 1 Clique**. Para a versão 0.1.0, use o instalador acima.
 
 <!-- kamihub-android -->
-## [Baixar KamiHub-Android.apk para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
+## [Baixar KamiHub para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
 
-O KamiHub Android v1.4.0 requer Android 8.0 ou superior. Após instalar, abra o app e leia o QR Code da sala.
+O KamiHub Android v1.9.1 requer Android 8.0 ou superior. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
 
-Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** no Link Web. No app, use **Perfil → Importar backup do perfil** e confirme a prévia.
+Use **Celular → Editar meus controles** para escolher um perfil por console antes de entrar na sala. Arraste os botões ou toque em um deles e use **Enviar comando** para remapear. As preferências ficam no seu aparelho.
 
-Confira o tamanho e o SHA-256 do APK em [ANDROID-VERSION.json](./ANDROID-VERSION.json).
+Abra **Celular → Editar meus controles** ou **Controle** na sala. Escolha o perfil, arraste o botão para mover e toque nele para mudar o comando. O ajuste fica salvo no seu aparelho.
 <!-- /kamihub-android -->
 
-## Novidades da v1.9.0
+## Novidades da v1.9.1
 
 Abra **Biblioteca → KamiPlay** para configurar o controle de cada console, o vídeo e o áudio. Escolha um jogo e clique no botão desenhado ou siga o mapeamento guiado. Use **Jogar e Transmitir** e autorize o Controle 2 para jogar com um amigo em títulos com multiplayer local.
 
@@ -28,11 +28,11 @@ Na primeira abertura, veja as novidades ilustradas. Para consultar uma imagem ou
 
 ## Jogar pelo celular ou PC
 
-O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web** ou o QR Code. No navegador do convidado, abra **Controle** e escolha **Completo**, **Luta**, **PS2** ou **GBA**. Mova os botões na tela, ajuste o tamanho ou use **Teclado e controle**. Os perfis ficam salvos neste navegador.
+O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web** ou o QR Code. No navegador do convidado, abra **Controle** e escolha um perfil como **PS2**, **GameCube**, **Wii**, **Nintendo DS** ou **GBA**. Mova os botões na tela, ajuste o tamanho ou use **Teclado e controle**. Os perfis ficam salvos neste navegador.
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.9.0`** · 20.2 MB · 2026-12-22 17:44 UTC
+**Versão `v1.9.1`** · 20.3 MB · 2026-12-22 18:34 UTC
 
 ### Áudio e microfone
 
@@ -78,7 +78,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 23.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 23.7 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

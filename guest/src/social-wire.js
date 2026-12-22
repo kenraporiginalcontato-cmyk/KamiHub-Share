@@ -1,10 +1,10 @@
 // Somente efeitos e atividades da sala. Nunca entrega pacotes de entrada, permissões ou comandos do SO.
-import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=190';
-import { validPetSocialPacket } from './pet-social.js?v=190';
-import { validPetRacePacket } from './pet-race.js?v=190';
-import { validTierListPacket } from './tier-list.js?v=190';
-import { validKamiCamPacket } from './kami-cam.js?v=190';
-import { validMiniArcadePacket } from './mini-arcade.js?v=190';
+import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=191';
+import { validPetSocialPacket } from './pet-social.js?v=191';
+import { validPetRacePacket } from './pet-race.js?v=191';
+import { validTierListPacket } from './tier-list.js?v=191';
+import { validKamiCamPacket } from './kami-cam.js?v=191';
+import { validMiniArcadePacket } from './mini-arcade.js?v=191';
 
 const limits = new Map([
   ['cinema', [768, 5, 2]], ['bingo', [4096, 22, 12]],

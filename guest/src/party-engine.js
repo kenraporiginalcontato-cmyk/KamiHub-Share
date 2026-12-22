@@ -1,7 +1,7 @@
-import { MODES, arr, plain, clean, exact, int, token, validPartyAction, validPrompt, answerMatch, containsTitle, fold } from './party-rules.js?v=190';
-import { CLASSES, SKILLS, localPrompt, localTurn, localJudge, sceneFor, robotGuess } from './party-rules-local.js?v=190';
-import { kamiPhrase,kamiSketch } from './party-rules-phone.js?v=190';
-export { MODES, validPartyAction, validPartyView, answerMatch } from './party-rules.js?v=190';
+import { MODES, arr, plain, clean, exact, int, token, validPartyAction, validPrompt, answerMatch, containsTitle, fold } from './party-rules.js?v=191';
+import { CLASSES, SKILLS, localPrompt, localTurn, localJudge, sceneFor, robotGuess } from './party-rules-local.js?v=191';
+import { kamiPhrase,kamiSketch } from './party-rules-phone.js?v=191';
+export { MODES, validPartyAction, validPartyView, answerMatch } from './party-rules.js?v=191';
 
 const emptyGrid='.'.repeat(1024);
 const chars=s=>[...s];

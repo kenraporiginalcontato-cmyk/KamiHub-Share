@@ -97,6 +97,8 @@ const layers = new Map();
 
 // Crisp 5x7 & 7x7 16-bit pixel bitmap glyphs for Nintendo and Pixel 16-bit themes.
 const GLYPHS = Object.freeze({
+  '~': ['00000','00000','01001','10101','10010','00000','00000'],
+  C: ['01111','10000','10000','10000','10000','10000','01111'],
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
   B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
   X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
@@ -429,7 +431,7 @@ function ensureArtStyles() {
   }
 }
 
-export function padArt(action, kind = 'xbox360', labelTheme = 'auto') {
+export function padArt(action, kind = 'xbox360', labelTheme = 'auto', caption) {
   ensureArtStyles();
   const root = document.createElement('span');
   root.className = 'kh-pad-art';
@@ -475,7 +477,8 @@ export function padArt(action, kind = 'xbox360', labelTheme = 'auto') {
       return root;
     }
 
-    const faceSpec = PROCEDURAL_FACE[resolvedTheme]?.[id];
+    const spec = PROCEDURAL_FACE[resolvedTheme]?.[id];
+    const faceSpec = spec && caption ? {...spec, glyph:caption} : spec;
     if (faceSpec) {
       const up = makeProceduralCanvas(24, 24, ctx => drawPixelOctagonButton(ctx, 24, faceSpec, false), 'kh-art-up');
       const dn = makeProceduralCanvas(24, 24, ctx => drawPixelOctagonButton(ctx, 24, faceSpec, true), 'kh-art-down');
@@ -483,7 +486,8 @@ export function padArt(action, kind = 'xbox360', labelTheme = 'auto') {
       return root;
     }
 
-    const barSpec = PROCEDURAL_BAR[resolvedTheme]?.[id];
+    const bar = PROCEDURAL_BAR[resolvedTheme]?.[id];
+    const barSpec = bar && caption ? {...bar,text:caption.startsWith('Agitar')?'~':caption} : bar;
     if (barSpec) {
       const up = makeProceduralCanvas(barSpec.w, barSpec.h, ctx => drawPixelBarButton(ctx, barSpec, false), 'kh-art-up');
       const dn = makeProceduralCanvas(barSpec.w, barSpec.h, ctx => drawPixelBarButton(ctx, barSpec, true), 'kh-art-down');

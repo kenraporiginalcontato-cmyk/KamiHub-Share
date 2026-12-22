@@ -1,11 +1,11 @@
-import { blake3Hex } from './blake3-lite.js?v=190';
-import { decodeClimate } from './climates.js?v=190';
-import { validBoxGrid } from './kamibox-art.js?v=190';
-import { normalizeSettings } from './pad-calibration.js?v=190';
-import { PRESETS, loadProfiles } from './pad-layout.js?v=190';
-import { normalizePhysicalMap, normalizeVirtualPadMap } from './pad-mapping.js?v=190';
-import { AVATAR_CATALOG } from './profile-avatar.js?v=190';
-import { validStudio } from './social-profile.js?v=190';
+import { blake3Hex } from './blake3-lite.js?v=191';
+import { decodeClimate } from './climates.js?v=191';
+import { validBoxGrid } from './kamibox-art.js?v=191';
+import { normalizeSettings } from './pad-calibration.js?v=191';
+import { PRESETS, loadProfiles } from './pad-layout.js?v=191';
+import { normalizePhysicalMap, normalizeVirtualPadMap } from './pad-mapping.js?v=191';
+import { AVATAR_CATALOG } from './profile-avatar.js?v=191';
+import { validStudio } from './social-profile.js?v=191';
 
 const record = value => !!value && Object.getPrototypeOf(value) === Object.prototype;
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length &&
@@ -26,7 +26,14 @@ function matches(value, model) {
 
 function validTouch(touch) {
   if (!exact(touch, ['active', 'profiles']) || !record(touch.profiles) ||
-      Object.keys(touch.profiles).length > 16 || !matches(touch, loadProfiles(touch))) return false;
+      Object.keys(touch.profiles).length > Object.keys(PRESETS).length + 12) return false;
+  const model=loadProfiles(touch);
+  // Older exports predate these built-in profiles. Only allow omissions for
+  // newly introduced presets, never unvalidated controls or custom keys.
+  for(const key of ['gc','wii','wiimote','nunchuk','nds']) {
+    if (!Object.hasOwn(touch.profiles,key) && touch.active!==key) delete model.profiles[key];
+  }
+  if (!matches(touch,model)) return false;
   const names = Object.values(touch.profiles).map(p => p.name.toLowerCase());
   return names.every(safe) && new Set(names).size === names.length;
 }

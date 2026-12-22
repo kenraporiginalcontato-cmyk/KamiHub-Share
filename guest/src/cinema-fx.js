@@ -1,5 +1,5 @@
 // O vídeo e suas trilhas continuam intactos. As coordenadas na rede são da fonte, antes do crop.
-import { renderWorld } from './kami_world_assets.js?v=190';
+import { renderWorld } from './kami_world_assets.js?v=191';
 
 const filters = ['clean', 'crt', 'film'];
 const filterNames = ['Limpo', 'CRT', '35 mm'];

@@ -1,9 +1,9 @@
-import { createStageMediaStage } from './stage-media-stage.js?v=190';
-import { bindStageMediaInput } from './stage-media-input.js?v=190';
-import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=190';
-import { saveStageMedia } from './stage-media-library.js?v=190';
-import { createDigitalBoardPane, getBoardSpec, rememberBoardSpec } from './stage-digital-board.js?v=190';
-import { normalizeStageFrame } from './stage-media-frames.js?v=190';
+import { createStageMediaStage } from './stage-media-stage.js?v=191';
+import { bindStageMediaInput } from './stage-media-input.js?v=191';
+import { prepareStageMedia, warmStagePrint } from './stage-media-codec.js?v=191';
+import { saveStageMedia } from './stage-media-library.js?v=191';
+import { createDigitalBoardPane, getBoardSpec, rememberBoardSpec } from './stage-digital-board.js?v=191';
+import { normalizeStageFrame } from './stage-media-frames.js?v=191';
 
 // Uma sessão por malha. A autoridade, o cache e o transporte vivem no
 // controlador; nenhuma URL do navegador é usada como identidade no protocolo.

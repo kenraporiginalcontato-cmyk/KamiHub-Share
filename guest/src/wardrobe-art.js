@@ -1,8 +1,8 @@
 // Moldes autorais do ateliê. Composição local em pixels, sem download por peça.
-import { catalog } from '../assets/wardrobe/catalog.js?v=190';
-import { colors, patterns } from '../assets/wardrobe/patterns.js?v=190';
-import { renderWorld, validateWorld } from './kami_world_assets.js?v=190';
-import { validatePlushie, renderPlushie } from './kami_plushie_forge.js?v=190';
+import { catalog } from '../assets/wardrobe/catalog.js?v=191';
+import { colors, patterns } from '../assets/wardrobe/patterns.js?v=191';
+import { renderWorld, validateWorld } from './kami_world_assets.js?v=191';
+import { validatePlushie, renderPlushie } from './kami_plushie_forge.js?v=191';
 
 const items = new Map(catalog.map(item => [item.id, Object.freeze(item)]));
 export const WEARABLES = Object.freeze(catalog.filter(item => item.slot !== 'plush'));

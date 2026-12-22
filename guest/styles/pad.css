@@ -701,3 +701,5 @@
   pointer-events: none;
   background: transparent;
 }
+/* A área offline é transparente. As janelas abertas precisam receber o toque. */
+.pad-offline-stage > dialog[open] { pointer-events: auto; }
