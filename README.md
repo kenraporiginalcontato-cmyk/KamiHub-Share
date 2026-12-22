@@ -1,4 +1,4 @@
-﻿# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
+# 🎮 KamiHub — Jogar Junto & Assistir Filmes com Amigos
 
 ## [Baixar KamiHub-Instalador.exe para Windows](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Instalador.exe)
 
@@ -18,9 +18,11 @@ Para levar seu perfil para o app, abra **Perfil → Exportar backup do perfil** 
 Confira o tamanho e o SHA-256 do APK em [ANDROID-VERSION.json](./ANDROID-VERSION.json).
 <!-- /kamihub-android -->
 
-## Novidades da v1.8.0
+## Novidades da v1.9.0
 
-Nova **Biblioteca Visual 16-Bit & PSXVV**: importe pastas de jogos (PS2, PS1, PS3, PSP, GBA, SNES, N64, GC/Wii, NDS, 3DS), baixe **capas e screenshots automaticamente por Serial (SLUS/SCES/BLUS) e título**, vincule sua pasta de **BIOS locais** uma única vez para todas as campanhas e use **Jogar e Transmitir** em 1 clique.
+Abra **Biblioteca → KamiPlay** para configurar o controle de cada console, o vídeo e o áudio. Escolha um jogo e clique no botão desenhado ou siga o mapeamento guiado. Use **Jogar e Transmitir** e autorize o Controle 2 para jogar com um amigo em títulos com multiplayer local.
+
+O host usa núcleos Libretro locais. Confira os instalados em **KamiPlay → Consoles** e veja o [guia de instalação dos componentes](https://github.com/kenraporiginalcontato-cmyk/KamiHub/blob/main/docs/kamihub-desktop/KamiPlay.md). Os jogos, as BIOS e as DLLs dos emuladores ficam no PC do host e não acompanham o instalador. O convidado só precisa da transmissão.
 
 Na primeira abertura, veja as novidades ilustradas. Para consultar uma imagem ou uma dica depois, abra **Sistema → Ver Novidades da Versão**. Escolha um assunto e clique na imagem para ampliar.
 
@@ -30,7 +32,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.8.0`** · 19.8 MB · 2026-12-21 19:15 UTC
+**Versão `v1.9.0`** · 20.2 MB · 2026-12-22 17:44 UTC
 
 ### Áudio e microfone
 
@@ -66,7 +68,7 @@ Em **Sistema → Calibrar meu controle → Automático**, solte os analógicos, 
 
 Em **Prévia**, confira a janela ou tela antes de transmitir. O modo compatível continua disponível. Para criar uma tela extra é preciso ter o driver SudoVDA compatível. A campainha e a aprovação pelo mini-overlay são opcionais.
 
-Na **Biblioteca**, o host escolhe seu PSXVV.exe ou pcsx2-qt.exe e adiciona jogos locais. Emuladores, jogos e BIOS são fornecidos pelo host. Para continuar em outro PC, salve dentro do jogo, feche o emulador e exporte o progresso. O novo host importa o arquivo .kamisave na mesma versão do jogo. Os cartões padrão do PS2 são transferidos por inteiro.
+Na **Biblioteca**, adicione jogos locais ou uma pasta e vincule suas BIOS. A Biblioteca procura capas e screenshots. As campanhas separam os saves. Use a mesma edição do jogo ao transferir uma campanha. Os cartões padrão do PS2 são transferidos por inteiro.
 
 Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O botão **Copiar link do teste de tela** dá acesso ao marcador para filmar as duas telas e ao teste local de GPU no navegador deste PC.
 
@@ -76,7 +78,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 23.1 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 23.6 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

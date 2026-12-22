@@ -3,15 +3,15 @@ import {
   NEUTRAL_GAMEPAD_STATE as neutral, defaultKeyMap, keyLabel, isValidVirtualPadCode,
   normalizeVirtualPadMap, normalizePhysicalMap, computeGamepadStateFromActions,
   remapPhysicalPad, sanitizeGamepadState, pressedPadActions, isNeutralGamepadState,
-} from './pad-mapping.js?v=180';
+} from './pad-mapping.js?v=190';
 import {
   autoCalibration, controls, SURGICAL_CONTROLS, normalizeSettings, tunePad, webPadKey,
   suggestDriftCalibration, drawStickCalibrationPreview,
-} from './pad-calibration.js?v=180';
-import { padArt } from './pad-art.js?v=180';
-import { PRESETS } from './pad-layout.js?v=180';
-import { mountGamepadHealthPanel } from './gamepad-health.js?v=180';
-import { createGamepadMouseSimulator } from './gamepad-mouse.js?v=180';
+} from './pad-calibration.js?v=190';
+import { padArt } from './pad-art.js?v=190';
+import { PRESETS } from './pad-layout.js?v=190';
+import { mountGamepadHealthPanel } from './gamepad-health.js?v=190';
+import { createGamepadMouseSimulator } from './gamepad-mouse.js?v=190';
 
 const STORE_KEY = 'kamihub.guest.devices.v1';
 const STANDARD = ['a','b','x','y','lb','rb',null,null,'back','start','l3','r3',
@@ -1032,6 +1032,7 @@ export function createPadDevices(container, {
     }
   }
 
+  let healthUpdated = 0;
   function scan(now) {
     frame = null;
     if (!polling()) return;
@@ -1072,7 +1073,11 @@ export function createPadDevices(container, {
       const gMap = pad.mapping === 'standard' ? null : genericMaps.get(pad.id) || null;
       const raw = readBrowserPad(pad, gMap);
       lastRawPad = raw;
-      healthPanel.recordSample(raw, now);
+      healthPanel.monitor.recordSample(raw, now);
+      if (active && now-healthUpdated >= 160) {
+        healthPanel.update();
+        healthUpdated=now;
+      }
       if (running) measure(raw, now);
       else if (driftRun) measureDrift(raw, now);
       const tuned = tunePad(raw, selected, settings);

@@ -1,24 +1,24 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=180';
-import { applyKamiDelta } from './kami-stream.js?v=180';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=190';
+import { applyKamiDelta } from './kami-stream.js?v=190';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=180';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=180';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=190';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=190';
 import {
   checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad, sendNativeInput,
-} from './native-media.js?v=180';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=180';
-import { receiveSocial } from './social-wire.js?v=180';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=180';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=180';
+} from './native-media.js?v=190';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=190';
+import { receiveSocial } from './social-wire.js?v=190';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=190';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=190';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=180';
+} from './mqtt-wss.js?v=190';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,11 +36,11 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=180';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=190';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=180';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=180';
-import { StageMediaControl } from './stage-media-control.js?v=180';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=190';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=190';
+import { StageMediaControl } from './stage-media-control.js?v=190';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;

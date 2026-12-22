@@ -3,16 +3,16 @@
 import {
   clampStageMediaBounds, mapClientPointToStageMediaNorm, normalizeStageRotation,
   rotatedStageMediaBox, stageMediaRect, STAGE_TTLS, STICKERS,
-} from './stage-media-overlay.js?v=180';
-import { getStageStickers } from './stage-media-tray.js?v=180';
-import { drawDigitalBoardMarqueeFrame, getBoardSpec } from './stage-digital-board.js?v=180';
-import { STAGE_FRAMES, STAGE_FRAME_META, nextStageFrame, normalizeStageFrame } from './stage-media-frames.js?v=180';
-import { computeTimerState, drawStageTimerFrame, resetTimerWidget, toggleTimerWidget } from './stage-timer.js?v=180';
-import { computeRngState, drawStageRngFrame, respinRngWidget } from './stage-dice-wheel.js?v=180';
+} from './stage-media-overlay.js?v=190';
+import { getStageStickers } from './stage-media-tray.js?v=190';
+import { drawDigitalBoardMarqueeFrame, getBoardSpec } from './stage-digital-board.js?v=190';
+import { STAGE_FRAMES, STAGE_FRAME_META, nextStageFrame, normalizeStageFrame } from './stage-media-frames.js?v=190';
+import { computeTimerState, drawStageTimerFrame, resetTimerWidget, toggleTimerWidget } from './stage-timer.js?v=190';
+import { computeRngState, drawStageRngFrame, respinRngWidget } from './stage-dice-wheel.js?v=190';
 import {
   STAGE_PHYSICS_META, createPhysicsState, drawCornerConfetti, evaluateStagePhysics,
   nextStagePhysicsMode, normalizeStagePhysics,
-} from './stage-media-physics.js?v=180';
+} from './stage-media-physics.js?v=190';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;

@@ -15,7 +15,7 @@ import {
   DEFAULT_PIN_ITERATIONS,
   derivePersonalPinHash,
   computePersonalProof,
-} from './blake3-lite.js?v=180';
+} from './blake3-lite.js?v=190';
 import {
   CODE_TO_SCANCODE,
   REMOTE_SHORTCUTS,
@@ -27,8 +27,8 @@ import {
   advanceTrackpadCursor,
   computeZoomAutoPan,
   computeTextDiffForIme,
-} from './remote-desk-input.js?v=180';
-import { createPersonalToolsModal } from './second-monitor.js?v=180';
+} from './remote-desk-input.js?v=190';
+import { createPersonalToolsModal } from './second-monitor.js?v=190';
 
 const MODE_KEY = 'kh.remoteDesk.mode';
 const SENS_KEY = 'kh.remoteDesk.sens';

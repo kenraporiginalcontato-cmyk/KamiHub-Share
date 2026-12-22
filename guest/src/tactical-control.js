@@ -1,6 +1,6 @@
 // O apontador é social. Só usa o control original da sala, nunca o HID ou
 // o canal homônimo de soltura do transporte de vídeo nativo.
-import { MAX_TACTICAL_TEXT_LEN } from './tactical-overlay.js?v=180';
+import { MAX_TACTICAL_TEXT_LEN } from './tactical-overlay.js?v=190';
 
 import {
   LASER_HEX,
@@ -14,7 +14,7 @@ import {
   rainbowHexAt,
   resolveTacticalHex,
   validTip,
-} from './laser-art.js?v=180';
+} from './laser-art.js?v=190';
 
 export {
   RAINBOW_COLOR,
