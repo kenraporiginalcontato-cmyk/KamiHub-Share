@@ -3,7 +3,7 @@
 // Segure Select (Back) + L1 (LB) por 350 ms para alternar entre Controle de Jogo e Mouse.
 // Zero dependências de DOM: 100% testável em Node --test e no navegador.
 
-import { GAMEPAD_BUTTONS } from './pad-mapping.js?v=192';
+import { GAMEPAD_BUTTONS } from './pad-mapping.js?v=193';
 
 export const GAMEPAD_MOUSE_DEFAULTS = Object.freeze({
   speed: 18,

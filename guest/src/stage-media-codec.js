@@ -389,13 +389,16 @@ async function inspect(input, {maxBytes = MAX_BYTES, signal} = {}, sending) {
     check(input instanceof Blob && input.size > 0, 'Escolha um arquivo de imagem ou vídeo.');
     check(Number.isSafeInteger(maxBytes) && maxBytes > 0, 'O limite de mídia da sala é inválido.');
     const limit = Math.min(MAX_BYTES, maxBytes);
-    checkSize(input.size, limit);
+    // A local PNG can be larger than its on-wire budget before optimization.
+    // Retain the worker's input ceiling and check the actual bytes again below.
+    const localPrint = sending && input.type === 'image/png' && input.size <= 64 * MB;
+    if (!localPrint) checkSize(input.size, limit);
     // Evita carregar vídeos grandes (até 1 GB) em RAM só para checar assinatura.
     const bytes = input.size <= STREAM_VIDEO_THRESHOLD ? await bounded(input.arrayBuffer(), signal) : null;
     const mime = sniffStageMedia(bytes ?? await bounded(input.slice(0, 64).arrayBuffer(), signal));
     check(mime && mime !== 'image/bmp', 'Formato inválido. Use PNG, JPEG, GIF, WebP, MP4 ou WebM.');
     const video = mime.startsWith('video/');
-    if (video) checkSize(input.size, limit);
+    if (mime !== 'image/png') checkSize(input.size, limit);
     if (mime === 'image/gif') checkSize(input.size, Math.min(limit, MAX_GIF_BYTES));
     const blob = input.type === mime ? input : input.slice(0, input.size, mime);
     if (video) {

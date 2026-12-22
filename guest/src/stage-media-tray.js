@@ -1,4 +1,4 @@
-import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=192';
+import { STICKERS, STAGE_TTLS } from './stage-media-overlay.js?v=193';
 
 const stickerUrl = file => new URL(`../assets/stickers/${file}`, import.meta.url).href;
 let catalog;
@@ -6,7 +6,7 @@ let catalog;
 // O mesmo catálogo alimenta a gaveta e os cartões no palco. Nenhum nome de
 // arquivo vem da sala. Um erro de leitura permite nova tentativa ao reabrir.
 export function getStageStickers() {
-  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=192', import.meta.url))
+  catalog ??= fetch(new URL('../assets/stickers/manifest.json?v=193', import.meta.url))
     .then(response => response.json())
     .then(({stickers}) => STICKERS.map(id => {
       const entry = stickers.find(s => s.id === id);
@@ -21,14 +21,14 @@ export function getStageStickers() {
   return catalog;
 }
 
-import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=192';
-import { MAX_BYTES } from './stage-media-wire.js?v=192';
-import { createDigitalBoardPane } from './stage-digital-board.js?v=192';
-import { createStickerCreatorPane } from './sticker-creator.js?v=192';
-import { STAGE_FRAMES, STAGE_FRAME_META, normalizeStageFrame } from './stage-media-frames.js?v=192';
-import { createStageTimerPane } from './stage-timer.js?v=192';
-import { createStageDiceWheelPane } from './stage-dice-wheel.js?v=192';
-import { createStickerMashupPane } from './sticker-mashup.js?v=192';
+import { listStageMedia, removeStageMedia, saveStageMedia } from './stage-media-library.js?v=193';
+import { MAX_BYTES } from './stage-media-wire.js?v=193';
+import { createDigitalBoardPane } from './stage-digital-board.js?v=193';
+import { createStickerCreatorPane } from './sticker-creator.js?v=193';
+import { STAGE_FRAMES, STAGE_FRAME_META, normalizeStageFrame } from './stage-media-frames.js?v=193';
+import { createStageTimerPane } from './stage-timer.js?v=193';
+import { createStageDiceWheelPane } from './stage-dice-wheel.js?v=193';
+import { createStickerMashupPane } from './sticker-mashup.js?v=193';
 
 const tabs = [
   ['pack', '16-Bit Kami'],
@@ -449,7 +449,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
           },
           onSaveSticker: async ({ blob, title }) => {
             try {
-              const { sha256Hex } = await import('./stage-media-wire.js?v=192');
+              const { sha256Hex } = await import('./stage-media-wire.js?v=193');
               const sha256 = await sha256Hex(blob);
               await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Fusão 16-bit');
             } catch {
@@ -531,7 +531,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onSave: async ({ blob, spec, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=192');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=193');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Painel Digital');
           } catch {
@@ -553,7 +553,7 @@ export function createStageMediaTray({parent, onPick, onPaste, onNotice, onToggl
         },
         onSave: async ({ blob, title }) => {
           try {
-            const { sha256Hex } = await import('./stage-media-wire.js?v=192');
+            const { sha256Hex } = await import('./stage-media-wire.js?v=193');
             const sha256 = await sha256Hex(blob);
             await save({ sourceKind: 'blob', sha256, mime: 'image/png', author: 'Você', rot: 0, flipX: false }, blob, title || 'Figurinha 16-bit');
           } catch {

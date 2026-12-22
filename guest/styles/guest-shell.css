@@ -59,12 +59,17 @@ html body #guest-join-view .guest-join-card {
   .guest-join-card .guest-e2e-pill { font-size: 14px; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 540px) {
   .guest-topbar .guest-brand.is-compact { display: none; }
+  .guest-topbar .guest-friends-label { display: none; }
+  .guest-topbar .guest-route-badge { flex-shrink: 0; }
+  .guest-topbar .guest-topbar-left { flex-shrink: 0; }
   .guest-topbar .guest-topbar-right .guest-btn { padding-inline: 4px; }
 }
-@media (max-width: 345px) {
+@media (max-width: 410px) {
+  .guest-topbar .guest-kh02-badge { display: none; }
+  .guest-topbar .guest-topbar-right { gap: 2px; }
+  .guest-topbar .guest-topbar-right .guest-btn { min-width: 34px; padding-inline: 3px; }
   .guest-topbar .guest-code-badge { letter-spacing: 0; }
   .guest-topbar .guest-pill { padding-inline: 3px; }
-  .guest-topbar .guest-kh02-badge { font: 14px/1 var(--fonte-texto); }
 }

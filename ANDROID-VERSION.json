@@ -1,16 +1,17 @@
 {
-  "version": "1.5.0",
-  "versionCode": 10902,
+  "version": "1.5.1",
+  "versionCode": 10903,
   "minAndroidSdk": 26,
-  "sourceCommit": "852446461cfd226351b7b62f24ae841950943771",
-  "updatedUtc": "2026-12-22T19:20:04Z",
+  "sourceCommit": "3411d886682c54e80964a3dbb786e178430f5882",
+  "updatedUtc": "2026-12-22T21:03:57Z",
   "apk": {
     "name": "KamiHub-Android.apk",
     "bytes": 3334232,
-    "sha256": "32ABB9EB444FABA9BEE4A8CEBE1316716A1767B3869CE15D3792900EBDB2D3D7"
+    "sha256": "9F8BB23C38E207E3E1701C543919BDF2C6071202FCB2D80CFB7071134B57D0B8"
   },
   "changelog": [
-    "Abra Câmera para ajustar o zoom e experimentar oito filtros novos. A imagem fica mais leve durante o jogo. A conexão com o vídeo nativo agora descarta rotas incompatíveis sem interromper as demais.",
-    "Sem transmissão, as câmeras ocupam o palco. Toque em uma miniatura para ampliá-la ou use Grade. Quando o jogo começar, o vídeo volta ao centro. Arrastar pela interface também deixou de selecionar os títulos e botões."
+    "No PC, abra Biblioteca → KamiPlay → Vídeo e escolha Resposta rápida, Equilibrado ou Imagem suave. O host pode ajustar a leitura dos controles de P1 e P2, inclusive quando o amigo joga pelo Android ou pelo Link Web.",
+    "Em Áudio, ajuste volume, canais, balanço e buffer. Teste os lados esquerdo e direito no PC. As preferências de vídeo e áudio valem na próxima partida e preservam o mapeamento dos controles.",
+    "A Biblioteca avisa se faltar um núcleo. No PC, o clique direito não abre mais o menu do navegador. No Android e Link Web, a rota cabe em telas estreitas. Nos três clientes, o palco pode reduzir PNGs grandes antes do envio."
   ]
 }
