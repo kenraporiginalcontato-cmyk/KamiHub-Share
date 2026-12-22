@@ -1,4 +1,4 @@
-import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=191';
+import { isNeutralGamepadState, NEUTRAL_GAMEPAD_STATE, sanitizeGamepadState, statesEqual } from './pad-mapping.js?v=192';
 
 // Os canais desta conexão terminam no daemon. A ACL recebida da sala só habilita
 // a interface. O epoch aceito no fio vem exclusivamente do control nativo.
@@ -271,6 +271,43 @@ function receiveNativeControl(mesh, peer, data) {
   }
 }
 const validIce = s => typeof s === 'string' && s.length <= 1024 && /^candidate:[^\r\n\0]+$/.test(s);
+// Ao negociar com o Desktop, basta uma rota ilegível para perder todas as
+// rotas do convidado. Filtrar na ponte, inclusive para APKs e hosts antigos.
+// O navegador continua usando a descrição local original, sem alterar o codec.
+function numericAddress(value) {
+  if (!value || !/^[0-9a-f:.]+$/i.test(value)) return false;
+  if (!value.includes(':')) return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) &&
+    value.split('.').every(part => +part <= 255 && String(+part) === part);
+  try { return new URL('http://[' + value + ']/').hostname.startsWith('['); }
+  catch { return false; }
+}
+
+export function nativeRoute(line) {
+  if (!validIce(line)) return null;
+  const fields = line.trim().split(/\s+/);
+  const [foundation, component, proto, priority, address, port, typ, kind] = fields;
+  if (foundation.length <= 10 || component !== '1' || proto?.toLowerCase() !== 'udp' ||
+      !/^\d{1,10}$/.test(priority) || +priority > 0xffffffff || !numericAddress(address) ||
+      !/^\d{1,5}$/.test(port) || !+port || +port > 65535 || typ !== 'typ' ||
+      !['host','srflx','prflx','relay'].includes(kind)) return null;
+  // raddr/rport são metadados. Um endereço mascarado não invalida a rota pública.
+  const parts = fields.slice(0, 8);
+  for (let i = 8; i + 1 < fields.length; i += 2) {
+    const [key, value] = [fields[i], fields[i+1]];
+    if (key === 'raddr' && !numericAddress(value)) continue;
+    if (key === 'rport' && (!/^\d{1,5}$/.test(value) || +value > 65535)) continue;
+    if (key !== 'tcptype') parts.push(key, value);
+  }
+  return parts.join(' ');
+}
+
+export function nativeAnswer(sdp) {
+  return sdp.replace(/^a=(candidate:[^\r\n]*)(\r?\n|$)/gm, (_, line, eol) => {
+    const route = nativeRoute(line);
+    return route ? 'a=' + route + eol : '';
+  });
+}
+
 const validSdp = s => typeof s === 'string' && s.length <= 60000 &&
   s.startsWith('v=0') && /^m=video /m.test(s) && /^m=audio /m.test(s) &&
   !s.includes('\0') && new TextEncoder().encode(JSON.stringify(s)).length <= 64000;
@@ -347,9 +384,11 @@ async function acceptOffer(mesh, peer, msg, tuneOpus) {
     };
     if (usesNativeHid(peer)) mesh._refreshPadGrant?.();
     pc.onicecandidate = ({ candidate }) => {
-      if (!current() || !validIce(candidate?.candidate)) return;
-      if (rx.answered) send('ice', { candidate: candidate.candidate });
-      else if (rx.local.length < 64) rx.local.push(candidate.candidate);
+      if (!current()) return;
+      const route = nativeRoute(candidate?.candidate);
+      if (!route) return;
+      if (rx.answered) send('ice', { candidate: route });
+      else if (rx.local.length < 64) rx.local.push(route);
     };
     pc.ontrack = ev => {
       if (!current() || rx.tracks.some(t => t.track.kind === ev.track.kind) ||
@@ -386,9 +425,16 @@ async function acceptOffer(mesh, peer, msg, tuneOpus) {
     for (const candidate of rx.remote.splice(0)) pc.addIceCandidate(candidate).catch(() => {});
     const answer = await pc.createAnswer();
     if (!current()) return;
-    await pc.setLocalDescription({ type: 'answer', sdp: tuneOpus(answer.sdp) });
+    const tuned = tuneOpus(answer.sdp);
+    try {
+      await pc.setLocalDescription({ type: 'answer', sdp: tuned });
+    } catch (error) {
+      // Algumas versões do WebView recusam ajustes nas opções do Opus.
+      if (!current() || tuned === answer.sdp || pc.signalingState !== 'have-remote-offer') throw error;
+      await pc.setLocalDescription(answer);
+    }
     if (!current()) return;
-    if (!send('answer', { sdp: pc.localDescription.sdp })) return retry();
+    if (!send('answer', { sdp: nativeAnswer(pc.localDescription.sdp) })) return retry();
     rx.answered = true;
     for (const candidate of rx.local.splice(0)) send('ice', { candidate });
   } catch {
@@ -418,8 +464,10 @@ export function receiveNativeMedia(mesh, peer, msg, tuneOpus) {
     }
     return;
   }
-  if ((msg.op === 'answer' && validSdp(msg.sdp)) ||
-      (msg.op === 'ice' && validIce(msg.candidate)) || msg.op === 'retry') {
-    mesh.nativeRtc?.reply(peer, msg);
-  }
+  if (msg.op === 'answer' && validSdp(msg.sdp)) {
+    mesh.nativeRtc?.reply(peer, { ...msg, sdp: nativeAnswer(msg.sdp) });
+  } else if (msg.op === 'ice') {
+    const candidate = nativeRoute(msg.candidate);
+    if (candidate) mesh.nativeRtc?.reply(peer, { ...msg, candidate });
+  } else if (msg.op === 'retry') mesh.nativeRtc?.reply(peer, msg);
 }

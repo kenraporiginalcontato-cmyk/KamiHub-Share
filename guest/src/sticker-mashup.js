@@ -2,7 +2,7 @@
 // Permite compor Camada 1 (Base) + Camada 2 (Por cima arrastável) com escala, giro, espelho,
 // remoção de fundo branco/cantos e pixelização 16-bit instantânea.
 
-import { pixelizeImageData } from './sticker-creator.js?v=191';
+import { pixelizeImageData } from './sticker-creator.js?v=192';
 
 export const MASHUP_DEFAULT_SIZE = 256;
 

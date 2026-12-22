@@ -1,19 +1,20 @@
-import { createAvatarElement } from './profile-avatar.js?v=191';
-import { finishBox } from './kami-wallet.js?v=191';
-import { sendSocial } from './social-wire.js?v=191';
-import { mountCinemaFx } from './cinema-fx.js?v=191';
-import { mountBingo } from './session-bingo.js?v=191';
-import { mountStudio } from './studio-room.js?v=191';
-import { mountKamiBoxController } from './kamibox-controller.js?v=191';
-import { mountKamiVoice } from './kami-voice.js?v=191';
-import { mountParty } from './party-room.js?v=191';
-import { getStudioStamp } from './gacha-cosmetics.js?v=191';
-import { mountRouteRadar } from './route-radar.js?v=191';
-import { mountPetSocial } from './pet-social.js?v=191';
-import { mountPetRace } from './pet-race.js?v=191';
-import { mountTierList } from './tier-list.js?v=191';
-import { mountKamiCam } from './kami-cam.js?v=191';
-import { mountMiniArcade } from './mini-arcade.js?v=191';
+import { createAvatarElement } from './profile-avatar.js?v=192';
+import { finishBox } from './kami-wallet.js?v=192';
+import { cameraDedicated } from './cam-wire.js?v=192';
+import { sendSocial } from './social-wire.js?v=192';
+import { mountCinemaFx } from './cinema-fx.js?v=192';
+import { mountBingo } from './session-bingo.js?v=192';
+import { mountStudio } from './studio-room.js?v=192';
+import { mountKamiBoxController } from './kamibox-controller.js?v=192';
+import { mountKamiVoice } from './kami-voice.js?v=192';
+import { mountParty } from './party-room.js?v=192';
+import { getStudioStamp } from './gacha-cosmetics.js?v=192';
+import { mountRouteRadar } from './route-radar.js?v=192';
+import { mountPetSocial } from './pet-social.js?v=192';
+import { mountPetRace } from './pet-race.js?v=192';
+import { mountTierList } from './tier-list.js?v=192';
+import { mountKamiCam } from './kami-cam.js?v=192';
+import { mountMiniArcade } from './mini-arcade.js?v=192';
 
 const modules = { cinema: mountCinemaFx, bingo: mountBingo };
 
@@ -184,11 +185,33 @@ export function mountSocialRoom(config) {
     send: (payload, id) => live() && sendSocial(client, 'tierlist', payload, id),
   });
   instances.set('tierlist', tierList);
+  const quickCamera = document.getElementById('cam-quick-open');
   const kamiCam = mountKamiCam({
     ...ctx,
+    camStageBusy: () => config.stage.classList.contains('live-open') || config.camStageBusy?.(),
+    camDedicated: ids => cameraDedicated(client, ids, ctx.videoActive?.() || ctx.isEco?.()),
     send: (payload, id) => live() && sendSocial(client, 'kamicam', payload, id),
   });
   instances.set('kamicam', kamiCam);
+  if (quickCamera) {
+    quickCamera.hidden = false;
+    quickCamera.dataset.live = 'false';
+    quickCamera.addEventListener('click', () => {
+      if (!live()) return;
+      config.closeDrawer?.();
+      kamiCam.open();
+    }, { signal });
+  }
+  // O palco interativo e o controle touch alteram a classe sem mudar o vídeo.
+  let stageFlags = '';
+  const watchStage = new MutationObserver(() => {
+    const next = ['live-open', 'pad-playing'].map(name => config.stage.classList.contains(name)).join();
+    if (live() && stageFlags !== next) {
+      stageFlags = next;
+      kamiCam.refresh();
+    }
+  });
+  watchStage.observe(config.stage, { attributeFilter: ['class'] });
   const miniArcade = mountMiniArcade({
     ...ctx,
     send: (payload, id) => live() && sendSocial(client, 'miniarcade', payload, id),
@@ -271,6 +294,11 @@ export function mountSocialRoom(config) {
       if (signal.aborted) return;
       abort.abort();
       observer.disconnect();
+      watchStage.disconnect();
+      if (quickCamera) {
+        quickCamera.hidden = true;
+        delete quickCamera.dataset.live;
+      }
       box.destroy();
       instances.delete('kamibox');
       party.destroy();

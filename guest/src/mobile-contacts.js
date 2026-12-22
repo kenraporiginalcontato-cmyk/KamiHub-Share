@@ -8,7 +8,7 @@ import {
   readAppearOffline,
   writeAppearOffline,
   formatPresenceStatus,
-} from './friends-presence.js?v=191';
+} from './friends-presence.js?v=192';
 
 export const SAVED_ROOMS_KEY = 'kh.guest.savedRooms.1';
 export const LEGACY_ROOMS_KEY = 'kh.phone.rooms.1';

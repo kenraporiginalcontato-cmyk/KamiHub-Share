@@ -1,10 +1,11 @@
 // Somente efeitos e atividades da sala. Nunca entrega pacotes de entrada, permissões ou comandos do SO.
-import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=191';
-import { validPetSocialPacket } from './pet-social.js?v=191';
-import { validPetRacePacket } from './pet-race.js?v=191';
-import { validTierListPacket } from './tier-list.js?v=191';
-import { validKamiCamPacket } from './kami-cam.js?v=191';
-import { validMiniArcadePacket } from './mini-arcade.js?v=191';
+import { kamiBoxCommand, kamiBoxPrivate, validKamiBoxPacket } from './kamibox-protocol.js?v=192';
+import { validPetSocialPacket } from './pet-social.js?v=192';
+import { validPetRacePacket } from './pet-race.js?v=192';
+import { validTierListPacket } from './tier-list.js?v=192';
+import { sendCamera } from './cam-wire.js?v=192';
+import { validKamiCamPacket } from './kami-cam.js?v=192';
+import { validMiniArcadePacket } from './mini-arcade.js?v=192';
 
 const limits = new Map([
   ['cinema', [768, 5, 2]], ['bingo', [4096, 22, 12]],
@@ -65,7 +66,7 @@ export function validKamiVoicePacket(p) {
     voiceClock(p.start) && voiceClock(p.sent) && p.start - p.sent <= 300 && p.sent - p.start < p.durationMs;
 }
 function valid({topic,payload}) {
-  const cap=limits.get(topic)?.[0];
+  const cap = limits.get(topic)?.[0];
   if (!cap || !plainObject(payload)) return false;
   try {
     const data = JSON.stringify(payload);
@@ -97,7 +98,12 @@ export function sendSocial(client,topic,payload,peerId) {
   let sent=false;
   for(const p of client.peers.values()) {
     if(peerId != null && p.id!==peerId) continue;
-    if(ready(client,p) && !(p.controlDc.bufferedAmount>65536) && client.sendControlToPeer(p.id,msg)) sent=true;
+    if (!ready(client,p)) continue;
+    if (topic === 'kamicam') {
+      const result = sendCamera(p, msg);
+      if (result !== null) { sent ||= result; continue; }
+    }
+    if(!(p.controlDc.bufferedAmount>65536) && client.sendControlToPeer(p.id,msg)) sent=true;
   }
   return sent;
 }
@@ -109,7 +115,9 @@ async function validateDesktop({topic,payload}) {
   return response.status===204;
 }
 // A fila de validação pertence ao par e ao tópico, sem aguardar no callback do DataChannel.
-export function receiveSocial(client,peer,msg,validate=null) {
+export function receiveSocial(client,peer,msg,validate=null,camChannel=null) {
+  const cameraCurrent = () => !camChannel || (msg.topic === 'kamicam' && peer.camRx === camChannel && camChannel.readyState === 'open');
+  if (!cameraCurrent()) return false;
   if (!ready(client,peer) || !client.roomCode || msg.room!==client.roomCode ||
       msg.type!=='social-1' || !limits.has(msg.topic) || Object.keys(msg).length!==4) return false;
   // Rejeitar fala de outro convidado antes de reservar a fila do validador.
@@ -136,7 +144,7 @@ export function receiveSocial(client,peer,msg,validate=null) {
   flow.tokens--;
   if(!valid(msg)) return false;
   flow.pending++;
-  const current=()=>ready(client,peer)&&peer.controlDc===dc&&client.roomCode===msg.room&&allowed();
+  const current=()=>cameraCurrent()&&ready(client,peer)&&peer.controlDc===dc&&client.roomCode===msg.room&&allowed();
   flow.tail=flow.tail.then(async()=>{
     if(!current() || (validate && !await validate(msg)) || !current()) return false;
     await client.callbacks.onSocial?.(peer,msg.topic,msg.payload);
@@ -144,4 +152,4 @@ export function receiveSocial(client,peer,msg,validate=null) {
   }).catch(()=>false).finally(()=>flow.pending--);
   return flow.tail;
 }
-export const receiveDesktopSocial=(client,peer,msg)=>receiveSocial(client,peer,msg,validateDesktop);
+export const receiveDesktopSocial=(client,peer,msg,camChannel)=>receiveSocial(client,peer,msg,validateDesktop,camChannel);

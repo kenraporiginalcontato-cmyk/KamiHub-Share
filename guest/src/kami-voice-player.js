@@ -1,5 +1,5 @@
 // Diretora da voz da Kami. O relógio da fala é local e independe do desbloqueio do áudio.
-import { renderWorld } from './kami_world_assets.js?v=191';
+import { renderWorld } from './kami_world_assets.js?v=192';
 
 const STEP = 60;
 const EXPRESSIONS = {

@@ -3,7 +3,7 @@
 // ao detectar o jogo/aplicativo ativo compartilhado pelo Host.
 // DOM 100% construído via createElement/textContent (sem injeção de markup).
 
-import { normalizeLabelTheme } from './pad-art.js?v=191';
+import { normalizeLabelTheme } from './pad-art.js?v=192';
 
 export const GAME_AUTO_PROFILE_STORE = 'kamihub.gameAutoProfiles.v1';
 

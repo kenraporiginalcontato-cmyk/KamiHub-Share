@@ -1,16 +1,16 @@
 {
-  "version": "1.9.1",
-  "versionCode": 10901,
+  "version": "1.5.0",
+  "versionCode": 10902,
   "minAndroidSdk": 26,
-  "sourceCommit": "50f8b8c3b89fa3030f49c642b6bb0296cea1b3d7",
-  "updatedUtc": "2026-12-22T18:34:34Z",
+  "sourceCommit": "852446461cfd226351b7b62f24ae841950943771",
+  "updatedUtc": "2026-12-22T19:20:04Z",
   "apk": {
     "name": "KamiHub-Android.apk",
-    "bytes": 3321628,
-    "sha256": "BBDE92235452CAA0C0AE41D68A49A5543E65A00E4DCE7BA9F8ADE45E6E6C7AD6"
+    "bytes": 3334232,
+    "sha256": "32ABB9EB444FABA9BEE4A8CEBE1316716A1767B3869CE15D3792900EBDB2D3D7"
   },
   "changelog": [
-    "No Android, abra Celular → Editar meus controles. Ao entrar na sala, use Controle. Escolha um perfil, toque em um botão e mude o comando ou arraste para reposicionar. Use Testar antes de jogar.",
-    "Desktop, Link Web e Android agora saem na mesma versão. O host mantém os perfis do KamiPlay no PC. Cada convidado pode editar o próprio controle por jogo e console sem alterar o perfil do host."
+    "Abra Câmera para ajustar o zoom e experimentar oito filtros novos. A imagem fica mais leve durante o jogo. A conexão com o vídeo nativo agora descarta rotas incompatíveis sem interromper as demais.",
+    "Sem transmissão, as câmeras ocupam o palco. Toque em uma miniatura para ampliá-la ou use Grade. Quando o jogo começar, o vídeo volta ao centro. Arrastar pela interface também deixou de selecionar os títulos e botões."
   ]
 }

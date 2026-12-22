@@ -1,6 +1,6 @@
-import { WEARABLES, PLUSHIES } from './wardrobe-art.js?v=191';
-import { MACHINES, fridayBonus, validGacha } from './gacha-catalog.js?v=191';
-import { COINS_PER_TOKEN, validWallet } from './kami-wallet.js?v=191';
+import { WEARABLES, PLUSHIES } from './wardrobe-art.js?v=192';
+import { MACHINES, fridayBonus, validGacha } from './gacha-catalog.js?v=192';
+import { COINS_PER_TOKEN, validWallet } from './kami-wallet.js?v=192';
 
 export const PACK_COST=110, PACK_SIZE=5, SPIN_COST=COINS_PER_TOKEN;
 export const PAYOUTS=Object.freeze([10,20,30,50,125]);

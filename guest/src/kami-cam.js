@@ -1,7 +1,9 @@
-// Celular como Microfone / Webcam Reserva Sem Fio (KamiHub v1.5.0).
-// Microfone com VU meter 16-bit, ganho 100%-250% e botão gigante Segure p/ Falar (PTT),
-// mais Webcam PIP 16-bit P2P ultraleve (144x108 WebP ~7 FPS) sem afetar o vídeo principal.
+// Os efeitos viajam na própria imagem, sem exigir novos tipos de mensagem.
+import { mountCamStage } from './kami-cam-stage.js?v=192';
+import { EXTRA_CAM_STYLES, applyExtraEffect } from './kami-cam-effects.js?v=192';
+import { CAM_MAX_CHARS, cameraEncoder, cameraProfile, frameLimit } from './kami-cam-video.js?v=192';
 
+const PIXELATED = new Set(['pixel16', 'gameboy', 'virtualboy', 'crt', 'matrix']);
 export const CAM_STYLE_LIST = Object.freeze([
   Object.freeze(['normal', 'Normal']),
   Object.freeze(['pixel16', '16-bit']),
@@ -17,11 +19,10 @@ export const CAM_STYLE_LIST = Object.freeze([
 ]);
 
 export const CAM_STYLES = Object.freeze(CAM_STYLE_LIST.map(([id]) => id));
-export const MAX_CAM_FRAME_CHARS = 7000;
+export const MAX_CAM_FRAME_CHARS = CAM_MAX_CHARS;
 export const CAM_WIDTH = 144;
 export const CAM_HEIGHT = 108;
 
-const CAM_FRAME_INTERVAL_MS = 142; // ~7 FPS
 const CAM_BUFFERED_CAP = 16384;
 const REMOTE_STALE_MS = 6500;
 const BASE64_BODY_RE = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -71,12 +72,12 @@ export function clampMicGainPct(value) {
   return Math.max(100, Math.min(250, n));
 }
 
-export function validKamiCamPacket(p) {
+export function validKamiCamPacket(p, maxChars = MAX_CAM_FRAME_CHARS) {
   if (!isPlainObject(p) || typeof p.op !== 'string') return false;
   if (p.op === 'off') return exactKeys(p, ['op']);
   if (p.op !== 'frame') return false;
   if (!exactKeys(p, ['op', 'data', 'style', 'mirror'])) return false;
-  if (typeof p.data !== 'string' || p.data.length === 0 || p.data.length > MAX_CAM_FRAME_CHARS) {
+  if (typeof p.data !== 'string' || p.data.length === 0 || p.data.length > frameLimit(maxChars)) {
     return false;
   }
   let prefixLen = 0;
@@ -303,7 +304,7 @@ export function applyPixelFilter(rgba, width, height, style) {
     return rgba;
   }
 
-  return rgba;
+  return applyExtraEffect(rgba, width, height, style);
 }
 
 export function hasChannelHeadroom(client, maxBuffered = CAM_BUFFERED_CAP) {
@@ -314,7 +315,7 @@ export function hasChannelHeadroom(client, maxBuffered = CAM_BUFFERED_CAP) {
   for (const p of peers) {
     if (!p || p.closed || p.interrupted || p.controlDc?.readyState !== 'open') continue;
     openPeers++;
-    if ((p.controlDc.bufferedAmount || 0) < maxBuffered) {
+    if ((p.controlDc.bufferedAmount || 0) < maxBuffered && (p.camTx?.bufferedAmount || 0) < CAM_MAX_CHARS) {
       readyPeerIds.push(p.id);
     }
   }
@@ -345,8 +346,12 @@ export function mountKamiCam(ctx) {
   let camTimer = null;
   let facingMode = 'user';
   let mirror = true;
-  let style = 'pixel16';
-  let showSelfPip = false;
+  let style = 'normal';
+  let camToken = 0;
+  let pending = false;
+  let destroyed = false;
+  let sentFrames = 0;
+  let statsAt = 0;
   let micGainPct = 100;
   let pttHolding = false;
   let pttOpenedMic = false;
@@ -367,15 +372,13 @@ export function mountKamiCam(ctx) {
   let boostSourceTrack = null;
 
   // Quadros recebidos de outros participantes
-  const remoteCams = new Map(); // peerId -> { data, style, mirror, lastAt, card, img, nameEl }
-  const hiddenPeers = new Set();
-  let selfPipCard = null;
+  const remoteCams = new Map();
   let selfPipCanvas = null;
 
   // Botão na toolbar de atividades da sala
   const openBtn = el(ctx.toolbar, 'button', 'kc-toolbar-btn', '🎙️ Mic / Cam Sem Fio');
   openBtn.id = 'kami-cam-open';
-  openBtn.title = 'Usar celular como microfone ou webcam reserva 16-bit';
+  openBtn.title = 'Usar a câmera e o microfone na sala';
 
   // Dialog principal
   const dialog = el(document.body, 'dialog', 'kc-dialog');
@@ -388,7 +391,13 @@ export function mountKamiCam(ctx) {
   const closeBtn = el(header, 'button', 'kc-btn kc-btn-close', '×');
   closeBtn.setAttribute('aria-label', 'Fechar Mic e Cam Sem Fio');
 
+  const tabs = el(dialog, 'div', 'kc-tabs');
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Ajustes da chamada');
+  const cameraTab = el(tabs, 'button', 'kc-btn', 'Câmera');
+  const audioTab = el(tabs, 'button', 'kc-btn', 'Microfone');
   const body = el(dialog, 'div', 'kc-body');
+
 
   // ---------- Seção 1: Microfone Sem Fio ----------
   const micSec = el(body, 'section', 'kc-card');
@@ -419,37 +428,71 @@ export function mountKamiCam(ctx) {
   const pttBtn = el(micSec, 'button', 'kc-ptt-btn', '🎙️ SEGURE PARA FALAR (PTT)');
   pttBtn.id = 'kc-ptt-btn';
 
-  // ---------- Seção 2: Webcam Reserva Sem Fio ----------
-  const camSec = el(body, 'section', 'kc-card');
+  const camSec = el(body, 'section', 'kc-card kc-camera-panel');
   const camHead = el(camSec, 'div', 'kc-card-head');
-  el(camHead, 'h3', 'kc-card-title', '📷 Webcam Reserva 16-Bit');
+  el(camHead, 'h3', 'kc-card-title', 'Câmera da sala');
   const camStats = el(camHead, 'span', 'kc-status-pill', 'Desligada');
-
-  const previewStage = el(camSec, 'div', 'kc-preview-stage');
+  const cameraView = el(camSec, 'div', 'kc-camera-view');
+  const previewStage = el(cameraView, 'div', 'kc-preview-stage');
   const previewCanvas = el(previewStage, 'canvas', 'kc-preview-canvas');
   previewCanvas.width = CAM_WIDTH;
   previewCanvas.height = CAM_HEIGHT;
-  const previewPlaceholder = el(previewStage, 'div', 'kc-preview-off', 'Prévia 16-bit (144×108 P2P)');
-
-  const camPrimaryRow = el(camSec, 'div', 'kc-cam-row');
-  const camToggleBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-gold', '📷 Ligar Câmera');
+  const previewPlaceholder = el(previewStage, 'div', 'kc-preview-off', 'Ao ligar, sua câmera aparece para a sala.');
+  const camPrimaryRow = el(cameraView, 'div', 'kc-cam-row');
+  const camToggleBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-gold', 'Ligar câmera');
   camToggleBtn.id = 'kc-cam-toggle';
-  const flipBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-secondary', '🔄 Frontal');
-  const mirrorBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-secondary', '🪞 Espelhar');
+  const flipBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-secondary', 'Frontal ⇄');
+  flipBtn.id = 'kc-flip';
+  flipBtn.title = 'Alternar entre câmera frontal e traseira';
+  const mirrorBtn = el(camPrimaryRow, 'button', 'kc-btn kc-btn-secondary', 'Espelhar');
   mirrorBtn.setAttribute('aria-pressed', 'true');
+  mirrorBtn.title = 'Espelhar para todos na sala';
+  const settingsKey = 'kamihub.kamicam.v1';
+  let prefs;
+  try { prefs = JSON.parse(localStorage.getItem(settingsKey)); } catch {}
+  const qualityRow = el(camSec, 'label', 'kc-adjust');
+  el(qualityRow, 'span', '', 'Qualidade');
+  const quality = el(qualityRow, 'select', 'kc-quality');
+  quality.id = 'kc-quality';
+  for (const [id, name] of [['auto', 'Automática'], ['detail', 'Detalhe · até 320×240'],
+    ['motion', 'Movimento · até 10 FPS'], ['eco', 'Econômica · 144×108']]) {
+    const option = el(quality, 'option', '', name);
+    option.value = id;
+    if (prefs?.quality === id) option.selected = true;
+  }
+  const zoomRow = el(camSec, 'label', 'kc-adjust');
+  const zoomLabel = el(zoomRow, 'span', '', 'Zoom · 1×');
+  const zoom = el(zoomRow, 'input', 'kc-slider');
+  zoom.type = 'range';
+  zoom.min = '1';
+  zoom.max = '2';
+  zoom.step = '0.1';
+  zoom.value = '1';
+  zoom.oninput = () => { zoomLabel.textContent = 'Zoom · ' + zoom.value.replace('.', ',') + '×'; };
+  function savePrefs() {
+    try { localStorage.setItem(settingsKey, JSON.stringify({ style, quality: quality.value })); } catch {}
+  }
+  quality.onchange = savePrefs;
 
+  const allStyles = [CAM_STYLE_LIST[0], ...EXTRA_CAM_STYLES, ...CAM_STYLE_LIST.slice(1)];
+  if (allStyles.some(([id]) => id === prefs?.style)) style = prefs.style;
+  const styleHead = el(camSec, 'div', 'kc-filter-title');
+  el(styleHead, 'strong', '', 'Filtros');
+  const currentStyle = el(styleHead, 'span', '', '');
   const styleRow = el(camSec, 'div', 'kc-style-row kc-style-grid');
   styleRow.setAttribute('role', 'group');
-  styleRow.setAttribute('aria-label', 'Estilo visual da webcam');
-  styleRow.style.gridTemplateColumns = 'repeat(auto-fill, minmax(92px, 1fr))';
+  styleRow.setAttribute('aria-label', 'Filtro enviado aos amigos');
   const styleButtons = new Map();
-  for (const [id, label] of CAM_STYLE_LIST) {
+  for (const [id, label] of allStyles) {
     const b = el(styleRow, 'button', 'kc-style-btn', label);
     b.dataset.style = id;
+    if (id === style) currentStyle.textContent = label;
     b.setAttribute('aria-pressed', String(id === style));
     b.onclick = () => {
       style = id;
-      for (const [k, btn] of styleButtons) btn.setAttribute('aria-pressed', String(k === style));
+      currentStyle.textContent = label;
+      for (const [key, btn] of styleButtons) btn.setAttribute('aria-pressed', String(key === style));
+      savePrefs();
     };
     styleButtons.set(id, b);
   }
@@ -457,65 +500,40 @@ export function mountKamiCam(ctx) {
   const selfPipLabel = el(camSec, 'label', 'kc-check-row');
   const selfPipCheck = el(selfPipLabel, 'input');
   selfPipCheck.type = 'checkbox';
-  selfPipCheck.checked = false;
-  el(selfPipLabel, 'span', '', 'Mostrar minha prévia flutuante no palco (Auto-PIP)');
-
-  const unhideBtn = el(camSec, 'button', 'kc-btn kc-btn-secondary kc-unhide-btn', '👁️ Mostrar câmeras ocultas');
+  selfPipCheck.checked = true;
+  el(selfPipLabel, 'span', '', 'Mostrar minha câmera no meu palco');
+  const unhideBtn = el(camSec, 'button', 'kc-btn kc-btn-secondary kc-unhide-btn');
   unhideBtn.hidden = true;
+  const footer = el(dialog, 'footer', 'kc-footer');
+  function switchPanel(audio) {
+    endPtt();
+    camSec.hidden = audio;
+    micSec.hidden = !audio;
+    audioTab.setAttribute('aria-pressed', String(audio));
+    cameraTab.setAttribute('aria-pressed', String(!audio));
+    body.scrollTop = 0;
+    footer.textContent = audio ? 'O microfone e a câmera têm controles independentes.' :
+      'A qualidade se adapta durante os jogos. Fechar o painel mantém a câmera ligada.';
+    if (audio && dialog.open) startVuLoop();
+    if (!audio) {
+      cancelAnimationFrame(vuRaf);
+      vuRaf = 0;
+      teardownVuFallback();
+    }
+  }
+  cameraTab.onclick = () => switchPanel(false);
+  audioTab.onclick = () => switchPanel(true);
+  switchPanel(false);
 
-  const footerNote = el(dialog, 'footer', 'kc-footer', 'PIP 16-bit usa ~2–5 KB/quadro e cede prioridade total ao jogo e ao vídeo principal.');
-
-  // ---------- Camada PIP Flutuante e Arrastável sobre ctx.stage ----------
-  const stageHost = ctx.stage || document.body;
-  const pipDock = el(stageHost, 'div', 'kc-pip-dock');
-  pipDock.id = 'kami-cam-dock';
-  pipDock.hidden = true;
-  pipDock.setAttribute('aria-label', 'Webcams 16-bit da sala');
-
-  // Arraste suave do dock PIP dentro dos limites de ctx.stage
-  let dragState = null;
-  pipDock.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.kc-pip-hide')) return;
-    const stageRect = stageHost.getBoundingClientRect();
-    const dockRect = pipDock.getBoundingClientRect();
-    dragState = {
-      pointerId: e.pointerId,
-      offsetX: e.clientX - dockRect.left,
-      offsetY: e.clientY - dockRect.top,
-      stageRect,
-      dockW: dockRect.width,
-      dockH: dockRect.height,
-    };
-    pipDock.classList.add('is-dragging');
-    try {
-      pipDock.setPointerCapture(e.pointerId);
-    } catch { /* fallback sem pointer capture */ }
+  const stageView = mountCamStage(ctx, {
+    stop: () => stopCamera(),
+    openSettings: open,
+    hideSelf() { selfPipCheck.checked = false; ensureSelfPip(); },
   });
-  pipDock.addEventListener('pointermove', (e) => {
-    if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const maxLeft = Math.max(8, dragState.stageRect.width - dragState.dockW - 8);
-    const maxTop = Math.max(8, dragState.stageRect.height - dragState.dockH - 8);
-    const left = Math.max(8, Math.min(maxLeft, e.clientX - dragState.stageRect.left - dragState.offsetX));
-    const top = Math.max(8, Math.min(maxTop, e.clientY - dragState.stageRect.top - dragState.offsetY));
-    pipDock.style.left = Math.round(left) + 'px';
-    pipDock.style.top = Math.round(top) + 'px';
-    pipDock.style.right = 'auto';
-    pipDock.style.bottom = 'auto';
-  });
-  const endDrag = (e) => {
-    if (!dragState || e.pointerId !== dragState.pointerId) return;
-    dragState = null;
-    pipDock.classList.remove('is-dragging');
-  };
-  pipDock.addEventListener('pointerup', endDrag);
-  pipDock.addEventListener('pointercancel', endDrag);
-
-  // Canvas offscreen para encode 144x108
   const workCanvas = document.createElement('canvas');
-  workCanvas.width = CAM_WIDTH;
-  workCanvas.height = CAM_HEIGHT;
   const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
   const previewCtx = previewCanvas.getContext('2d');
+  const encode = cameraEncoder();
 
   // ---------- Integração com Microfone (Desktop + Web/Android Guest) ----------
 
@@ -822,333 +840,277 @@ export function mountKamiCam(ctx) {
   pttBtn.addEventListener('pointercancel', endPtt);
   pttBtn.addEventListener('lostpointercapture', endPtt);
 
-  // ---------- Webcam Reserva 16-bit P2P ----------
-
-  function syncPipDockVisibility() {
-    const hasCards = pipDock.children.length > 0;
-    pipDock.hidden = !hasCards;
-    if (hiddenPeers.size > 0) {
-      unhideBtn.hidden = false;
-      unhideBtn.textContent = `👁️ Mostrar câmeras ocultas (${hiddenPeers.size})`;
-    } else {
-      unhideBtn.hidden = true;
-    }
-  }
-
   function ensureSelfPip() {
-    if (!showSelfPip || !camStream) {
-      if (selfPipCard) {
-        selfPipCard.remove();
-        selfPipCard = null;
-        selfPipCanvas = null;
-      }
-      syncPipDockVisibility();
-      return;
-    }
-    if (!selfPipCard) {
-      selfPipCard = el(pipDock, 'div', 'kc-pip-card is-self');
-      selfPipCanvas = el(selfPipCard, 'canvas', 'kc-pip-img');
-      selfPipCanvas.width = CAM_WIDTH;
-      selfPipCanvas.height = CAM_HEIGHT;
-      const bar = el(selfPipCard, 'div', 'kc-pip-bar');
-      el(bar, 'span', 'kc-pip-name', 'Você');
-      const hideBtn = el(bar, 'button', 'kc-pip-hide', '×');
-      hideBtn.setAttribute('aria-label', 'Ocultar minha prévia');
-      hideBtn.onclick = () => {
-        showSelfPip = false;
-        selfPipCheck.checked = false;
-        ensureSelfPip();
-      };
-    }
-    syncPipDockVisibility();
+    const active = Boolean(camStream && !pending);
+    selfPipCanvas = stageView.showSelf(active, selfPipCheck.checked);
+    const quick = document.getElementById('cam-quick-open');
+    if (quick) quick.dataset.live = String(active);
+    openBtn.dataset.live = String(active);
   }
 
-  function encodeCamFrame() {
-    const tryMime = (mime, q) => {
-      try {
-        const uri = workCanvas.toDataURL(mime, q);
-        if (!uri.startsWith(`data:${mime};base64,`)) return '';
-        return uri;
-      } catch {
-        return '';
-      }
-    };
-    for (const mime of ['image/webp', 'image/jpeg']) {
-      for (const q of [0.52, 0.42, 0.32, 0.24]) {
-        const data = tryMime(mime, q);
-        if (data && data.length <= MAX_CAM_FRAME_CHARS) return data;
-      }
-    }
-    return '';
+  function setLiveStats(text) {
+    if (camStats.textContent !== text) camStats.textContent = text;
   }
 
-  function captureAndSendFrame() {
-    if (!camStream || !camVideo || camVideo.readyState < 2 || !workCtx) return;
+  function drawTo(canvas, context, pixelated) {
+    if (!context) return;
+    if (canvas.width !== workCanvas.width) {
+      canvas.width = workCanvas.width;
+      canvas.height = workCanvas.height;
+    }
+    context.drawImage(workCanvas, 0, 0);
+    canvas.classList.toggle('is-pixelated', pixelated);
+  }
+
+  function drawCameraFrame(w, h) {
     const vw = camVideo.videoWidth;
     const vh = camVideo.videoHeight;
-    if (!vw || !vh) return;
-
-    // Cover crop 4:3 para preencher 144x108 sem distorção
-    const srcRatio = vw / vh;
-    const dstRatio = CAM_WIDTH / CAM_HEIGHT;
-    let sx = 0, sy = 0, sw = vw, sh = vh;
-    if (srcRatio > dstRatio) {
-      sw = vh * dstRatio;
-      sx = (vw - sw) / 2;
-    } else {
-      sh = vw / dstRatio;
-      sy = (vh - sh) / 2;
+    const sw = Math.min(vw, vh * 4 / 3) / Number(zoom.value);
+    const sh = sw * 3 / 4;
+    if (workCanvas.width !== w) {
+      workCanvas.width = w;
+      workCanvas.height = h;
     }
-
     workCtx.save();
-    if (mirror) {
-      workCtx.translate(CAM_WIDTH, 0);
-      workCtx.scale(-1, 1);
+    try {
+      if (mirror) {
+        workCtx.translate(w, 0);
+        workCtx.scale(-1, 1);
+      }
+      workCtx.drawImage(camVideo, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h);
+    } finally {
+      workCtx.restore();
     }
-    workCtx.drawImage(camVideo, sx, sy, sw, sh, 0, 0, CAM_WIDTH, CAM_HEIGHT);
-    workCtx.restore();
-
     if (style !== 'normal') {
-      const frame = workCtx.getImageData(0, 0, CAM_WIDTH, CAM_HEIGHT);
-      applyPixelFilter(frame.data, CAM_WIDTH, CAM_HEIGHT, style);
+      const frame = workCtx.getImageData(0, 0, w, h);
+      applyPixelFilter(frame.data, w, h, style);
       workCtx.putImageData(frame, 0, 0);
     }
+    const pixelated = PIXELATED.has(style);
+    if (dialog.open && !camSec.hidden) drawTo(previewCanvas, previewCtx, pixelated);
+    if (selfPipCanvas) drawTo(selfPipCanvas, selfPipCanvas.getContext('2d'), pixelated);
+  }
 
-    // Atualiza prévia no modal e Auto-PIP
-    if (dialog.open && previewCtx) {
-      previewCtx.clearRect(0, 0, CAM_WIDTH, CAM_HEIGHT);
-      previewCtx.drawImage(workCanvas, 0, 0);
-    }
-    if (selfPipCanvas) {
-      const sg = selfPipCanvas.getContext('2d');
-      sg?.drawImage(workCanvas, 0, 0);
-      selfPipCanvas.classList.toggle('is-pixelated', style !== 'normal');
-    }
+  function restrictQuality() {
+    return Boolean(ctx.videoActive?.() || ctx.isEco?.() || ctx.controlsBusy?.());
+  }
 
-    // Backpressure estrito: nunca compete com HID ou stream principal
-    const client = ctx.getClient?.();
-    const { openPeers, readyPeerIds } = hasChannelHeadroom(client, CAM_BUFFERED_CAP);
-    if (openPeers === 0) {
-      camStats.textContent = 'Prévia local · sem amigos';
-      return;
+  async function captureAndSendFrame(token) {
+    const current = () => token === camToken && !destroyed && !signal?.aborted && !document.hidden;
+    if (!current()) return;
+    const now = performance.now();
+    let fps = 6;
+    try {
+      if (!camVideo || camVideo.readyState < 2 || !camVideo.videoWidth || !camVideo.videoHeight) return;
+      const client = ctx.getClient?.();
+      const { openPeers, readyPeerIds } = hasChannelHeadroom(client);
+      const dedicated = Boolean(ctx.camDedicated?.(readyPeerIds));
+      const profile = cameraProfile(quality.value, { restricted: restrictQuality(), dedicated });
+      fps = profile.fps;
+      const local = dialog.open && !camSec.hidden || selfPipCanvas;
+      if (local || readyPeerIds.length) drawCameraFrame(profile.width, profile.width * 3 / 4);
+      if (!openPeers) return setLiveStats('Prévia local');
+      if (!readyPeerIds.length) return setLiveStats('Rede ocupada');
+      // O filtro já está na imagem. Clientes antigos recebem apenas estilos conhecidos.
+      const wireStyle = CAM_STYLES.includes(style) ? style : 'normal';
+      const isMirrored = mirror;
+      const frame = await encode(workCanvas, CAM_MAX_CHARS, fps, current, dedicated);
+      if (!current()) return;
+      if (!frame) return setLiveStats('Ajustando qualidade');
+      // Uma reconexão ou nova sessão pode acontecer durante a compressão assíncrona.
+      if (ctx.getClient?.() !== client || (restrictQuality() && profile.width > CAM_WIDTH)) return;
+      const latest = hasChannelHeadroom(client);
+      const ids = latest.readyPeerIds.filter(id => readyPeerIds.includes(id));
+      if (!ids.length) return setLiveStats('Rede ocupada');
+      const packet = { op: 'frame', data: frame.data, style: wireStyle, mirror: isMirrored };
+      if (!validKamiCamPacket(packet)) return;
+      let sent = false;
+      if (ids.length === latest.openPeers) sent = ctx.send(packet) !== false;
+      else for (const id of ids) sent = ctx.send(packet, id) !== false || sent;
+      if (!sent) return setLiveStats('Rede ocupada');
+      sentFrames++;
+      const elapsed = performance.now() - statsAt;
+      if (elapsed >= 1000) {
+        setLiveStats(frame.width + '×' + frame.height + ' · ' + Math.round(sentFrames * 1000 / elapsed) + ' FPS');
+        statsAt = performance.now();
+        sentFrames = 0;
+      }
+    } catch {
+      if (current()) setLiveStats('Quadro indisponível');
+    } finally {
+      if (current()) {
+        const delay = Math.max(12, 1000 / fps - (performance.now() - now));
+        camTimer = setTimeout(() => captureAndSendFrame(token), delay);
+      }
     }
-    if (readyPeerIds.length === 0) {
-      camStats.textContent = 'Pausado · rede ocupada';
-      return;
-    }
-
-    const data = encodeCamFrame();
-    if (!data) return;
-    const packet = { op: 'frame', data, style, mirror };
-    if (!validKamiCamPacket(packet)) return;
-
-    if (readyPeerIds.length === openPeers) {
-      ctx.send(packet);
-    } else {
-      for (const peerId of readyPeerIds) ctx.send(packet, peerId);
-    }
-
-    const kb = (data.length / 1024).toFixed(1);
-    camStats.textContent = `~7 FPS · ${kb} KB`;
   }
 
   function stopCamera(sendOff = true) {
-    if (camTimer) {
-      clearInterval(camTimer);
-      camTimer = null;
+    camToken++;
+    clearTimeout(camTimer);
+    camTimer = null;
+    const wasActive = Boolean(camStream && !pending);
+    pending = false;
+    for (const track of camStream?.getTracks() || []) {
+      try { track.stop(); } catch {}
     }
-    const wasActive = Boolean(camStream);
-    if (camStream) {
-      for (const track of camStream.getTracks()) {
-        try { track.stop(); } catch {}
-      }
-      camStream = null;
-    }
-    if (camVideo) {
-      camVideo.srcObject = null;
-      camVideo = null;
-    }
-    if (wasActive && sendOff) {
-      ctx.send({ op: 'off' });
-    }
-    camToggleBtn.textContent = '📷 Ligar Câmera';
+    camStream = null;
+    if (camVideo) camVideo.srcObject = null;
+    camVideo = null;
+    camToggleBtn.textContent = 'Ligar câmera';
     camToggleBtn.classList.remove('is-live');
+    flipBtn.disabled = false;
     camStats.textContent = 'Desligada';
     camStats.className = 'kc-status-pill';
     previewPlaceholder.hidden = false;
-    previewCtx?.clearRect(0, 0, CAM_WIDTH, CAM_HEIGHT);
+    previewCtx?.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+    workCtx?.clearRect(0, 0, workCanvas.width, workCanvas.height);
     ensureSelfPip();
+    if (wasActive && sendOff) ctx.send({ op: 'off' });
   }
 
-  async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
+  async function startCamera(requireFacing = false) {
+    if (destroyed || signal?.aborted || document.hidden) return;
+    if (!navigator.mediaDevices?.getUserMedia || !workCtx) {
       ctx.notify?.('Este navegador não oferece suporte à câmera.');
       return;
     }
-    stopCamera(false);
-    camToggleBtn.disabled = true;
-    camStats.textContent = 'Ligando...';
+    stopCamera();
+    const token = camToken;
+    pending = true;
+    flipBtn.disabled = true;
+    camToggleBtn.textContent = 'Cancelar';
+    camStats.textContent = 'Ligando…';
+    const current = () => token === camToken && !destroyed && !signal?.aborted && !document.hidden && dialog.open;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: 160 },
-          height: { ideal: 120 },
-          frameRate: { ideal: 10 },
-          facingMode: { ideal: facingMode },
+          width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 24 },
+          facingMode: requireFacing || facingMode === 'environment' ? { exact: facingMode } : { ideal: facingMode },
         },
         audio: false,
       });
-      if (signal?.aborted) {
+      if (!current()) {
         for (const t of stream.getTracks()) t.stop();
         return;
+      }
+      camStream = stream;
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener('ended', () => {
+          if (camStream === stream) stopCamera();
+        }, { once: true });
       }
       const video = document.createElement('video');
       video.muted = true;
       video.playsInline = true;
       video.autoplay = true;
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-
-      camStream = stream;
       camVideo = video;
-      camToggleBtn.textContent = '⏹️ Desligar Câmera';
+      video.srcObject = stream;
+      await video.play();
+      if (!current()) return;
+      pending = false;
+      flipBtn.disabled = false;
+      camToggleBtn.textContent = 'Desligar câmera';
       camToggleBtn.classList.add('is-live');
-      camStats.textContent = 'No ar · ~7 FPS';
+      camStats.textContent = 'No ar';
       camStats.className = 'kc-status-pill is-live';
       previewPlaceholder.hidden = true;
-
-      for (const track of stream.getVideoTracks()) {
-        track.addEventListener('ended', () => {
-          if (camStream === stream) stopCamera(true);
-        }, { once: true });
-      }
-
+      statsAt = performance.now();
+      sentFrames = 0;
       ensureSelfPip();
-      captureAndSendFrame();
-      camTimer = setInterval(captureAndSendFrame, CAM_FRAME_INTERVAL_MS);
-    } catch {
-      camStats.textContent = 'Sem permissão';
+      captureAndSendFrame(token);
+    } catch (error) {
+      if (!current()) return;
+      stopCamera();
+      const denied = error?.name === 'NotAllowedError';
+      camStats.textContent = denied ? 'Sem permissão' : 'Indisponível';
       camStats.className = 'kc-status-pill is-muted';
-      ctx.notify?.('Câmera indisponível. Confira a permissão do aparelho.');
-    } finally {
-      camToggleBtn.disabled = false;
+      ctx.notify?.(denied ? 'Confira a permissão da câmera nas configurações.' :
+        'Câmera indisponível. Tente a outra lente ou feche o aplicativo que está usando a câmera.');
     }
   }
-
   camToggleBtn.onclick = () => {
-    if (camStream) stopCamera(true);
+    if (camStream || pending) stopCamera();
     else startCamera();
   };
-
   flipBtn.onclick = () => {
     facingMode = facingMode === 'user' ? 'environment' : 'user';
     mirror = facingMode === 'user';
-    flipBtn.textContent = facingMode === 'user' ? '🔄 Frontal' : '🔄 Traseira';
+    flipBtn.textContent = facingMode === 'user' ? 'Frontal ⇄' : 'Traseira ⇄';
     mirrorBtn.setAttribute('aria-pressed', String(mirror));
-    if (camStream) startCamera();
+    if (camStream) startCamera(true);
   };
-
   mirrorBtn.onclick = () => {
     mirror = !mirror;
     mirrorBtn.setAttribute('aria-pressed', String(mirror));
   };
+  selfPipCheck.onchange = ensureSelfPip;
 
-  selfPipCheck.onchange = () => {
-    showSelfPip = selfPipCheck.checked;
-    ensureSelfPip();
-  };
-
+  function syncHidden() {
+    const total = stageView.hidden.size;
+    unhideBtn.hidden = !total;
+    unhideBtn.textContent = 'Mostrar câmeras ocultas (' + total + ')';
+  }
   unhideBtn.onclick = () => {
-    hiddenPeers.clear();
-    for (const [peerId, entry] of remoteCams) {
-      if (!entry.card.isConnected) pipDock.append(entry.card);
-    }
-    syncPipDockVisibility();
+    stageView.hidden.clear();
+    stageView.arrange();
+    syncHidden();
   };
 
-  // ---------- Recepção de quadros remotos + Watchdog ----------
-
-  function removeRemoteCam(peerId) {
-    const entry = remoteCams.get(peerId);
-    if (!entry) return;
-    entry.card.remove();
-    remoteCams.delete(peerId);
-    syncPipDockVisibility();
+  function removeRemoteCam(id) {
+    remoteCams.delete(id);
+    stageView.remove(id);
   }
-
   function updateRemoteNameplates() {
-    const members = ctx.getParticipants?.() || [];
-    const byId = new Map(members.map((m) => [m.id, m]));
-    for (const [peerId, entry] of remoteCams) {
-      const m = byId.get(peerId);
-      if (m) {
-        entry.nameEl.textContent = cleanName(m.name);
-        entry.card.classList.toggle('is-speaking', Boolean(m.speaking));
-      }
+    const byId = new Map((ctx.getParticipants?.() || []).map(m => [m.id, m]));
+    for (const id of remoteCams.keys()) {
+      const m = byId.get(id);
+      if (m) stageView.rename(id, cleanName(m.name), Boolean(m.speaking));
     }
+    stageView.arrange();
   }
-
   const staleTimer = setInterval(() => {
-    if (signal?.aborted) return;
+    if (signal?.aborted || destroyed) return;
     const now = performance.now();
     const client = ctx.getClient?.();
-    for (const [peerId, entry] of [...remoteCams]) {
-      const peer = client?.peers?.get?.(peerId);
-      if (!peer || peer.closed || now - entry.lastAt > REMOTE_STALE_MS) {
-        removeRemoteCam(peerId);
-      }
+    for (const [id, entry] of remoteCams) {
+      const peer = client?.peers?.get?.(id);
+      if (!peer || peer.closed || peer.interrupted || now - entry.lastAt > REMOTE_STALE_MS) removeRemoteCam(id);
     }
-  }, 2000);
+    for (const id of stageView.hidden) if (!client?.peers?.has(id)) stageView.hidden.delete(id);
+    if (remoteCams.size || camStream) stageView.arrange();
+    if (dialog.open) syncHidden();
+  }, 1500);
 
   function receive(peer, payload) {
-    if (signal?.aborted || !peer?.id || !validKamiCamPacket(payload)) return false;
+    if (destroyed || signal?.aborted || !peer?.id || !validKamiCamPacket(payload, CAM_MAX_CHARS)) return false;
     if (payload.op === 'off') {
       removeRemoteCam(peer.id);
       return true;
     }
-
     let entry = remoteCams.get(peer.id);
     if (!entry) {
-      const card = document.createElement('div');
-      card.className = 'kc-pip-card';
-      card.dataset.peerId = peer.id;
-
-      const img = el(card, 'img', 'kc-pip-img');
-      img.alt = 'Webcam 16-bit';
-      img.draggable = false;
-
-      const bar = el(card, 'div', 'kc-pip-bar');
-      const found = ctx.getParticipants?.().find((p) => p.id === peer.id);
-      const nameEl = el(bar, 'span', 'kc-pip-name', cleanName(found?.name || peer.name));
-      const hideBtn = el(bar, 'button', 'kc-pip-hide', '×');
-      hideBtn.setAttribute('aria-label', 'Ocultar câmera deste amigo');
-      hideBtn.onclick = () => {
-        hiddenPeers.add(peer.id);
-        card.remove();
-        syncPipDockVisibility();
-      };
-
-      entry = { card, img, nameEl, lastAt: performance.now() };
+      const member = ctx.getParticipants?.().find(p => p.id === peer.id);
+      entry = stageView.create(peer.id, cleanName(member?.name || peer.name));
       remoteCams.set(peer.id, entry);
-      if (!hiddenPeers.has(peer.id)) {
-        pipDock.append(card);
-      }
     }
-
     entry.lastAt = performance.now();
-    entry.img.src = payload.data;
-    entry.img.classList.toggle('is-pixelated', payload.style !== 'normal');
-    if (!hiddenPeers.has(peer.id) && !entry.card.isConnected) {
-      pipDock.append(entry.card);
+    if (!stageView.hidden.has(peer.id) && !document.hidden) {
+      entry.media.src = payload.data;
+      entry.media.classList.toggle('is-pixelated', PIXELATED.has(payload.style));
     }
-    syncPipDockVisibility();
     return true;
   }
 
   // ---------- Eventos do modal e ciclo de vida ----------
 
-  closeBtn.onclick = () => dialog.close();
+  function dismiss() {
+    if (pending) stopCamera();
+    dialog.close();
+  }
+  closeBtn.onclick = dismiss;
   dialog.addEventListener('close', () => {
+    if (pending) stopCamera();
     endPtt();
     if (vuRaf) {
       cancelAnimationFrame(vuRaf);
@@ -1158,57 +1120,69 @@ export function mountKamiCam(ctx) {
   });
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
 
-  function onVisibilityChange() {
-    if (document.hidden && camStream) {
-      stopCamera(true);
-      ctx.notify?.('Câmera pausada em segundo plano.');
+
+  function pauseCamera() {
+    endPtt();
+    if (camStream || pending) {
+      stopCamera();
+      ctx.notify?.('Câmera desligada em segundo plano.');
     }
   }
-  document.addEventListener('visibilitychange', onVisibilityChange, { signal });
-  window.addEventListener('blur', endPtt, { signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseCamera(); }, { signal });
+  window.addEventListener('pagehide', pauseCamera, { signal });
+  window.addEventListener('blur', () => {
+    endPtt();
+    // A janela de permissão pode tirar o foco antes de getUserMedia resolver.
+    if (!ctx.desktop && camStream && !pending && !document.hasFocus()) pauseCamera();
+  }, { signal });
 
   function open() {
-    if (signal?.aborted) return;
+    if (destroyed || signal?.aborted) return;
     if (ctx.isInputCaptured?.()) {
       ctx.notify?.('Solte o controle remoto para abrir Mic e Cam.');
       return;
     }
     ctx.closeToolbar?.();
+    if (stageView.fullscreen) stageView.back();
     updateMicUi();
-    syncPipDockVisibility();
+    syncHidden();
     if (!dialog.open) dialog.showModal();
-    startVuLoop();
+    switchPanel(false);
   }
-
   openBtn.onclick = open;
 
   function refresh() {
-    if (signal?.aborted) return;
-    updateRemoteNameplates();
+    if (destroyed || signal?.aborted) return;
+    if (remoteCams.size || camStream) updateRemoteNameplates();
     if (dialog.open) updateMicUi();
   }
 
-  function destroy() {
-    endPtt();
-    stopCamera(true);
-    clearInterval(staleTimer);
-    if (vuRaf) {
-      cancelAnimationFrame(vuRaf);
-      vuRaf = 0;
+  function back() {
+    if (destroyed || signal?.aborted) return false;
+    if (dialog.open) {
+      dismiss();
+      return true;
     }
+    return stageView.back();
+  }
+
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    endPtt();
+    stopCamera();
+    clearInterval(staleTimer);
+    cancelAnimationFrame(vuRaf);
+    vuRaf = 0;
     teardownVuFallback();
     teardownMicBoost(true);
-    for (const entry of remoteCams.values()) entry.card.remove();
     remoteCams.clear();
-    hiddenPeers.clear();
-    selfPipCard?.remove();
-    pipDock.remove();
+    stageView.destroy();
     if (dialog.open) dialog.close();
     dialog.remove();
     openBtn.remove();
   }
 
   signal?.addEventListener('abort', destroy, { once: true });
-
-  return { open, receive, refresh, destroy };
+  return { open, receive, refresh, back, destroy };
 }

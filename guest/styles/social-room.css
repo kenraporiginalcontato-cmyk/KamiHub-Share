@@ -1,3 +1,19 @@
+/* Arrastar sobre a interface não deve marcar os rótulos. Os campos e as
+   mensagens continuam disponíveis para edição e cópia por teclado ou toque. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"]),
+textarea, [contenteditable]:not([contenteditable="false"]), .chat-messages, .guest-chat-log, [role="log"], pre, code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+button, [role="button"], select, option, label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* O palco mantém sua caixa de vídeo. Abrir a cartela reserva espaço ao lado
    ou abaixo dele, inclusive no modo tela cheia e nos celulares. */
 .social-layout {
@@ -51,6 +67,28 @@ body[data-social-open="true"] .toast {
   .guest-stage-wrap #social-side { max-height: min(44dvh,350px); }
 }
 
+#cam-quick-open[hidden] { display: none !important; }
+body:not(.is-stage-fullscreen) nav.room-actions:has(#cam-quick-open:not([hidden])) {
+  grid-template-columns: minmax(0,1.23fr) repeat(2,minmax(0,1fr)) repeat(2,minmax(0,.76fr));
+}
+body:not(.is-stage-fullscreen) nav.room-actions:has(#cam-quick-open:not([hidden])) .room-action {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#cam-quick-open[data-live="true"] {
+  color: #7bf6c6;
+  box-shadow: inset 0 -3px #41d897, inset 0 0 0 1px #41d89755;
+  background-color: #113035;
+}
+#cam-quick-open[data-live="true"]::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+}
 .social-access { position: relative; z-index: 16; }
 #stage-container .social-access { position: absolute; right: 12px; top: 12px; }
 #stage-container[data-qpc-hud="true"] .social-access { right: 304px; }

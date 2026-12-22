@@ -1,13 +1,13 @@
 // Posições relativas ao campo de jogo. Retrato e paisagem têm composições
 // próprias. Atribuição, tamanho e resposta do controle acompanham o perfil.
-import { computeGamepadStateFromActions } from './pad-mapping.js?v=191';
+import { computeGamepadStateFromActions } from './pad-mapping.js?v=192';
 import {
   PAD_LABEL_THEMES,
   PAD_LABEL_THEME_META,
   normalizeLabelTheme,
   resolveLabelTheme,
   themeButtonLabel,
-} from './pad-art.js?v=191';
+} from './pad-art.js?v=192';
 
 export {
   PAD_LABEL_THEMES,

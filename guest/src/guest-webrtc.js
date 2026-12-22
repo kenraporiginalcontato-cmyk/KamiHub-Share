@@ -1,24 +1,25 @@
-import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=191';
-import { applyKamiDelta } from './kami-stream.js?v=191';
+import { questionIdentity, rememberPeerAvatar } from './profile-avatar.js?v=192';
+import { applyKamiDelta } from './kami-stream.js?v=192';
 // KamiHub Desktop v0.7.5 — Motor WebRTC P2P do Convidado Web/Mobile
 // 100% compatível com `ui/src/media-engine.js` via sinalização cifrada KH02 (MQTT-over-WSS),
 // Perfect Negotiation, P2P-First (5,5 s -> TURN opcional do Host), Mixer Web Audio 0–300%,
 // Voz opcional, Chat, Apontador Laser, Watch-Party, Cortina de Privacidade e Telemetria real.
 
-import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=191';
-import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=191';
+import { bytesToHex, isValidRoomCode, normalizeRoomCode } from './kh02-protocol.js?v=192';
+import { RoomGate, bindIceExchange, enableRelay, watchConnection } from './room-session.js?v=192';
 import {
   checkNativeDecode, closeNativeReceiver, receiveNativeMedia, setNativeHidMode, nativeHidReady, usesNativeHid, sendNativePad, sendNativeInput,
-} from './native-media.js?v=191';
-import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=191';
-import { receiveSocial } from './social-wire.js?v=191';
-import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=191';
-import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=191';
+} from './native-media.js?v=192';
+import { applyVoicePlayback, receiveMicMute, syncVoiceSender } from './voice-audio.js?v=192';
+import { CAMERA_CHANNEL, bindCameraChannel, closeCameraChannels } from './cam-wire.js?v=192';
+import { receiveSocial } from './social-wire.js?v=192';
+import { transmitPad, NEUTRAL_GAMEPAD_STATE, isNeutralGamepadState, sanitizeGamepadState } from './pad-mapping.js?v=192';
+import { readReceiverStats, setReceiverDelay, videoFeedback } from './video-receiver.js?v=192';
 import {
   DEFAULT_WSS_BROKERS,
   Kh02MqttRendezvous,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=191';
+} from './mqtt-wss.js?v=192';
 
 export const DEFAULT_STUN_SERVERS = Object.freeze([
   'stun:stun.l.google.com:19302',
@@ -36,11 +37,11 @@ const MIC_SPEAKING_THRESHOLD_DB = -45;
 const MIC_SPEAKING_HOLD_MS = 250;
 const MIC_FLOOR_DB = -90;
 const MAX_MULTIVIEW_STREAMS = 2;
-import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=191';
+import { LASER_RATE_LIMIT_PER_SEC, sanitizeLaserColor } from './tactical-overlay.js?v=192';
 export { LASER_COLORS, LASER_HEX, sanitizeLaserColor, clampNorm, computeVideoContentRect,
-  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=191';
-import { sendTactical, receiveTactical } from './tactical-control.js?v=191';
-import { StageMediaControl } from './stage-media-control.js?v=191';
+  mapVideoNormToCanvasPoint, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=192';
+import { sendTactical, receiveTactical } from './tactical-control.js?v=192';
+import { StageMediaControl } from './stage-media-control.js?v=192';
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:']);
 const VALID_AVATAR_RE = /^[a-z0-9_-]{1,32}$/i;
@@ -196,7 +197,7 @@ export function detectGuestCapabilities(env = null) {
 
   return {
     clientPlatform,
-    stageMedia: true,
+    stageMedia: true, camChannel: true,
     hwDecoders,
     maxDecodeRes,
     viewport: {
@@ -513,7 +514,7 @@ export class GuestWebRtcClient {
 
   _updatePeerCapabilities(peer, caps) {
     if (peer.closed || this.peers.get(peer.id) !== peer || !caps || typeof caps !== 'object') return;
-    peer.capabilities = { stageMedia: caps.stageMedia === true };
+    peer.capabilities = { stageMedia: caps.stageMedia === true, camChannel: caps.camChannel === true };
     this.stageMedia?.syncPeer(peer);
   }
 
@@ -913,6 +914,7 @@ export class GuestWebRtcClient {
 
   _bindDataChannel(peer, dc) {
     if (!dc) return;
+    if (dc.label === CAMERA_CHANNEL) return bindCameraChannel(this, peer, dc, (client, from, msg, channel) => receiveSocial(client, from, msg, null, channel));
     if (dc.label === 'stage-media') return this.stageMedia?.bind(peer, dc);
     if (dc.label === 'control') {
       peer.padGrant = null;
@@ -2256,7 +2258,7 @@ export class GuestWebRtcClient {
   _removePeer(remotePeerId, reason = '') {
     this.roomGate.forget(remotePeerId);
     const peer = this.peers.get(remotePeerId);
-    if (peer) this.stageMedia?.closePeer(peer);
+    if (peer) { closeCameraChannels(peer); this.stageMedia?.closePeer(peer); }
     if (this.roomOwnerPeerId === remotePeerId) {
       this.roomOwnerPeerId = null;
       this._refreshPadGrant();
