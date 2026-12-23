@@ -11,12 +11,12 @@ Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHu
 <!-- kamihub-android -->
 ## [Baixar KamiHub para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
 
-O KamiHub Android v1.5.1 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
+O KamiHub Android v1.5.2 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
 
 Abra **Celular → Editar meus controles** ou **Controle** na sala. Escolha o perfil do console, arraste os botões ou toque em um deles e use **Enviar comando** para remapear. As preferências ficam salvas no seu aparelho.
 <!-- /kamihub-android -->
 
-## Novidades do Desktop e Web v1.9.3 e Android v1.5.1
+## Novidades do Desktop e Web v1.9.4 e Android v1.5.2
 
 No PC, abra **Biblioteca → KamiPlay → Vídeo** para escolher um perfil de desempenho por console. Pressione **F8** em janela para ver o ritmo do jogo. Em **Áudio**, teste os canais e ajuste o buffer. O botão direito do Desktop deixou de abrir o menu do navegador.
 
@@ -34,7 +34,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.9.3`** · 20.6 MB · 2026-12-22 21:03 UTC
+**Versão `v1.9.4`** · 20.7 MB · 2026-12-23 02:06 UTC
 
 ### Áudio e microfone
 
@@ -80,7 +80,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 24.1 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 24.2 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

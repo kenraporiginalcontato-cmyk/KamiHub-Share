@@ -3,12 +3,12 @@
 import {
   sameStageField, stageMediaItem, validStageFrame, validStageHash, validStageId,
   validStagePosition, validStageRotation, validateStagePhysics, validateStageWidget,
-} from './stage-media-overlay.js?v=193';
-import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=193';
+} from './stage-media-overlay.js?v=194';
+import { inspectStageMedia, prepareStageMedia, sniffStageMedia } from './stage-media-codec.js?v=194';
 import {
   CHUNK_BYTES, LOW_WATER, MAX_BYTES, StageMediaCache, chunkCount, createSha256, decodeChunk,
   newTransferId, sendChunks, sha256Hex, validTransfer,
-} from './stage-media-wire.js?v=193';
+} from './stage-media-wire.js?v=194';
 
 const RX_PART_BYTES = 4 * 1024 * 1024;
 const GIF_MAX_BYTES = 64 * 1024 * 1024;

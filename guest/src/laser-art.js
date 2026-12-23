@@ -193,7 +193,7 @@ export function mountLaserPalette({colors = LASER_HEX, overlay, button, onColor,
     return el;
   };
   if (typeof document !== 'undefined' && document.head) {
-    const cssHref = new URL('./laser-art.css?v=193',import.meta.url).href;
+    const cssHref = new URL('./laser-art.css?v=194',import.meta.url).href;
     const existingLink = Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'))
       .some(l => l.href === cssHref);
     if (!existingLink) {
@@ -516,7 +516,7 @@ export function mountLaserPalette({colors = LASER_HEX, overlay, button, onColor,
   overlay?.setSize?.(size);
   selectColor(color);
 
-  fetch(new URL('./laser-tips.json?v=193',import.meta.url)).then(r=>r.json()).then(data=>{
+  fetch(new URL('./laser-tips.json?v=194',import.meta.url)).then(r=>r.json()).then(data=>{
     sprites=data;
     refresh();
   }).catch(()=>{

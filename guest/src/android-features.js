@@ -1,6 +1,6 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=193';
-import { mountPhoneFrame } from './android-frame.js?v=193';
-import { createNetworkProfileController } from './network-profile.js?v=193';
+import { recoverAndroidRoom } from './android-recovery.js?v=194';
+import { mountPhoneFrame } from './android-frame.js?v=194';
+import { createNetworkProfileController } from './network-profile.js?v=194';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -64,7 +64,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=193',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=194',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -75,6 +75,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     pause();
   };
   button(shortcuts,'Celular',open,'android-settings');
+  button(home,'✦ Controle por movimento',()=>bridge.ui('motion'),'android-motion');
   node(home,'small','Ao ler o QR, você entra com o microfone desligado.');
   const recent=node(home,'details',null,'android-recent');
   node(recent,'summary','Salas recentes e favoritas');

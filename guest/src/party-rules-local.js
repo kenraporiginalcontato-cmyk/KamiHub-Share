@@ -1,4 +1,4 @@
-import { clean,fold } from './party-rules.js?v=193';
+import { clean,fold } from './party-rules.js?v=194';
 
 const entries = [
   ['A Chegada','Arrival','space','Uma visita inesperada','O tempo dá voltas','Uma professora chamada Louise','Doze naves pousam na Terra','Aprender o idioma dos visitantes muda tudo'],

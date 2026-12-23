@@ -6,7 +6,7 @@ import {
   GAMEPAD_BUTTONS,
   ALLOWED_GAMEPAD_BUTTON_MASK,
   NEUTRAL_GAMEPAD_STATE,
-} from './pad-mapping.js?v=193';
+} from './pad-mapping.js?v=194';
 
 export const TURBO_STORAGE_KEY = 'kh.pad.turbo.1';
 export const TURBO_RATES = Object.freeze([8, 15, 25]);

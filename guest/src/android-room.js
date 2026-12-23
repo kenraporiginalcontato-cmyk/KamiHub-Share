@@ -19,7 +19,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
   let features;
   const ui = cmd => {
     if (!local() || host.KamiAndroid !== bridge || !token ||
-        !/^(?:ready|scan|exit|update|turn|pip|playing\|[01]|haptic\|(?:tap|heavy|bumper|confirm|error)|prefs\|(?:auto|game|cinema|battery)\|(?:auto|portrait|landscape)\|[01]\|[01])$/.test(cmd)) return false;
+        !/^(?:ready|scan|motion|exit|update|turn|pip|playing\|[01]|haptic\|(?:tap|heavy|bumper|confirm|error)|prefs\|(?:auto|game|cinema|battery)\|(?:auto|portrait|landscape)\|[01]\|[01])$/.test(cmd)) return false;
     try { return bridge.postMessage('kh2|' + token + '|ui|' + visit + '|' + cmd) === true; }
     catch { return false; }
   };

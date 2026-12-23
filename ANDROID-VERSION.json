@@ -1,17 +1,15 @@
 {
-  "version": "1.5.1",
-  "versionCode": 10903,
+  "version": "1.5.2",
+  "versionCode": 10904,
   "minAndroidSdk": 26,
-  "sourceCommit": "3411d886682c54e80964a3dbb786e178430f5882",
-  "updatedUtc": "2026-12-22T21:03:57Z",
+  "sourceCommit": "ba895510b3530dec1f1749e17faa7ab5959e4e46",
+  "updatedUtc": "2026-12-23T02:06:54Z",
   "apk": {
     "name": "KamiHub-Android.apk",
-    "bytes": 3334232,
-    "sha256": "9F8BB23C38E207E3E1701C543919BDF2C6071202FCB2D80CFB7071134B57D0B8"
+    "bytes": 3350616,
+    "sha256": "40D7ABD08B05601B504B1C81CF5238EDDBA36F5032BBF617DB5F9BC146043A4B"
   },
   "changelog": [
-    "No PC, abra Biblioteca → KamiPlay → Vídeo e escolha Resposta rápida, Equilibrado ou Imagem suave. O host pode ajustar a leitura dos controles de P1 e P2, inclusive quando o amigo joga pelo Android ou pelo Link Web.",
-    "Em Áudio, ajuste volume, canais, balanço e buffer. Teste os lados esquerdo e direito no PC. As preferências de vídeo e áudio valem na próxima partida e preservam o mapeamento dos controles.",
-    "A Biblioteca avisa se faltar um núcleo. No PC, o clique direito não abre mais o menu do navegador. No Android e Link Web, a rota cabe em telas estreitas. Nos três clientes, o palco pode reduzir PNGs grandes antes do envio."
+    "No Android 1.5.2, abra Controle por movimento. No PC, abra Biblioteca → Movimento, digite o IP e confirme no celular. Use DSU para sensores ou Xbox para dirigir com a inclinação. O Link Web acompanha a versão do Desktop."
   ]
 }

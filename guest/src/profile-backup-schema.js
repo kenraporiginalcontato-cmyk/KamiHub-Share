@@ -1,11 +1,11 @@
-import { blake3Hex } from './blake3-lite.js?v=193';
-import { decodeClimate } from './climates.js?v=193';
-import { validBoxGrid } from './kamibox-art.js?v=193';
-import { normalizeSettings } from './pad-calibration.js?v=193';
-import { PRESETS, loadProfiles } from './pad-layout.js?v=193';
-import { normalizePhysicalMap, normalizeVirtualPadMap } from './pad-mapping.js?v=193';
-import { AVATAR_CATALOG } from './profile-avatar.js?v=193';
-import { validStudio } from './social-profile.js?v=193';
+import { blake3Hex } from './blake3-lite.js?v=194';
+import { decodeClimate } from './climates.js?v=194';
+import { validBoxGrid } from './kamibox-art.js?v=194';
+import { normalizeSettings } from './pad-calibration.js?v=194';
+import { PRESETS, loadProfiles } from './pad-layout.js?v=194';
+import { normalizePhysicalMap, normalizeVirtualPadMap } from './pad-mapping.js?v=194';
+import { AVATAR_CATALOG } from './profile-avatar.js?v=194';
+import { validStudio } from './social-profile.js?v=194';
 
 const record = value => !!value && Object.getPrototypeOf(value) === Object.prototype;
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length &&

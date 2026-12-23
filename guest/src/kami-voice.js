@@ -1,6 +1,6 @@
-import { createKamiVoicePlayer } from './kami-voice-player.js?v=193';
-import { validKamiVoicePacket } from './social-wire.js?v=193';
-import { createKamiVoiceWire } from './kami-voice-wire.js?v=193';
+import { createKamiVoicePlayer } from './kami-voice-player.js?v=194';
+import { validKamiVoicePacket } from './social-wire.js?v=194';
+import { createKamiVoiceWire } from './kami-voice-wire.js?v=194';
 
 const PREFS = 'kamibox.voice.v1';
 const MODES = new Map([['auto','Automático neural'], ['api','API de estúdio'], ['retro','Só retrô 16-bit'], ['mute','Mudo · só legenda']]);

@@ -6,6 +6,7 @@
   box-shadow:inset 0 2px #ffffff24,inset 0 -3px #0004; font:18px/1.1 var(--fonte-texto);
 }
 #android-home #android-scan {flex:2}
+#android-home #android-motion {color:#ffda64; background:#1b2037; flex:auto}
 #android-home small {text-align:center;color:var(--branco);font:16px/1.1 var(--fonte-texto)}
 #android-recent {font:18px/1.4 var(--fonte-texto);color:var(--destaque-texto)}
 #android-recent summary {padding:6px}
