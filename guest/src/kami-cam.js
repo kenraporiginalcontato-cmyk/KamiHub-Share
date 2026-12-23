@@ -1,7 +1,7 @@
 // Os efeitos viajam na própria imagem, sem exigir novos tipos de mensagem.
-import { mountCamStage } from './kami-cam-stage.js?v=194';
-import { EXTRA_CAM_STYLES, applyExtraEffect } from './kami-cam-effects.js?v=194';
-import { CAM_MAX_CHARS, cameraEncoder, cameraProfile, frameLimit } from './kami-cam-video.js?v=194';
+import { mountCamStage } from './kami-cam-stage.js?v=195';
+import { EXTRA_CAM_STYLES, applyExtraEffect } from './kami-cam-effects.js?v=195';
+import { CAM_MAX_CHARS, cameraEncoder, cameraProfile, frameLimit } from './kami-cam-video.js?v=195';
 
 const PIXELATED = new Set(['pixel16', 'gameboy', 'virtualboy', 'crt', 'matrix']);
 export const CAM_STYLE_LIST = Object.freeze([

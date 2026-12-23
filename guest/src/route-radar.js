@@ -1153,7 +1153,7 @@ export function mountRouteRadar(ctx = {}) {
     }
     try {
       if (!fallbackDoctor) {
-        const { createNatDoctor } = await import('./nat-doctor.js?v=194');
+        const { createNatDoctor } = await import('./nat-doctor.js?v=195');
         fallbackDoctor = createNatDoctor({
           mode: isDesktop ? 'host' : 'guest',
           getRouteSnapshot: () => {

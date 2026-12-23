@@ -1,17 +1,17 @@
-import { createPadEditor } from './pad-editor.js?v=194';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=194';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=194';
-import { createPadTurbo } from './pad-turbo.js?v=194';
+import { createPadEditor } from './pad-editor.js?v=195';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=195';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=195';
+import { createPadTurbo } from './pad-turbo.js?v=195';
 import {
   PROFILE_STORE,
   loadProfiles,
   clamp,
   normalizeLabelTheme,
-} from './pad-layout.js?v=194';
+} from './pad-layout.js?v=195';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.
-export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndroidRumble, mediaButton }) {
+export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndroidRumble, mediaButton, onMotion }) {
   let editor, devices, editorStage, offlineStage;
   let grant = null;
   let blocked = false;
@@ -73,6 +73,7 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     editor = createPadEditor({
       stage: resolved,
       mediaButton: resolved === stage ? mediaButton : null,
+      onMotion: resolved === stage ? onMotion : null,
       onMode,
       onState: state => updateState('touch', state),
       bindDevices: container => {
@@ -352,6 +353,12 @@ export function bindGuestPad({ stage, button, getClient, onOpen, notify, onAndro
     openOfflineEditor,
     releaseAll,
     isPlaying: () => Boolean(playing),
+    motionState() {
+      if (!authorizedHost()) return null;
+      const state = mergePadStates(touch, hardware);
+      state.layout = editor?.motionLayout();
+      return state;
+    },
     resumeIfPermitted,
     getLabelTheme,
     setLabelTheme,

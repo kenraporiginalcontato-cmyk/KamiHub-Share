@@ -1,15 +1,15 @@
 {
-  "version": "1.5.2",
-  "versionCode": 10904,
+  "version": "1.5.3",
+  "versionCode": 10905,
   "minAndroidSdk": 26,
-  "sourceCommit": "ba895510b3530dec1f1749e17faa7ab5959e4e46",
-  "updatedUtc": "2026-12-23T02:06:54Z",
+  "sourceCommit": "221c1ce3bfb5fb82721be1c9fb1be06ea481cd53",
+  "updatedUtc": "2026-12-23T02:49:46Z",
   "apk": {
     "name": "KamiHub-Android.apk",
-    "bytes": 3350616,
-    "sha256": "40D7ABD08B05601B504B1C81CF5238EDDBA36F5032BBF617DB5F9BC146043A4B"
+    "bytes": 3354789,
+    "sha256": "896517169F1E36A3AD746C361EBA735CDCF62AC1344AE79F48ED6EB99D642BAC"
   },
   "changelog": [
-    "No Android 1.5.2, abra Controle por movimento. No PC, abra Biblioteca → Movimento, digite o IP e confirme no celular. Use DSU para sensores ou Xbox para dirigir com a inclinação. O Link Web acompanha a versão do Desktop."
+    "Em Biblioteca → Movimento, configure P1 e P2 antes de abrir o Dolphin. O Android 1.5.3 traz volante horizontal com pedais, Nunchuk e mira. Na sala, autorize o controle e toque em Giro no Android. O Link Web acompanha o Desktop."
   ]
 }

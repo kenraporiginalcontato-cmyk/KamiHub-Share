@@ -7,7 +7,7 @@ import {
   sealEnvelope,
   openEnvelope,
   normalizeRoomCode,
-} from './kh02-protocol.js?v=194';
+} from './kh02-protocol.js?v=195';
 import {
   DEFAULT_WSS_BROKERS,
   DedupeCache,
@@ -17,7 +17,7 @@ import {
   encodeMqttPingreq,
   decodeRemainingLength,
   resolveLoopbackBrokerOverride,
-} from './mqtt-wss.js?v=194';
+} from './mqtt-wss.js?v=195';
 
 export const GUEST_FRIEND_CODE_KEY = 'kh.guest.myFriendCode.1';
 export const APPEAR_OFFLINE_KEY = 'kh.friends.appearOffline.1';

@@ -1,6 +1,6 @@
 // Palco KamiBox. A chamada pinta um quadro inteiro. O relógio pertence à sala.
-import { renderKamiVoiceFrame } from './kami-voice-player.js?v=194';
-import * as atlas from './kamibox-art-atlas.js?v=194';
+import { renderKamiVoiceFrame } from './kami-voice-player.js?v=195';
+import * as atlas from './kamibox-art-atlas.js?v=195';
 
 const emotions = ['animada','rindo','chocada','desconfiada','aplaudindo','terror'];
 const mouths = ['closed','half','open','wide'];

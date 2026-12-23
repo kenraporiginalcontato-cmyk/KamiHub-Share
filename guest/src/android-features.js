@@ -1,6 +1,7 @@
-import { recoverAndroidRoom } from './android-recovery.js?v=194';
-import { mountPhoneFrame } from './android-frame.js?v=194';
-import { createNetworkProfileController } from './network-profile.js?v=194';
+import {attachRoomMotion} from './room-motion.js?v=195';
+import { recoverAndroidRoom } from './android-recovery.js?v=195';
+import { mountPhoneFrame } from './android-frame.js?v=195';
+import { createNetworkProfileController } from './network-profile.js?v=195';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -60,17 +61,18 @@ function button(parent,text,fn,id) {
 }
 
 export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJoinNotice,setDrawerOpen,
-    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia,openMedia,editControls,cameraBack}) {
+    box,getClient,toast,pause,frameChanged,stopDrawing,closeStageMedia,openMedia,editControls,cameraBack,motionPad}) {
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=194',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=195',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
   const open=()=>{
     document.querySelector('#social-toolbar:not([hidden]) .social-close')?.click();
     update.hidden=inRoom();
+    startMotion.hidden=!inRoom();
     settings.showModal();
     pause();
   };
@@ -90,6 +92,10 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     },'android-edit-controls');
     node(settings,'p','Escolha o perfil do console. Arraste os botões ou toque para remapear. Os ajustes ficam neste celular.');
   }
+  const startMotion=button(settings,'Como usar o giroscópio',()=>{},'android-gyro');
+  startMotion.hidden=true;
+  const roomMotion=attachRoomMotion({getClient,bridge,dom,motionPad,toast,startButton:startMotion,
+    close:()=>{settings.close();setDrawerOpen(false);}});
   const prefs=phonePrefs(read(PREFS));
   let rooms=roomHistory(read(HISTORY)), pipButton, lastPlaying, lastTurn='', lastPress, lastTouch=-Infinity;
   const inRoom=()=>state.view==='room';
@@ -246,6 +252,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     queueMicrotask(()=>bridge.ui('haptic|'+kind));
   },{passive:true,capture:true});
   bridge.bindFeatures(cmd=>{
+    if(cmd.startsWith('gyro|')) return roomMotion(cmd.slice(5));
     if(cmd==='ready') { preferences(); bridge.ui('ready');lastPlaying=null;sync(); }
     else if(cmd==='back') back();
     else if(cmd.startsWith('invite|')) invited(cmd.slice(7));
@@ -274,6 +281,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     } else if(cmd==='nopip') toast('Ative a permissão de janela flutuante do KamiHub para usar o PiP.');
   });
   return {
+    toggleMotion:()=>startMotion.click(),
     frame, sync, remember:code=>history(code,'visit'),
     pauseDecor:()=>prefs.profile==='battery'||settings.open||html.dataset.androidPip==='true',
     attach(toolbar) {

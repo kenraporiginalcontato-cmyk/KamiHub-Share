@@ -1,6 +1,6 @@
 // Coordenadas e contrato sem DOM. O ponto de referência de cada mídia é o centro.
-import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=194';
-import { STAGE_FRAMES, validStageFrame } from './stage-media-frames.js?v=194';
+import { computeVideoContentRect, mapClientPointToTacticalNorm } from './tactical-overlay.js?v=195';
+import { STAGE_FRAMES, validStageFrame } from './stage-media-frames.js?v=195';
 
 export { STAGE_FRAMES, validStageFrame };
 

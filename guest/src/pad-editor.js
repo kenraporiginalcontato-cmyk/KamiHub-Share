@@ -1,14 +1,14 @@
-import { statesEqual } from './pad-mapping.js?v=194';
+import { statesEqual } from './pad-mapping.js?v=195';
 import {
   padArt, PAD_LABEL_THEMES, PAD_LABEL_THEME_META,
   normalizeLabelTheme, resolveLabelTheme, themeButtonLabel,
-} from './pad-art.js?v=194';
+} from './pad-art.js?v=195';
 import {
   ACTIONS, STICKS, PRESETS, PRESET_GALLERY, PROFILE_STORE, GHOST_SECONDARY_IDS,
   CONSOLE_LABELS, createProfile, loadProfiles, controlBox, controlName, faceLabel, profileName,
   clamp, stickMotion, touchesToState, mirrorTouchLayout, resolveFnAction,
   padGroupFor, padGroupLabel, applyPadGroupDrag, alignPadGroup,
-} from './pad-layout.js?v=194';
+} from './pad-layout.js?v=195';
 
 // Coalesce touch motion only. A button edge or pointer up always wins over
 // the pending position, even at 240 Hz or when the browser suspends timers.
@@ -94,7 +94,7 @@ function renderArt(action, kind, labelTheme = 'auto', custom) {
   return { face, cap };
 }
 
-export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButton }) {
+export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButton, onMotion }) {
   let stored;
   try { stored = JSON.parse(localStorage.getItem(PROFILE_STORE)); } catch {}
   const store = loadProfiles(stored);
@@ -380,6 +380,12 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
   }, 'pad-hud-theme-btn');
   hudThemeBtn.title = 'Trocar tema visual dos botões (Auto / Xbox / PS / Nintendo / Pixel) sem desconectar o controle';
   const hudBar = group('pad-hud-bar', button('Layout', open), hudThemeBtn, full, button('Sair', close));
+  if (onMotion) {
+    const gyro = button('Giro', onMotion);
+    gyro.id = 'pad-motion';
+    gyro.title = 'Ligar ou desligar o giroscópio com o controle autorizado';
+    hudBar.prepend(gyro);
+  }
   if (mediaButton) hudBar.prepend(mediaButton);
   const hudField = group('pad-hud-field');
   const hud = group('pad-hud', hudBar, hudField);
@@ -1206,6 +1212,7 @@ export function createPadEditor({ stage, onState, onMode, bindDevices, mediaButt
     releaseAll: release,
     resumePlay,
     isPlaying: () => mode === 'play',
+    motionLayout: () => current().preset,
     getLabelTheme: activeLabelTheme,
     setLabelTheme,
     getProfileSnapshot,

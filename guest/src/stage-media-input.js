@@ -1,6 +1,6 @@
 // Entrada de mídia no palco. Apenas bytes, nunca URLs, HTML ou caminhos.
-import { warmStagePrint } from './stage-media-codec.js?v=194';
-import { mapClientPointToStageMediaNorm } from './stage-media-overlay.js?v=194';
+import { warmStagePrint } from './stage-media-codec.js?v=195';
+import { mapClientPointToStageMediaNorm } from './stage-media-overlay.js?v=195';
 
 const INTERNAL = 'application/x-kamihub-stage-media';
 const accepts = type => /^(image|video)\//i.test(type);

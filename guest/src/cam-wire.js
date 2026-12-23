@@ -1,4 +1,4 @@
-import { CAM_MAX_CHARS } from './kami-cam-video.js?v=194';
+import { CAM_MAX_CHARS } from './kami-cam-video.js?v=195';
 
 // A câmera compartilha a conexão WebRTC, mas não a fila de comandos do jogo.
 // Cada lado abre o seu canal de saída apenas após ligar a câmera.

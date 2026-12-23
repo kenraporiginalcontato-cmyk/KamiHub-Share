@@ -1,4 +1,4 @@
-import { Raster, renderAvatar, renderSpriteGrid, toCanvas, validateRecipe } from './kami_ai_studio.js?v=194';
+import { Raster, renderAvatar, renderSpriteGrid, toCanvas, validateRecipe } from './kami_ai_studio.js?v=195';
 
 const COLOR_KEYS = ['primary', 'secondary', 'accent', 'eyes', 'bg', 'hat', 'accessory'];
 const HEX_RE = /^#[\da-f]{6}$/i;

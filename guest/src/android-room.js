@@ -19,7 +19,7 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
   let features;
   const ui = cmd => {
     if (!local() || host.KamiAndroid !== bridge || !token ||
-        !/^(?:ready|scan|motion|exit|update|turn|pip|playing\|[01]|haptic\|(?:tap|heavy|bumper|confirm|error)|prefs\|(?:auto|game|cinema|battery)\|(?:auto|portrait|landscape)\|[01]\|[01])$/.test(cmd)) return false;
+        !/^(?:ready|scan|motion|gyro\|(?:on|off|center|racket|calibrate)|exit|update|turn|pip|playing\|[01]|haptic\|(?:tap|heavy|bumper|confirm|error)|prefs\|(?:auto|game|cinema|battery)\|(?:auto|portrait|landscape)\|[01]\|[01])$/.test(cmd)) return false;
     try { return bridge.postMessage('kh2|' + token + '|ui|' + visit + '|' + cmd) === true; }
     catch { return false; }
   };
@@ -154,6 +154,11 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
     if (paste && code) {
       const header = 'kh2|'+token+'|clip|'+visit+'|'+paste.id+'|';
       if (event.data.startsWith(header)) return receivePart(event.data.slice(header.length));
+    }
+    if (code && token && event.data.startsWith('kh2|'+token+'|ui|'+visit+'|gyro|')) {
+      const payload = event.data.slice(event.data.lastIndexOf('|')+1);
+      if (/^(?:[A-Za-z0-9+/]{87}=|error|stop|ready)$/.test(payload)) features?.('gyro|'+payload);
+      return;
     }
     if (event.data.length > 66) return;
     const receipt = /^kh2\|([a-f0-9]{32})\|saved\|([a-f0-9]{8})\|(ok|chosen|cancel|error)$/.exec(event.data);
