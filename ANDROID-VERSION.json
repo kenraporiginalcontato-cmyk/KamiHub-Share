@@ -1,15 +1,15 @@
 {
-  "version": "1.5.3",
-  "versionCode": 10905,
+  "version": "1.5.4",
+  "versionCode": 10906,
   "minAndroidSdk": 26,
-  "sourceCommit": "221c1ce3bfb5fb82721be1c9fb1be06ea481cd53",
-  "updatedUtc": "2026-12-23T02:49:46Z",
+  "sourceCommit": "49f06ea5a5d1dfe30b074ee65b259432184dccab",
+  "updatedUtc": "2026-12-26T20:59:47Z",
   "apk": {
     "name": "KamiHub-Android.apk",
-    "bytes": 3354789,
-    "sha256": "896517169F1E36A3AD746C361EBA735CDCF62AC1344AE79F48ED6EB99D642BAC"
+    "bytes": 3457189,
+    "sha256": "BD4CE5CE2FA09B4963017BD2924695444E98DAACA503CB96F93BD611BB901888"
   },
   "changelog": [
-    "Em Biblioteca → Movimento, configure P1 e P2 antes de abrir o Dolphin. O Android 1.5.3 traz volante horizontal com pedais, Nunchuk e mira. Na sala, autorize o controle e toque em Giro no Android. O Link Web acompanha o Desktop."
+    "Esta cópia local confirma a parada antes de iniciar outra transmissão, recupera um perfil válido após corrupção e mantém os serviços ativos enquanto a permissão do microfone está pendente."
   ]
 }
