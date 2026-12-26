@@ -1,7 +1,7 @@
 {
-  "version": "1.9.6",
-  "sourceCommit": "49f06ea5a5d1dfe30b074ee65b259432184dccab",
-  "updatedUtc": "2026-12-26T20:59:47Z",
+  "version": "1.9.7",
+  "sourceCommit": "31a9a66d6cfdf7b6da45b544529c0dc89d16af7f",
+  "updatedUtc": "2026-12-26T22:36:22Z",
   "entry": "guest/index.html",
-  "sha256": "DA5FC8BBBC8D72DB49451849119E0589345455C83F987AB379FE30CF68692C4E"
+  "sha256": "2E5AA1EFFB3E3CF3EDA24C6555E2307508DAD9C3362598E89C3228D0CC551A55"
 }

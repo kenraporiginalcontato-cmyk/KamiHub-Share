@@ -1,13 +1,13 @@
-import { createPadEditor } from './pad-editor.js?v=196';
-import { createPadDevices, mergePadStates } from './pad-devices.js?v=196';
-import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=196';
-import { createPadTurbo } from './pad-turbo.js?v=196';
+import { createPadEditor } from './pad-editor.js?v=197';
+import { createPadDevices, mergePadStates } from './pad-devices.js?v=197';
+import { NEUTRAL_GAMEPAD_STATE } from './pad-mapping.js?v=197';
+import { createPadTurbo } from './pad-turbo.js?v=197';
 import {
   PROFILE_STORE,
   loadProfiles,
   clamp,
   normalizeLabelTheme,
-} from './pad-layout.js?v=196';
+} from './pad-layout.js?v=197';
 
 // O editor e a leitura de dispositivos só são iniciados quando a pessoa abre
 // Controle. A edição e os testes continuam locais, mesmo sem um slot.

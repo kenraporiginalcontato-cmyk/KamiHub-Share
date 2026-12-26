@@ -11,14 +11,16 @@ Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHu
 <!-- kamihub-android -->
 ## [Baixar KamiHub para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
 
-O KamiHub Android v1.5.4 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
+O KamiHub Android v1.5.5 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
 
 Abra **Celular → Editar meus controles** ou **Controle** na sala. Escolha o perfil do console, arraste os botões ou toque em um deles e use **Enviar comando** para remapear. As preferências ficam salvas no seu aparelho.
 <!-- /kamihub-android -->
 
-## Novidades do Desktop e Web v1.9.6 e Android v1.5.4
+## Novidades do Desktop e Web v1.9.7 e Android v1.5.5
 
-No PC, abra **Biblioteca → KamiPlay → Vídeo** para escolher um perfil de desempenho por console. Pressione **F8** em janela para ver o ritmo do jogo. Em **Áudio**, teste os canais e ajuste o buffer. O botão direito do Desktop deixou de abrir o menu do navegador.
+**Shift + F8** alterna o laser e **Shift + F9** alterna o desenho. Mova o mouse sem clicar. No Desktop, configure as duas teclas em **Sistema → Atalhos de anotação**. Na captura integrada, ative **Ver no jogo** para usar os atalhos sobre a fonte em foco.
+
+O controle remoto libera as teclas ao perder o foco e confere os modificadores antes do clique para evitar que Alt fique preso durante um arraste.
 
 No Android e no Link Web, o convidado continua usando o próprio layout. O host pode ajustar o intervalo de leitura dos dois controles no KamiPlay. Use **Jogar e Transmitir** e autorize o Controle 2 para jogar com um amigo em títulos com multiplayer local.
 
@@ -34,7 +36,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.9.6`** · 21.3 MB · 2026-12-26 20:59 UTC
+**Versão `v1.9.7`** · 21.3 MB · 2026-12-26 22:36 UTC
 
 ### Áudio e microfone
 
@@ -80,7 +82,7 @@ Abra **Latência** com `Ctrl+Shift+O` para ver os dados da conexão WebRTC. O bo
 
 Se quiser apenas abrir direto sem instalar nada (ou estiver em um PC sem permissão de Administrador):
 
-👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 25 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
+👉 **[BAIXAR VERSÃO PORTÁTIL (KamiHub-Desktop.exe — 24.9 MB)](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/KamiHub-Desktop.exe)**
 
 *(Para hospedar controles virtuais dos seus amigos no modo portátil, também incluímos o driver oficial em [Drivers/ViGEmBus_1.22.0_Setup.exe](https://github.com/kenraporiginalcontato-cmyk/KamiHub-Share/raw/main/Drivers/ViGEmBus_1.22.0_Setup.exe).)*
 

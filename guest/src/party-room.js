@@ -1,11 +1,11 @@
-import { createParty } from './party-engine.js?v=196';
-import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=196';
-import { mountPartyView } from './party-view.js?v=196';
-import { worldCanvas } from './kami_world_assets.js?v=196';
-import { createRetroTts } from './retro-tts.js?v=196';
-import { partyScene,exportArt } from './party-art.js?v=196';
+import { createParty } from './party-engine.js?v=197';
+import { validPartyAction,validPartyView,MODES,plain,clean,int,exact,token } from './party-rules.js?v=197';
+import { mountPartyView } from './party-view.js?v=197';
+import { worldCanvas } from './kami_world_assets.js?v=197';
+import { createRetroTts } from './retro-tts.js?v=197';
+import { partyScene,exportArt } from './party-art.js?v=197';
 
-import { mountGameHub, PARTY_GAMES as GAMES } from './game-hub.js?v=196';
+import { mountGameHub, PARTY_GAMES as GAMES } from './game-hub.js?v=197';
 
 export { GAMES };
 const gameThemes=['Filmes de terror','Animes','Jogos clássicos','Sexta de Terror','Nosso backlog'];

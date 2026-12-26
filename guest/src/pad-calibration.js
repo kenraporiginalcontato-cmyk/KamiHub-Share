@@ -1,4 +1,4 @@
-import { sanitizeGamepadState } from './pad-mapping.js?v=196';
+import { sanitizeGamepadState } from './pad-mapping.js?v=197';
 
 // Leituras em unidades XInput para que a Web Gamepad API e o daemon usem a mesma curva.
 const AXES = ['lx', 'ly', 'rx', 'ry'];

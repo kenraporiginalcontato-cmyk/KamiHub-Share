@@ -1,9 +1,9 @@
-import { createKamiBoxClient } from './kamibox-client-state.js?v=196';
-import { MAX_PLAYERS, REACTION_MS, validKamiBoxAvatar, validKamiBoxName, validKamiBoxText } from './kamibox-protocol.js?v=196';
-import { paintProp } from './kamibox-art.js?v=196';
-import { AVATAR_CATALOG as avatars, createAvatarElement, DEFAULT_AVATAR_ID } from './profile-avatar.js?v=196';
-import { createKamiPortrait } from './kami-portrait.js?v=196';
-import { fillPixels, strokePixels } from './party-board.js?v=196';
+import { createKamiBoxClient } from './kamibox-client-state.js?v=197';
+import { MAX_PLAYERS, REACTION_MS, validKamiBoxAvatar, validKamiBoxName, validKamiBoxText } from './kamibox-protocol.js?v=197';
+import { paintProp } from './kamibox-art.js?v=197';
+import { AVATAR_CATALOG as avatars, createAvatarElement, DEFAULT_AVATAR_ID } from './profile-avatar.js?v=197';
+import { createKamiPortrait } from './kami-portrait.js?v=197';
+import { fillPixels, strokePixels } from './party-board.js?v=197';
 
 const phases = { lobby:'Camarim', prompt:'Sua vez', vote:'Votação', scoreboard:'Placar' };
 const reactions = [

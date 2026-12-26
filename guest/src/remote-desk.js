@@ -11,11 +11,12 @@
 // - Teclado Android blindado p/ Gboard/SwiftKey (IME + Backspace + Colar do celular → PC)
 // - Acesso "Meu PC" via prova criptográfica BLAKE3 (o PIN jamais sai do aparelho).
 
+import { staleModifier } from './remote-modifiers.js?v=197';
 import {
   DEFAULT_PIN_ITERATIONS,
   derivePersonalPinHash,
   computePersonalProof,
-} from './blake3-lite.js?v=196';
+} from './blake3-lite.js?v=197';
 import {
   CODE_TO_SCANCODE,
   REMOTE_SHORTCUTS,
@@ -27,8 +28,8 @@ import {
   advanceTrackpadCursor,
   computeZoomAutoPan,
   computeTextDiffForIme,
-} from './remote-desk-input.js?v=196';
-import { createPersonalToolsModal } from './second-monitor.js?v=196';
+} from './remote-desk-input.js?v=197';
+import { createPersonalToolsModal } from './second-monitor.js?v=197';
 
 const MODE_KEY = 'kh.remoteDesk.mode';
 const SENS_KEY = 'kh.remoteDesk.sens';
@@ -958,8 +959,20 @@ export function createRemoteDesk({
     sendHid({ MouseMoveRel: { dx: ix, dy: iy } });
   }
 
+  function reconcileModifiers(e) {
+    let ok = true;
+    for (const code of heldPhysKeys) {
+      const [scancode, extended] = CODE_TO_SCANCODE[code];
+      if (!staleModifier(scancode, e)) continue;
+      if (sendHid({ KeyScan: { scancode, extended, pressed: false } })) heldPhysKeys.delete(code);
+      else ok = false;
+    }
+    return ok;
+  }
+
   function onLockedMouseDown(e) {
     if (!active || !grant?.mouse || !isSurfacePointerLocked()) return;
+    if (!reconcileModifiers(e)) return;
     const button = mapMouseButtonCode(e.button);
     if (!button) return;
     e.preventDefault();
@@ -972,6 +985,7 @@ export function createRemoteDesk({
     if (!button) return;
     if (!isSurfacePointerLocked() && !heldMouseButtons.has(button)) return;
     if (heldMouseButtons.has(button)) {
+      reconcileModifiers(e);
       heldMouseButtons.delete(button);
       sendHid({ MouseButton: { button, pressed: false } });
     }
@@ -1033,6 +1047,7 @@ export function createRemoteDesk({
   function handlePointerDown(e) {
     if (!active || isSurfacePointerLocked()) return;
     if (e.target !== surface) return;
+    if (!reconcileModifiers(e)) return;
     if (!hintDismissed) {
       dismissHintNow();
     }
@@ -1224,6 +1239,7 @@ export function createRemoteDesk({
 
   function handlePointerUp(e) {
     if (!active || isSurfacePointerLocked()) return;
+    reconcileModifiers(e);
 
     if (e.pointerType === 'mouse') {
       flushPendingMove();
@@ -1477,17 +1493,17 @@ export function createRemoteDesk({
     if (!scan) return;
     e.preventDefault();
     if (pointerLocked && e.repeat && heldPhysKeys.has(e.code)) return;
-    if (!heldPhysKeys.has(e.code)) heldPhysKeys.add(e.code);
-    sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: true } });
+    if (reconcileModifiers(e) && sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: true } })) {
+      heldPhysKeys.add(e.code);
+    }
   }
 
   function onWindowKeyUp(e) {
     if (!heldPhysKeys.has(e.code)) return;
-    heldPhysKeys.delete(e.code);
     const scan = CODE_TO_SCANCODE[e.code];
     if (!scan) return;
     e.preventDefault();
-    sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: false } });
+    if (sendHid({ KeyScan: { scancode: scan[0], extended: scan[1], pressed: false } })) heldPhysKeys.delete(e.code);
   }
 
   function onVisibilityOrBlur() {
@@ -1501,7 +1517,8 @@ export function createRemoteDesk({
   }
 
   window.addEventListener('keydown', onWindowKeyDown);
-  window.addEventListener('keyup', onWindowKeyUp);
+  window.addEventListener('keyup', onWindowKeyUp, true);
+  window.addEventListener('pagehide', releaseAll);
   window.addEventListener('blur', releaseAll);
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibilityOrBlur);
@@ -1767,6 +1784,7 @@ export function createRemoteDesk({
     openPinDialog,
     openPersonalTools: () => personalTools.open(),
     setInputGrant(next) {
+      if (active && ((grant?.keyboard && !next?.keyboard) || (grant?.mouse && !next?.mouse))) releaseAll();
       grant = next && (next.mouse || next.keyboard) ? { mouse: Boolean(next.mouse), keyboard: Boolean(next.keyboard) } : null;
       if (!grant) {
         setActive(false);
@@ -1813,7 +1831,8 @@ export function createRemoteDesk({
       document.removeEventListener('pointerlockchange', onPointerLockChange);
       document.removeEventListener('pointerlockerror', onPointerLockError);
       window.removeEventListener('keydown', onWindowKeyDown);
-      window.removeEventListener('keyup', onWindowKeyUp);
+      window.removeEventListener('keyup', onWindowKeyUp, true);
+      window.removeEventListener('pagehide', releaseAll);
       window.removeEventListener('blur', releaseAll);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibilityOrBlur);

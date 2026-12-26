@@ -17,7 +17,7 @@ import {
   validTip,
   drawLaserArt,
   mountLaserPalette,
-} from './laser-art.js?v=196';
+} from './laser-art.js?v=197';
 
 export {
   LASER_COLORS,
@@ -1552,12 +1552,15 @@ export function createTacticalOverlay({
   }
 
   function triggerLocalLaser(clientX,clientY,continuous=false) {
+    return beginLaser(fromClient(clientX,clientY), continuous);
+  }
+
+  function beginLaser(norm,continuous) {
     if (destroyed) return { ok: false, reason: 'destroyed' };
     if (policy.laserMuted) {
       onBlockedNotice?.('Apontador laser silenciado nesta sala.');
       return { ok: false, reason: 'muted' };
     }
-    const norm=fromClient(clientX,clientY);
     if(!norm)return {ok:false,reason:'outside_video'};
     const now=getNow();
     const me=resolveLocalAuthor();
@@ -1577,9 +1580,12 @@ export function createTacticalOverlay({
   }
 
   function extendLocalLaser(clientX,clientY) {
+    return moveLaser(fromClient(clientX,clientY));
+  }
+
+  function moveLaser(pt) {
     if(!laser)return false;
     if(shouldIgnoreForTargetMismatch(laser))return endLocalLaser();
-    const pt=fromClient(clientX,clientY);
     if(!pt)return false;
     move(laser,pt,getNow());
     if(!laserDirty){
@@ -1598,12 +1604,15 @@ export function createTacticalOverlay({
   }
 
   function startLocalStroke(clientX, clientY) {
+    return beginStroke(fromClient(clientX,clientY));
+  }
+
+  function beginStroke(norm) {
     if (destroyed) return { ok: false, reason: 'destroyed' };
     if (policy.drawBlocked) {
       onBlockedNotice?.('Desenho tático bloqueado pelo anfitrião.');
       return { ok: false, reason: 'blocked' };
     }
-    const norm = fromClient(clientX,clientY);
     if (!norm) return { ok: false, reason: 'outside_video' };
 
     if (activeLocalStroke) {
@@ -1638,18 +1647,21 @@ export function createTacticalOverlay({
   }
 
   function extendLocalStroke(clientX, clientY) {
+    return moveStroke(fromClient(clientX,clientY));
+  }
+
+  function moveStroke(norm) {
     if (destroyed || !activeLocalStroke) return false;
     if (policy.drawBlocked) {
       endLocalStroke();
       return false;
     }
-    const norm = fromClient(clientX,clientY);
     if (!norm) return false;
 
     const pts = activeLocalStroke.points;
     if (pts.length >= MAX_POINTS_PER_STROKE) {
       endLocalStroke();
-      return startLocalStroke(clientX,clientY).ok;
+      return beginStroke(norm).ok;
     }
 
     const last = pts[pts.length - 1];
@@ -1947,6 +1959,15 @@ export function createTacticalOverlay({
     getTip: () => localTip,
     setTip(tip) { if (validTip(tip)) localTip = tip; },
     setPolicy,
+    // O projetor já fornece coordenadas normalizadas na fonte, mesmo com a prévia oculta.
+    projectionPoint(kind, phase, x, y) {
+      if (phase === 'end') return kind === 'laser' ? endLocalLaser() : endLocalStroke();
+      if (![x,y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
+      const pt = {x,y};
+      if (kind === 'laser') return phase === 'start' ? beginLaser(pt,true).ok : moveLaser(pt);
+      if (kind === 'draw') return phase === 'start' ? beginStroke(pt).ok : moveStroke(pt);
+      return false;
+    },
     triggerLocalLaser,
     extendLocalLaser,
     endLocalLaser,
