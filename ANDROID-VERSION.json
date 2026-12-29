@@ -1,16 +1,15 @@
 {
-  "version": "1.5.5",
-  "versionCode": 10907,
+  "version": "1.5.6",
+  "versionCode": 10909,
   "minAndroidSdk": 26,
-  "sourceCommit": "31a9a66d6cfdf7b6da45b544529c0dc89d16af7f",
-  "updatedUtc": "2026-12-26T22:36:22Z",
+  "sourceCommit": "755af83a778a502c7bf07590d49f382cd1792007",
+  "updatedUtc": "2026-12-29T16:37:09Z",
   "apk": {
     "name": "KamiHub-Android.apk",
     "bytes": 3457350,
-    "sha256": "31D3F7D7B3D5A4326E8C84FCAB658206D276F3781EBBD11EEF7D9FF65A5CC99B"
+    "sha256": "3120F2305378D9FDE40CE4F83AABF95DD3D9AF8D7928E0ACBD9370DF2D59A918"
   },
   "changelog": [
-    "Shift + F8 liga ou desliga o laser. Shift + F9 faz o mesmo com o desenho. Mova o mouse sem clicar. Uma ferramenta substitui a outra. Para marcar a própria janela transmitida, ative Ver no jogo na captura integrada.",
-    "O controle libera as teclas ao perder o foco e confere os modificadores antes de clicar. Isso evita que um Alt preso abra Propriedades ou crie atalhos ao arrastar. O Link Web e o Android 1.5.5 também conferem o teclado físico."
+    "Pressione Ctrl+K e pesquise por salas, amigos, biblioteca, cinema, armário, mascotes, configurações ou Link Web. A busca ignora acentos e aceita termos digitados sem acentuação."
   ]
 }
