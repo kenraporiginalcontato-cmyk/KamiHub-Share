@@ -1,7 +1,7 @@
-import {attachRoomMotion} from './room-motion.js?v=198';
-import { recoverAndroidRoom } from './android-recovery.js?v=198';
-import { mountPhoneFrame } from './android-frame.js?v=198';
-import { createNetworkProfileController } from './network-profile.js?v=198';
+import {attachRoomMotion} from './room-motion.js?v=199';
+import { recoverAndroidRoom } from './android-recovery.js?v=199';
+import { mountPhoneFrame } from './android-frame.js?v=199';
+import { createNetworkProfileController } from './network-profile.js?v=199';
 
 const PREFS = 'kh.phone.preferences.1';
 const HISTORY = 'kh.phone.rooms.1';
@@ -65,7 +65,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const html=document.documentElement;
   const css=node(document.head,'link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/android-features.css?v=198',import.meta.url).href;
+  css.href=new URL('../styles/android-features.css?v=199',import.meta.url).href;
   const home=node(dom.joinForm,'section',null,'android-home');
   const shortcuts=node(home,'div');
   button(shortcuts,'📷 Ler QR Code',()=>bridge.ui('scan'),'android-scan');
@@ -99,9 +99,12 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   const prefs=phonePrefs(read(PREFS));
   let rooms=roomHistory(read(HISTORY)), pipButton, lastPlaying, lastTurn='', lastPress, lastTouch=-Infinity;
   const inRoom=()=>state.view==='room';
+  let networkDisplayProfile = 'auto';
+  const displayProfile = () => prefs.profile === 'auto' ? networkDisplayProfile : prefs.profile;
   function preferences() {
-    html.dataset.phoneProfile=prefs.profile;
-    bridge.ui(['prefs',prefs.profile,prefs.lock,+prefs.tactile,+prefs.pip].join('|'));
+    const profile = displayProfile();
+    html.dataset.phoneProfile=profile;
+    bridge.ui(['prefs',profile,prefs.lock,+prefs.tactile,+prefs.pip].join('|'));
   }
   function change() { store(PREFS,prefs); preferences(); pause(); }
   function select(title,items,key) {
@@ -124,13 +127,8 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     onApply(info) {
       html.dataset.netKind = info.kind || 'other';
       html.dataset.netMode = info.mode || 'auto';
-      if (info.mode === 'auto' && info.recommendedMode === 'cellular-eco' && prefs.profile === 'auto') {
-        html.dataset.phoneProfile = 'battery';
-        bridge.ui(['prefs', 'battery', prefs.lock, +prefs.tactile, +prefs.pip].join('|'));
-      } else if (prefs.profile === 'auto') {
-        html.dataset.phoneProfile = 'auto';
-        bridge.ui(['prefs', 'auto', prefs.lock, +prefs.tactile, +prefs.pip].join('|'));
-      }
+      networkDisplayProfile = info.pauseDecor ? 'battery' : info.mode === 'max' ? 'game' : 'auto';
+      if (prefs.profile === 'auto') preferences();
       pause();
     },
     onHandover(kind) {
@@ -141,9 +139,10 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
     },
     notify: toast,
   });
-  const netLabel = node(settings, 'label', 'Perfil automático de rede (Wi-Fi / 4G)');
+  const netLabel = node(settings, 'label', 'Perfil de rede');
+  netLabel.className = 'phone-network';
   const netSel = node(netLabel, 'select', null, 'phone-net-mode');
-  for (const [val, txt] of [['auto', 'Automático (Wi-Fi Máx / 4G Economia)'], ['max', 'Sempre Máxima (60 FPS)'], ['eco', 'Sempre Economia de Dados (30 FPS)']]) {
+  for (const [val, txt] of [['auto', 'Automático (Wi-Fi e dados)'], ['max', 'Máximo (60 FPS)'], ['eco', 'Economia de dados (30 FPS)']]) {
     node(netSel, 'option', txt).value = val;
   }
   netSel.value = netCtrl.getMode();
@@ -283,7 +282,7 @@ export function mountAndroidFeatures({bridge,dom,state,enterRoom,leaveRoom,setJo
   return {
     toggleMotion:()=>startMotion.click(),
     frame, sync, remember:code=>history(code,'visit'),
-    pauseDecor:()=>prefs.profile==='battery'||settings.open||html.dataset.androidPip==='true',
+    pauseDecor:()=>displayProfile()==='battery'||settings.open||html.dataset.androidPip==='true',
     attach(toolbar) {
       if(!toolbar) return;
       button(toolbar,'Meu celular',open,'android-settings-room');

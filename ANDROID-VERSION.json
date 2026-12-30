@@ -1,15 +1,17 @@
 {
-  "version": "1.5.6",
-  "versionCode": 10909,
+  "version": "1.5.7",
+  "versionCode": 10910,
   "minAndroidSdk": 26,
-  "sourceCommit": "755af83a778a502c7bf07590d49f382cd1792007",
-  "updatedUtc": "2026-12-29T16:37:09Z",
+  "sourceCommit": "903fa87e25c4243695620820e9356400b0934da3",
+  "updatedUtc": "2026-12-30T15:50:22Z",
   "apk": {
     "name": "KamiHub-Android.apk",
     "bytes": 3457350,
-    "sha256": "3120F2305378D9FDE40CE4F83AABF95DD3D9AF8D7928E0ACBD9370DF2D59A918"
+    "sha256": "7E87787BF008084B74EEC73CDC357ECE2E851D8447294A0F4AF996D67183AEB9"
   },
   "changelog": [
-    "Pressione Ctrl+K e pesquise por salas, amigos, biblioteca, cinema, armário, mascotes, configurações ou Link Web. A busca ignora acentos e aceita termos digitados sem acentuação."
+    "Cole o convite ou digite o código em Entrar em outra sala. Corrigimos falhas que podiam deixar o vídeo oculto ao reconectar, ao voltar à janela ou ao receber um convite atrasado do Cinema.",
+    "Abra Sistema e clique em Verificar Atualização. Se houver uma nova versão, escolha Atualizar em 1 Clique quando quiser instalar. O aviso no topo agora leva a esse painel. Atualização e restauração não podem iniciar ao mesmo tempo.",
+    "No Link Web, a cortina de privacidade acompanha a transmissão selecionada. No Android 1.5.7, corrigimos a abertura de convites após recarregar a sala e a seleção de perfis de conexão."
   ]
 }

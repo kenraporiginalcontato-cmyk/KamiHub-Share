@@ -11,12 +11,12 @@
 // - Teclado Android blindado p/ Gboard/SwiftKey (IME + Backspace + Colar do celular → PC)
 // - Acesso "Meu PC" via prova criptográfica BLAKE3 (o PIN jamais sai do aparelho).
 
-import { staleModifier } from './remote-modifiers.js?v=198';
+import { staleModifier } from './remote-modifiers.js?v=199';
 import {
   DEFAULT_PIN_ITERATIONS,
   derivePersonalPinHash,
   computePersonalProof,
-} from './blake3-lite.js?v=198';
+} from './blake3-lite.js?v=199';
 import {
   CODE_TO_SCANCODE,
   REMOTE_SHORTCUTS,
@@ -28,8 +28,8 @@ import {
   advanceTrackpadCursor,
   computeZoomAutoPan,
   computeTextDiffForIme,
-} from './remote-desk-input.js?v=198';
-import { createPersonalToolsModal } from './second-monitor.js?v=198';
+} from './remote-desk-input.js?v=199';
+import { createPersonalToolsModal } from './second-monitor.js?v=199';
 
 const MODE_KEY = 'kh.remoteDesk.mode';
 const SENS_KEY = 'kh.remoteDesk.sens';

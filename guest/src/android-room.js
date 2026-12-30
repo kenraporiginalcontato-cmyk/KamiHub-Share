@@ -160,13 +160,14 @@ export function bindAndroidRoom({stage, flags, onMic, onLeave, onPad, hello}, ho
       if (/^(?:[A-Za-z0-9+/]{87}=|error|stop|ready)$/.test(payload)) features?.('gyro|'+payload);
       return;
     }
-    if (event.data.length > 66) return;
+    // O maior aviso é handover|ethernet|1 para uma visita de nove dígitos.
+    if (event.data.length > 69) return;
     const receipt = /^kh2\|([a-f0-9]{32})\|saved\|([a-f0-9]{8})\|(ok|chosen|cancel|error)$/.exec(event.data);
     if (receipt) {
       if (receipt[1] === token && receipt[2] === saving?.id) saving.resolve(receipt[3]);
       return;
     }
-    const feature = /^kh2\|([a-f0-9]{32})\|ui\|(0|[1-9]\d{0,8})\|(back|(?:invite|qr)\|[A-Z0-9]{6}|resume|network|pip\|[01]|nopip)$/.exec(event.data);
+    const feature = /^kh2\|([a-f0-9]{32})\|ui\|(0|[1-9]\d{0,8})\|(back|(?:invite|qr)\|[A-Z0-9]{6}|resume|network|(?:net|handover)\|(?:wifi|cellular|ethernet|other)\|[01]|(?:pip|mw)\|[01]|nopip)$/.exec(event.data);
     if (feature) {
       if (token && feature[1] === token && feature[2] === String(visit)) features?.(feature[3]);
       return;

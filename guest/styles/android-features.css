@@ -20,6 +20,12 @@
 #android-phone h2 {font:12px/1.4 var(--fonte-pixel);color:var(--destaque-texto);margin:0 0 16px}
 #android-phone label {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 #android-phone select {max-width:56%;min-width:0}
+#android-phone .phone-network {display:grid;grid-template-columns:minmax(0,1fr);margin-block:6px}
+#android-phone #phone-net-mode {max-width:100%;width:100%}
+@media (max-width:350px) {
+  #android-phone .phone-framing {display:grid;grid-template-columns:minmax(0,1fr);margin-block:6px}
+  #android-phone #phone-frame {max-width:100%;width:100%}
+}
 #android-phone input {appearance:none;width:40px;height:24px;flex-shrink:0;background:#54485f;border:2px solid #100d19}
 #android-phone input::before {content:"";display:block;margin:2px;width:16px;height:16px;background:#fff9e4;box-shadow:inset 0 -3px #0003}
 #android-phone input:checked {background:#23775d}

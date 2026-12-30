@@ -17,7 +17,7 @@ import {
   validTip,
   drawLaserArt,
   mountLaserPalette,
-} from './laser-art.js?v=198';
+} from './laser-art.js?v=199';
 
 export {
   LASER_COLORS,

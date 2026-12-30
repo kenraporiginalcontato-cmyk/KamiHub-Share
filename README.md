@@ -11,16 +11,22 @@ Quem já usa a versão 0.2.0 ou mais recente pode atualizar pelo próprio KamiHu
 <!-- kamihub-android -->
 ## [Baixar KamiHub para Android](https://raw.githubusercontent.com/kenraporiginalcontato-cmyk/KamiHub-Share/main/KamiHub-Android.apk)
 
-O KamiHub Android v1.5.6 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
+O KamiHub Android v1.5.7 requer Android 8.0 ou superior. Quem instalou o APK 1.9.1 deve baixar o [APK atual](./KamiHub-Android.apk) e instalar por cima uma vez, sem desinstalar. A numeração do celular voltou à sequência própria e o código interno aumentou. Abra **Celular → Verificar atualização** para consultar o [APK publicado](./ANDROID-VERSION.json). Você decide quando instalar.
 
 Abra **Celular → Editar meus controles** ou **Controle** na sala. Escolha o perfil do console, arraste os botões ou toque em um deles e use **Enviar comando** para remapear. As preferências ficam salvas no seu aparelho.
 <!-- /kamihub-android -->
 
-## Novidades do Desktop e Web v1.9.8 e Android v1.5.6
+## Novidades do Desktop e Web v1.9.9 e Android v1.5.7
+
+Cole o convite ou digite o código em Entrar em outra sala. Corrigimos falhas que podiam deixar o vídeo oculto ao reconectar, ao voltar à janela ou ao receber um convite atrasado do Cinema.
+
+Abra Sistema e clique em Verificar Atualização. Se houver uma nova versão, escolha Atualizar em 1 Clique quando quiser instalar. O aviso no topo agora leva a esse painel. Atualização e restauração não podem iniciar ao mesmo tempo.
+
+No Link Web, a cortina de privacidade acompanha a transmissão selecionada. No Android 1.5.7, corrigimos a abertura de convites após recarregar a sala e a seleção de perfis de conexão.
+
+## Dicas para usar a sala
 
 **Shift + F8** alterna o laser e **Shift + F9** alterna o desenho. Mova o mouse sem clicar. No Desktop, configure as duas teclas em **Sistema → Atalhos de anotação**. Na captura integrada, ative **Ver no jogo** para usar os atalhos sobre a fonte em foco.
-
-O controle remoto libera as teclas ao perder o foco e confere os modificadores antes do clique para evitar que Alt fique preso durante um arraste.
 
 No Android e no Link Web, o convidado continua usando o próprio layout. O host pode ajustar o intervalo de leitura dos dois controles no KamiPlay. Use **Jogar e Transmitir** e autorize o Controle 2 para jogar com um amigo em títulos com multiplayer local.
 
@@ -36,7 +42,7 @@ O host abre o jogo ou emulador no PC, compartilha a janela e envia o **Link Web*
 
 Para jogar, o host libera um controle em **Pessoas** e o convidado toca em **Jogar**. O jogo precisa aceitar o controle virtual. Para dois jogadores na mesma partida, escolha um jogo com multijogador local.
 
-**Versão `v1.9.8`** · 21.5 MB · 2026-12-29 16:37 UTC
+**Versão `v1.9.9`** · 21.6 MB · 2026-12-30 15:50 UTC
 
 ### Áudio e microfone
 
